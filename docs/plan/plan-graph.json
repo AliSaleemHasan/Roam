@@ -1,0 +1,142 @@
+{
+  "project": "Roam",
+  "source": "docs/plan/plan.md",
+  "nodes": [
+    {
+      "id": "task-001",
+      "title": "Init Go module, monorepo layout, CLI skeleton, and redacting logger",
+      "deps": []
+    },
+    {
+      "id": "task-002",
+      "title": "Implement SQLite WAL Store, migrations, and retention pruning",
+      "deps": [
+        "task-001"
+      ]
+    },
+    {
+      "id": "task-003",
+      "title": "Build local YAML config loader, keychain vault, and path boundary",
+      "deps": [
+        "task-001"
+      ]
+    },
+    {
+      "id": "task-004",
+      "title": "Implement Git VCS driver, worktree pool, writer lease, and diff snapshots",
+      "deps": [
+        "task-001"
+      ]
+    },
+    {
+      "id": "task-005",
+      "title": "Implement Forge interface with drone/go-scm and gh/glab/tea drivers",
+      "deps": [
+        "task-001"
+      ]
+    },
+    {
+      "id": "task-006",
+      "title": "Build first-run auto-discovery scanner and local skill registry",
+      "deps": [
+        "task-003"
+      ]
+    },
+    {
+      "id": "task-007",
+      "title": "Implement tsnet TLS, WhoIs owner lock, QR pairing, and CSRF/Origin auth",
+      "deps": [
+        "task-002",
+        "task-003"
+      ]
+    },
+    {
+      "id": "task-008",
+      "title": "Build local MCP/Tool server exposing VCS, Forge, Skill, and UI blocks",
+      "deps": [
+        "task-004",
+        "task-005",
+        "task-006"
+      ]
+    },
+    {
+      "id": "task-009",
+      "title": "Implement AgentProvider interface, ACP adapter, and CLI/PTY YAML adapter",
+      "deps": [
+        "task-003",
+        "task-008"
+      ]
+    },
+    {
+      "id": "task-010",
+      "title": "Implement OpenAI-compat HTTP adapter with bounded tool loop and audio",
+      "deps": [
+        "task-003",
+        "task-008"
+      ]
+    },
+    {
+      "id": "task-011",
+      "title": "Build multi-project Session Engine with checkpoints and cross-model handoff",
+      "deps": [
+        "task-002",
+        "task-004",
+        "task-009",
+        "task-010"
+      ]
+    },
+    {
+      "id": "task-012",
+      "title": "Build REST API, idempotency, LRU/singleflight cache, and WS replay hub",
+      "deps": [
+        "task-006",
+        "task-007",
+        "task-011"
+      ]
+    },
+    {
+      "id": "task-013",
+      "title": "Scaffold React/TS/Vite/Tailwind PWA with pairing and WS reconnect client",
+      "deps": [
+        "task-012"
+      ]
+    },
+    {
+      "id": "task-014",
+      "title": "Build PWA dynamic block renderer, virtualized stream, voice, and handoff UI",
+      "deps": [
+        "task-013"
+      ]
+    },
+    {
+      "id": "task-015",
+      "title": "Embed pre-compressed PWA via //go:embed and wire roam CLI commands",
+      "deps": [
+        "task-012",
+        "task-014"
+      ]
+    },
+    {
+      "id": "task-016",
+      "title": "Build static public landing website and provider YAML docs in site/",
+      "deps": [
+        "task-001"
+      ]
+    },
+    {
+      "id": "task-017",
+      "title": "Add fake-agent E2E tests for handoff recovery, WS replay, and auth security",
+      "deps": [
+        "task-015"
+      ]
+    },
+    {
+      "id": "task-018",
+      "title": "Configure cross-platform single-binary release pipeline and CI",
+      "deps": [
+        "task-016",
+        "task-017"
+      ]
+    }
+  ]
+}
