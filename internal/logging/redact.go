@@ -2,6 +2,7 @@ package logging
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"regexp"
@@ -90,6 +91,12 @@ func (s *scrubber) scrubValue(v slog.Value) slog.Value {
 		}
 		if str, ok := val.(fmt.Stringer); ok {
 			return slog.StringValue(s.scrub(str.String()))
+		}
+		if b, err := json.Marshal(val); err == nil {
+			rawJSON := string(b)
+			if scrubbed := s.scrub(rawJSON); scrubbed != rawJSON {
+				return slog.StringValue(scrubbed)
+			}
 		}
 		raw := fmt.Sprint(val)
 		if scrubbed := s.scrub(raw); scrubbed != raw {
