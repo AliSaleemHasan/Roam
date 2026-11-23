@@ -1,0 +1,137 @@
+# Issue index
+
+Project: Roam
+Issues: 40  Layers: 26  Roots: issue-001
+
+## Layers
+
+| layer | issues |
+|---|---|
+| 0 | issue-001 |
+| 1 | issue-002 |
+| 2 | issue-003, issue-006, issue-008, issue-011, issue-036 |
+| 3 | issue-004, issue-007, issue-009, issue-012, issue-037 |
+| 4 | issue-005, issue-010, issue-013 |
+| 5 | issue-014, issue-015 |
+| 6 | issue-016, issue-017 |
+| 7 | issue-018 |
+| 8 | issue-019, issue-021 |
+| 9 | issue-020, issue-022 |
+| 10 | issue-023 |
+| 11 | issue-024 |
+| 12 | issue-025 |
+| 13 | issue-026 |
+| 14 | issue-027 |
+| 15 | issue-028 |
+| 16 | issue-029 |
+| 17 | issue-030 |
+| 18 | issue-031 |
+| 19 | issue-032 |
+| 20 | issue-033 |
+| 21 | issue-034 |
+| 22 | issue-035 |
+| 23 | issue-038 |
+| 24 | issue-039 |
+| 25 | issue-040 |
+
+## DAG
+
+```mermaid
+flowchart TB
+  issue-001 --> issue-002
+  issue-002 --> issue-003
+  issue-003 --> issue-004
+  issue-004 --> issue-005
+  issue-002 --> issue-006
+  issue-006 --> issue-007
+  issue-002 --> issue-008
+  issue-008 --> issue-009
+  issue-009 --> issue-010
+  issue-002 --> issue-011
+  issue-011 --> issue-012
+  issue-007 --> issue-013
+  issue-013 --> issue-014
+  issue-005 --> issue-015
+  issue-007 --> issue-015
+  issue-015 --> issue-016
+  issue-010 --> issue-017
+  issue-012 --> issue-017
+  issue-014 --> issue-017
+  issue-017 --> issue-018
+  issue-007 --> issue-019
+  issue-018 --> issue-019
+  issue-019 --> issue-020
+  issue-007 --> issue-021
+  issue-018 --> issue-021
+  issue-021 --> issue-022
+  issue-005 --> issue-023
+  issue-010 --> issue-023
+  issue-020 --> issue-023
+  issue-022 --> issue-023
+  issue-023 --> issue-024
+  issue-024 --> issue-025
+  issue-014 --> issue-026
+  issue-016 --> issue-026
+  issue-025 --> issue-026
+  issue-026 --> issue-027
+  issue-027 --> issue-028
+  issue-028 --> issue-029
+  issue-029 --> issue-030
+  issue-030 --> issue-031
+  issue-031 --> issue-032
+  issue-032 --> issue-033
+  issue-028 --> issue-034
+  issue-033 --> issue-034
+  issue-034 --> issue-035
+  issue-002 --> issue-036
+  issue-036 --> issue-037
+  issue-035 --> issue-038
+  issue-038 --> issue-039
+  issue-037 --> issue-040
+  issue-039 --> issue-040
+```
+
+## Issues
+
+| id | parent | branch | title | domain | deps | file |
+|---|---|---|---|---|---|---|
+| issue-001 | — | `issue/issue-001` | Init Go module, monorepo layout, .gitignore, and CLI skeleton | infra | — | [issue-001.md](./issue-001.md) |
+| issue-002 | issue-001 | `issue/issue-001` | Implement secret-redacting structured slog logger and Makefile | infra | issue-001 | [issue-002.md](./issue-002.md) |
+| issue-003 | — | `issue/issue-003` | Define SQLite WAL bootstrap, schema migrations, and pre-upgrade backup | data | issue-002 | [issue-003.md](./issue-003.md) |
+| issue-004 | issue-003 | `issue/issue-003` | Implement Store CRUD for projects, sessions, devices, and tokens | data | issue-003 | [issue-004.md](./issue-004.md) |
+| issue-005 | issue-003 | `issue/issue-003` | Implement Store event replay, checkpoints, idempotency, and pruning | data | issue-004 | [issue-005.md](./issue-005.md) |
+| issue-006 | — | `issue/issue-006` | Parse and validate local agents.yaml and providers.yaml schemas | infra | issue-002 | [issue-006.md](./issue-006.md) |
+| issue-007 | issue-006 | `issue/issue-006` | Implement OS keychain/env secret vault and symlink workspace path guard | infra | issue-006 | [issue-007.md](./issue-007.md) |
+| issue-008 | — | `issue/issue-008` | Define VCS interface and Git CLI status, diff stat, and hunk reader | data | issue-002 | [issue-008.md](./issue-008.md) |
+| issue-009 | issue-008 | `issue/issue-008` | Implement Git worktree pool, GC, and single-writer working-tree lease | data | issue-008 | [issue-009.md](./issue-009.md) |
+| issue-010 | issue-008 | `issue/issue-008` | Capture tracked and untracked files for checkpoint diff snapshots | data | issue-009 | [issue-010.md](./issue-010.md) |
+| issue-011 | — | `issue/issue-011` | Define Forge interface and implement drone/go-scm adapter | api | issue-002 | [issue-011.md](./issue-011.md) |
+| issue-012 | issue-011 | `issue/issue-011` | Implement zero-token gh, glab, and tea CLI Forge drivers | api | issue-011 | [issue-012.md](./issue-012.md) |
+| issue-013 | — | `issue/issue-013` | Build first-run auto-scanner for PATH agents, Ollama, CLIs, and repos | infra | issue-007 | [issue-013.md](./issue-013.md) |
+| issue-014 | issue-013 | `issue/issue-013` | Implement local skill registry and fsnotify discovery cache | infra | issue-013 | [issue-014.md](./issue-014.md) |
+| issue-015 | — | `issue/issue-015` | Configure tsnet WireGuard TLS listener, owner bootstrap, and --lan flag | infra | issue-005, issue-007 | [issue-015.md](./issue-015.md) |
+| issue-016 | issue-015 | `issue/issue-015` | Implement WhoIs middleware, 5-min QR pairing, cookies, and Origin guard | api | issue-015 | [issue-016.md](./issue-016.md) |
+| issue-017 | — | `issue/issue-017` | Build local MCP tool registry and VCS/Forge tool handlers | api | issue-010, issue-012, issue-014 | [issue-017.md](./issue-017.md) |
+| issue-018 | issue-017 | `issue/issue-017` | Add Skill execution and UI Block emission tools to MCP server | api | issue-017 | [issue-018.md](./issue-018.md) |
+| issue-019 | — | `issue/issue-019` | Define AgentProvider interface and implement ACP JSON-RPC adapter | api | issue-007, issue-018 | [issue-019.md](./issue-019.md) |
+| issue-020 | issue-019 | `issue/issue-019` | Implement CLI/PTY YAML adapter with prompt relay and ANSI stream | api | issue-019 | [issue-020.md](./issue-020.md) |
+| issue-021 | — | `issue/issue-021` | Implement OpenAI-compat SSE client, 429 classifier, and audio input | api | issue-007, issue-018 | [issue-021.md](./issue-021.md) |
+| issue-022 | issue-021 | `issue/issue-021` | Add bounded 25-turn tool-calling loop over local MCP registry | api | issue-021 | [issue-022.md](./issue-022.md) |
+| issue-023 | — | `issue/issue-023` | Build multi-project Session Engine pool, state machine, and 50ms flush | api | issue-005, issue-010, issue-020, issue-022 | [issue-023.md](./issue-023.md) |
+| issue-024 | issue-023 | `issue/issue-023` | Implement failure classifier, checkpoints, and native session resume | api | issue-023 | [issue-024.md](./issue-024.md) |
+| issue-025 | issue-023 | `issue/issue-023` | Implement cross-model handoff brief compiler and permission relay | api | issue-024 | [issue-025.md](./issue-025.md) |
+| issue-026 | — | `issue/issue-026` | Build chi REST router, RFC 9457 errors, and Idempotency-Key middleware | api | issue-014, issue-016, issue-025 | [issue-026.md](./issue-026.md) |
+| issue-027 | issue-026 | `issue/issue-026` | Implement project, session, and handoff REST handlers with LRU cache | api | issue-026 | [issue-027.md](./issue-027.md) |
+| issue-028 | issue-026 | `issue/issue-026` | Implement WebSocket pub/sub hub, 500-event ring buffer, and replay | api | issue-027 | [issue-028.md](./issue-028.md) |
+| issue-029 | — | `issue/issue-029` | Scaffold React, TypeScript, Vite, and Tailwind PWA shell with pairing | ui | issue-028 | [issue-029.md](./issue-029.md) |
+| issue-030 | issue-029 | `issue/issue-029` | Implement WS last_event_id client and multi-project session switcher | ui | issue-029 | [issue-030.md](./issue-030.md) |
+| issue-031 | — | `issue/issue-031` | Build dynamic rich block renderer and virtualized session stream | ui | issue-030 | [issue-031.md](./issue-031.md) |
+| issue-032 | issue-031 | `issue/issue-031` | Add native permission prompt cards and Resume/Handoff modal UI | ui | issue-031 | [issue-032.md](./issue-032.md) |
+| issue-033 | issue-031 | `issue/issue-031` | Add zero-config voice bar with native audio and Web Speech API | ui | issue-032 | [issue-033.md](./issue-033.md) |
+| issue-034 | — | `issue/issue-034` | Serve pre-compressed PWA via //go:embed with immutable and ETag | infra | issue-028, issue-033 | [issue-034.md](./issue-034.md) |
+| issue-035 | issue-034 | `issue/issue-034` | Wire roam up, devices, provider, agent CLI commands, and QR print | infra | issue-034 | [issue-035.md](./issue-035.md) |
+| issue-036 | — | `issue/issue-036` | Build static public landing page and install guide in site/ | ui | issue-002 | [issue-036.md](./issue-036.md) |
+| issue-037 | issue-036 | `issue/issue-036` | Add security overview and custom agents/providers YAML docs to site/ | ui | issue-036 | [issue-037.md](./issue-037.md) |
+| issue-038 | — | `issue/issue-038` | Build deterministic fake-agent binary for ACP and PTY failure tests | test | issue-035 | [issue-038.md](./issue-038.md) |
+| issue-039 | issue-038 | `issue/issue-038` | Add E2E journey tests for handoff recovery, WS replay, and security | test | issue-038 | [issue-039.md](./issue-039.md) |
+| issue-040 | — | `issue/issue-040` | Configure GitHub Actions CI and CGO_ENABLED=0 release pipeline | infra | issue-037, issue-039 | [issue-040.md](./issue-040.md) |

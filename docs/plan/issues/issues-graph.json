@@ -1,0 +1,710 @@
+{
+  "project": "Roam",
+  "source_plan": "docs/plan/plan.md",
+  "nodes": [
+    {
+      "id": "issue-001",
+      "title": "Init Go module, monorepo layout, .gitignore, and CLI skeleton",
+      "deps": [],
+      "domain": "infra",
+      "source_tasks": [
+        "task-001"
+      ],
+      "parent": null,
+      "branch": "issue/issue-001",
+      "path": "docs/plan/issues/issue-001.md",
+      "github": null
+    },
+    {
+      "id": "issue-002",
+      "title": "Implement secret-redacting structured slog logger and Makefile",
+      "deps": [
+        "issue-001"
+      ],
+      "domain": "infra",
+      "source_tasks": [
+        "task-001"
+      ],
+      "parent": "issue-001",
+      "branch": "issue/issue-001",
+      "path": "docs/plan/issues/issue-002.md",
+      "github": null
+    },
+    {
+      "id": "issue-003",
+      "title": "Define SQLite WAL bootstrap, schema migrations, and pre-upgrade backup",
+      "deps": [
+        "issue-002"
+      ],
+      "domain": "data",
+      "source_tasks": [
+        "task-002"
+      ],
+      "parent": null,
+      "branch": "issue/issue-003",
+      "path": "docs/plan/issues/issue-003.md",
+      "github": null
+    },
+    {
+      "id": "issue-004",
+      "title": "Implement Store CRUD for projects, sessions, devices, and tokens",
+      "deps": [
+        "issue-003"
+      ],
+      "domain": "data",
+      "source_tasks": [
+        "task-002"
+      ],
+      "parent": "issue-003",
+      "branch": "issue/issue-003",
+      "path": "docs/plan/issues/issue-004.md",
+      "github": null
+    },
+    {
+      "id": "issue-005",
+      "title": "Implement Store event replay, checkpoints, idempotency, and pruning",
+      "deps": [
+        "issue-004"
+      ],
+      "domain": "data",
+      "source_tasks": [
+        "task-002"
+      ],
+      "parent": "issue-003",
+      "branch": "issue/issue-003",
+      "path": "docs/plan/issues/issue-005.md",
+      "github": null
+    },
+    {
+      "id": "issue-006",
+      "title": "Parse and validate local agents.yaml and providers.yaml schemas",
+      "deps": [
+        "issue-002"
+      ],
+      "domain": "infra",
+      "source_tasks": [
+        "task-003"
+      ],
+      "parent": null,
+      "branch": "issue/issue-006",
+      "path": "docs/plan/issues/issue-006.md",
+      "github": null
+    },
+    {
+      "id": "issue-007",
+      "title": "Implement OS keychain/env secret vault and symlink workspace path guard",
+      "deps": [
+        "issue-006"
+      ],
+      "domain": "infra",
+      "source_tasks": [
+        "task-003"
+      ],
+      "parent": "issue-006",
+      "branch": "issue/issue-006",
+      "path": "docs/plan/issues/issue-007.md",
+      "github": null
+    },
+    {
+      "id": "issue-008",
+      "title": "Define VCS interface and Git CLI status, diff stat, and hunk reader",
+      "deps": [
+        "issue-002"
+      ],
+      "domain": "data",
+      "source_tasks": [
+        "task-004"
+      ],
+      "parent": null,
+      "branch": "issue/issue-008",
+      "path": "docs/plan/issues/issue-008.md",
+      "github": null
+    },
+    {
+      "id": "issue-009",
+      "title": "Implement Git worktree pool, GC, and single-writer working-tree lease",
+      "deps": [
+        "issue-008"
+      ],
+      "domain": "data",
+      "source_tasks": [
+        "task-004"
+      ],
+      "parent": "issue-008",
+      "branch": "issue/issue-008",
+      "path": "docs/plan/issues/issue-009.md",
+      "github": null
+    },
+    {
+      "id": "issue-010",
+      "title": "Capture tracked and untracked files for checkpoint diff snapshots",
+      "deps": [
+        "issue-009"
+      ],
+      "domain": "data",
+      "source_tasks": [
+        "task-004"
+      ],
+      "parent": "issue-008",
+      "branch": "issue/issue-008",
+      "path": "docs/plan/issues/issue-010.md",
+      "github": null
+    },
+    {
+      "id": "issue-011",
+      "title": "Define Forge interface and implement drone/go-scm adapter",
+      "deps": [
+        "issue-002"
+      ],
+      "domain": "api",
+      "source_tasks": [
+        "task-005"
+      ],
+      "parent": null,
+      "branch": "issue/issue-011",
+      "path": "docs/plan/issues/issue-011.md",
+      "github": null
+    },
+    {
+      "id": "issue-012",
+      "title": "Implement zero-token gh, glab, and tea CLI Forge drivers",
+      "deps": [
+        "issue-011"
+      ],
+      "domain": "api",
+      "source_tasks": [
+        "task-005"
+      ],
+      "parent": "issue-011",
+      "branch": "issue/issue-011",
+      "path": "docs/plan/issues/issue-012.md",
+      "github": null
+    },
+    {
+      "id": "issue-013",
+      "title": "Build first-run auto-scanner for PATH agents, Ollama, CLIs, and repos",
+      "deps": [
+        "issue-007"
+      ],
+      "domain": "infra",
+      "source_tasks": [
+        "task-006"
+      ],
+      "parent": null,
+      "branch": "issue/issue-013",
+      "path": "docs/plan/issues/issue-013.md",
+      "github": null
+    },
+    {
+      "id": "issue-014",
+      "title": "Implement local skill registry and fsnotify discovery cache",
+      "deps": [
+        "issue-013"
+      ],
+      "domain": "infra",
+      "source_tasks": [
+        "task-006"
+      ],
+      "parent": "issue-013",
+      "branch": "issue/issue-013",
+      "path": "docs/plan/issues/issue-014.md",
+      "github": null
+    },
+    {
+      "id": "issue-015",
+      "title": "Configure tsnet WireGuard TLS listener, owner bootstrap, and --lan flag",
+      "deps": [
+        "issue-005",
+        "issue-007"
+      ],
+      "domain": "infra",
+      "source_tasks": [
+        "task-007"
+      ],
+      "parent": null,
+      "branch": "issue/issue-015",
+      "path": "docs/plan/issues/issue-015.md",
+      "github": null
+    },
+    {
+      "id": "issue-016",
+      "title": "Implement WhoIs middleware, 5-min QR pairing, cookies, and Origin guard",
+      "deps": [
+        "issue-015"
+      ],
+      "domain": "api",
+      "source_tasks": [
+        "task-007"
+      ],
+      "parent": "issue-015",
+      "branch": "issue/issue-015",
+      "path": "docs/plan/issues/issue-016.md",
+      "github": null
+    },
+    {
+      "id": "issue-017",
+      "title": "Build local MCP tool registry and VCS/Forge tool handlers",
+      "deps": [
+        "issue-010",
+        "issue-012",
+        "issue-014"
+      ],
+      "domain": "api",
+      "source_tasks": [
+        "task-008"
+      ],
+      "parent": null,
+      "branch": "issue/issue-017",
+      "path": "docs/plan/issues/issue-017.md",
+      "github": null
+    },
+    {
+      "id": "issue-018",
+      "title": "Add Skill execution and UI Block emission tools to MCP server",
+      "deps": [
+        "issue-017"
+      ],
+      "domain": "api",
+      "source_tasks": [
+        "task-008"
+      ],
+      "parent": "issue-017",
+      "branch": "issue/issue-017",
+      "path": "docs/plan/issues/issue-018.md",
+      "github": null
+    },
+    {
+      "id": "issue-019",
+      "title": "Define AgentProvider interface and implement ACP JSON-RPC adapter",
+      "deps": [
+        "issue-007",
+        "issue-018"
+      ],
+      "domain": "api",
+      "source_tasks": [
+        "task-009"
+      ],
+      "parent": null,
+      "branch": "issue/issue-019",
+      "path": "docs/plan/issues/issue-019.md",
+      "github": null
+    },
+    {
+      "id": "issue-020",
+      "title": "Implement CLI/PTY YAML adapter with prompt relay and ANSI stream",
+      "deps": [
+        "issue-019"
+      ],
+      "domain": "api",
+      "source_tasks": [
+        "task-009"
+      ],
+      "parent": "issue-019",
+      "branch": "issue/issue-019",
+      "path": "docs/plan/issues/issue-020.md",
+      "github": null
+    },
+    {
+      "id": "issue-021",
+      "title": "Implement OpenAI-compat SSE client, 429 classifier, and audio input",
+      "deps": [
+        "issue-007",
+        "issue-018"
+      ],
+      "domain": "api",
+      "source_tasks": [
+        "task-010"
+      ],
+      "parent": null,
+      "branch": "issue/issue-021",
+      "path": "docs/plan/issues/issue-021.md",
+      "github": null
+    },
+    {
+      "id": "issue-022",
+      "title": "Add bounded 25-turn tool-calling loop over local MCP registry",
+      "deps": [
+        "issue-021"
+      ],
+      "domain": "api",
+      "source_tasks": [
+        "task-010"
+      ],
+      "parent": "issue-021",
+      "branch": "issue/issue-021",
+      "path": "docs/plan/issues/issue-022.md",
+      "github": null
+    },
+    {
+      "id": "issue-023",
+      "title": "Build multi-project Session Engine pool, state machine, and 50ms flush",
+      "deps": [
+        "issue-005",
+        "issue-010",
+        "issue-020",
+        "issue-022"
+      ],
+      "domain": "api",
+      "source_tasks": [
+        "task-011"
+      ],
+      "parent": null,
+      "branch": "issue/issue-023",
+      "path": "docs/plan/issues/issue-023.md",
+      "github": null
+    },
+    {
+      "id": "issue-024",
+      "title": "Implement failure classifier, checkpoints, and native session resume",
+      "deps": [
+        "issue-023"
+      ],
+      "domain": "api",
+      "source_tasks": [
+        "task-011"
+      ],
+      "parent": "issue-023",
+      "branch": "issue/issue-023",
+      "path": "docs/plan/issues/issue-024.md",
+      "github": null
+    },
+    {
+      "id": "issue-025",
+      "title": "Implement cross-model handoff brief compiler and permission relay",
+      "deps": [
+        "issue-024"
+      ],
+      "domain": "api",
+      "source_tasks": [
+        "task-011"
+      ],
+      "parent": "issue-023",
+      "branch": "issue/issue-023",
+      "path": "docs/plan/issues/issue-025.md",
+      "github": null
+    },
+    {
+      "id": "issue-026",
+      "title": "Build chi REST router, RFC 9457 errors, and Idempotency-Key middleware",
+      "deps": [
+        "issue-014",
+        "issue-016",
+        "issue-025"
+      ],
+      "domain": "api",
+      "source_tasks": [
+        "task-012"
+      ],
+      "parent": null,
+      "branch": "issue/issue-026",
+      "path": "docs/plan/issues/issue-026.md",
+      "github": null
+    },
+    {
+      "id": "issue-027",
+      "title": "Implement project, session, and handoff REST handlers with LRU cache",
+      "deps": [
+        "issue-026"
+      ],
+      "domain": "api",
+      "source_tasks": [
+        "task-012"
+      ],
+      "parent": "issue-026",
+      "branch": "issue/issue-026",
+      "path": "docs/plan/issues/issue-027.md",
+      "github": null
+    },
+    {
+      "id": "issue-028",
+      "title": "Implement WebSocket pub/sub hub, 500-event ring buffer, and replay",
+      "deps": [
+        "issue-027"
+      ],
+      "domain": "api",
+      "source_tasks": [
+        "task-012"
+      ],
+      "parent": "issue-026",
+      "branch": "issue/issue-026",
+      "path": "docs/plan/issues/issue-028.md",
+      "github": null
+    },
+    {
+      "id": "issue-029",
+      "title": "Scaffold React, TypeScript, Vite, and Tailwind PWA shell with pairing",
+      "deps": [
+        "issue-028"
+      ],
+      "domain": "ui",
+      "source_tasks": [
+        "task-013"
+      ],
+      "parent": null,
+      "branch": "issue/issue-029",
+      "path": "docs/plan/issues/issue-029.md",
+      "github": null
+    },
+    {
+      "id": "issue-030",
+      "title": "Implement WS last_event_id client and multi-project session switcher",
+      "deps": [
+        "issue-029"
+      ],
+      "domain": "ui",
+      "source_tasks": [
+        "task-013"
+      ],
+      "parent": "issue-029",
+      "branch": "issue/issue-029",
+      "path": "docs/plan/issues/issue-030.md",
+      "github": null
+    },
+    {
+      "id": "issue-031",
+      "title": "Build dynamic rich block renderer and virtualized session stream",
+      "deps": [
+        "issue-030"
+      ],
+      "domain": "ui",
+      "source_tasks": [
+        "task-014"
+      ],
+      "parent": null,
+      "branch": "issue/issue-031",
+      "path": "docs/plan/issues/issue-031.md",
+      "github": null
+    },
+    {
+      "id": "issue-032",
+      "title": "Add native permission prompt cards and Resume/Handoff modal UI",
+      "deps": [
+        "issue-031"
+      ],
+      "domain": "ui",
+      "source_tasks": [
+        "task-014"
+      ],
+      "parent": "issue-031",
+      "branch": "issue/issue-031",
+      "path": "docs/plan/issues/issue-032.md",
+      "github": null
+    },
+    {
+      "id": "issue-033",
+      "title": "Add zero-config voice bar with native audio and Web Speech API",
+      "deps": [
+        "issue-032"
+      ],
+      "domain": "ui",
+      "source_tasks": [
+        "task-014"
+      ],
+      "parent": "issue-031",
+      "branch": "issue/issue-031",
+      "path": "docs/plan/issues/issue-033.md",
+      "github": null
+    },
+    {
+      "id": "issue-034",
+      "title": "Serve pre-compressed PWA via //go:embed with immutable and ETag",
+      "deps": [
+        "issue-028",
+        "issue-033"
+      ],
+      "domain": "infra",
+      "source_tasks": [
+        "task-015"
+      ],
+      "parent": null,
+      "branch": "issue/issue-034",
+      "path": "docs/plan/issues/issue-034.md",
+      "github": null
+    },
+    {
+      "id": "issue-035",
+      "title": "Wire roam up, devices, provider, agent CLI commands, and QR print",
+      "deps": [
+        "issue-034"
+      ],
+      "domain": "infra",
+      "source_tasks": [
+        "task-015"
+      ],
+      "parent": "issue-034",
+      "branch": "issue/issue-034",
+      "path": "docs/plan/issues/issue-035.md",
+      "github": null
+    },
+    {
+      "id": "issue-036",
+      "title": "Build static public landing page and install guide in site/",
+      "deps": [
+        "issue-002"
+      ],
+      "domain": "ui",
+      "source_tasks": [
+        "task-016"
+      ],
+      "parent": null,
+      "branch": "issue/issue-036",
+      "path": "docs/plan/issues/issue-036.md",
+      "github": null
+    },
+    {
+      "id": "issue-037",
+      "title": "Add security overview and custom agents/providers YAML docs to site/",
+      "deps": [
+        "issue-036"
+      ],
+      "domain": "ui",
+      "source_tasks": [
+        "task-016"
+      ],
+      "parent": "issue-036",
+      "branch": "issue/issue-036",
+      "path": "docs/plan/issues/issue-037.md",
+      "github": null
+    },
+    {
+      "id": "issue-038",
+      "title": "Build deterministic fake-agent binary for ACP and PTY failure tests",
+      "deps": [
+        "issue-035"
+      ],
+      "domain": "test",
+      "source_tasks": [
+        "task-017"
+      ],
+      "parent": null,
+      "branch": "issue/issue-038",
+      "path": "docs/plan/issues/issue-038.md",
+      "github": null
+    },
+    {
+      "id": "issue-039",
+      "title": "Add E2E journey tests for handoff recovery, WS replay, and security",
+      "deps": [
+        "issue-038"
+      ],
+      "domain": "test",
+      "source_tasks": [
+        "task-017"
+      ],
+      "parent": "issue-038",
+      "branch": "issue/issue-038",
+      "path": "docs/plan/issues/issue-039.md",
+      "github": null
+    },
+    {
+      "id": "issue-040",
+      "title": "Configure GitHub Actions CI and CGO_ENABLED=0 release pipeline",
+      "deps": [
+        "issue-037",
+        "issue-039"
+      ],
+      "domain": "infra",
+      "source_tasks": [
+        "task-018"
+      ],
+      "parent": null,
+      "branch": "issue/issue-040",
+      "path": "docs/plan/issues/issue-040.md",
+      "github": null
+    }
+  ],
+  "layers": [
+    [
+      "issue-001"
+    ],
+    [
+      "issue-002"
+    ],
+    [
+      "issue-003",
+      "issue-006",
+      "issue-008",
+      "issue-011",
+      "issue-036"
+    ],
+    [
+      "issue-004",
+      "issue-007",
+      "issue-009",
+      "issue-012",
+      "issue-037"
+    ],
+    [
+      "issue-005",
+      "issue-010",
+      "issue-013"
+    ],
+    [
+      "issue-014",
+      "issue-015"
+    ],
+    [
+      "issue-016",
+      "issue-017"
+    ],
+    [
+      "issue-018"
+    ],
+    [
+      "issue-019",
+      "issue-021"
+    ],
+    [
+      "issue-020",
+      "issue-022"
+    ],
+    [
+      "issue-023"
+    ],
+    [
+      "issue-024"
+    ],
+    [
+      "issue-025"
+    ],
+    [
+      "issue-026"
+    ],
+    [
+      "issue-027"
+    ],
+    [
+      "issue-028"
+    ],
+    [
+      "issue-029"
+    ],
+    [
+      "issue-030"
+    ],
+    [
+      "issue-031"
+    ],
+    [
+      "issue-032"
+    ],
+    [
+      "issue-033"
+    ],
+    [
+      "issue-034"
+    ],
+    [
+      "issue-035"
+    ],
+    [
+      "issue-038"
+    ],
+    [
+      "issue-039"
+    ],
+    [
+      "issue-040"
+    ]
+  ]
+}
