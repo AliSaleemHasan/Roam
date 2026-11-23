@@ -114,6 +114,9 @@ type redactingHandler struct {
 }
 
 func NewRedactingHandler(inner slog.Handler, secrets []string) slog.Handler {
+	if inner == nil {
+		inner = slog.DiscardHandler
+	}
 	return &redactingHandler{
 		inner:    inner,
 		scrubber: newScrubber(secrets),
