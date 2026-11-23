@@ -1,0 +1,15 @@
+.obsidian/
+merge-test/
+bin/
+dist/
+*.db*
+*.exe
+*.test
+*.out
+coverage.*
+.env
+.env.*
+web/node_modules/
+web/dist/
+site/dist/
+.DS_Store
