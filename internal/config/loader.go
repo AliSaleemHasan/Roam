@@ -130,6 +130,11 @@ func validateAgents(agents []AgentSpec) error {
 				return fmt.Errorf("%s: agent %q: invalid prompt_regex: %w", agentsFileName, id, err)
 			}
 		}
+		for _, envName := range agent.EnvAllowlist {
+			if !isValidEnvVarName(envName) || looksLikeInlineSecret(envName) {
+				return fmt.Errorf("%s: agent %q: invalid env_allowlist entry (must be an environment variable name, not an inline secret or assignment)", agentsFileName, id)
+			}
+		}
 	}
 	return nil
 }
@@ -153,6 +158,16 @@ func validateProviders(providers []ProviderSpec) error {
 		u, err := url.Parse(baseURL)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			return fmt.Errorf("%s: provider %q: invalid base_url %q", providersFileName, id, provider.BaseURL)
+		}
+		if provider.APIKeyEnv != "" {
+			if !isValidEnvVarName(provider.APIKeyEnv) || looksLikeInlineSecret(provider.APIKeyEnv) {
+				return fmt.Errorf("%s: provider %q: invalid api_key_env (must be an environment variable name, not an inline secret)", providersFileName, id)
+			}
+		}
+		if provider.KeychainKey != "" {
+			if strings.ContainsAny(provider.KeychainKey, "= \t\r\n") || looksLikeInlineSecret(provider.KeychainKey) {
+				return fmt.Errorf("%s: provider %q: invalid keychain_key (must be a keychain entry name, not an inline secret)", providersFileName, id)
+			}
 		}
 	}
 	return nil
