@@ -1,0 +1,77 @@
+:root {
+  --palette-slate-950: #070b16;
+  --palette-slate-925: #0b1020;
+  --palette-slate-900: #0f172a;
+  --palette-slate-850: #11182c;
+  --palette-slate-800: #1e293b;
+  --palette-slate-700: #334155;
+  --palette-slate-600: #475569;
+  --palette-slate-400: #9aa8c2;
+  --palette-slate-300: #c2cde0;
+  --palette-slate-200: #e2e8f0;
+  --palette-slate-100: #f1f5f9;
+  --palette-slate-50: #f8fafc;
+  --palette-white: #ffffff;
+
+  --palette-sky-700: #0369a1;
+  --palette-sky-600: #0284c7;
+  --palette-sky-400: #38bdf8;
+  --palette-sky-300: #7dd3fc;
+  --palette-sky-950: #06131f;
+
+  --palette-emerald-700: #047857;
+  --palette-emerald-400: #34d399;
+  --palette-emerald-950: #052e22;
+  --palette-emerald-50: #ecfdf5;
+
+  --font-sans-stack: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono-stack: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+  --surface-page: var(--palette-slate-925);
+  --surface-elevated: var(--palette-slate-850);
+  --surface-subtle: var(--palette-slate-800);
+  --surface-code: var(--palette-slate-950);
+
+  --text-primary: var(--palette-slate-100);
+  --text-secondary: var(--palette-slate-300);
+  --text-muted: var(--palette-slate-400);
+  --text-code: var(--palette-slate-100);
+  --text-on-accent: var(--palette-sky-950);
+
+  --border-subtle: var(--palette-slate-800);
+  --border-strong: var(--palette-slate-700);
+
+  --accent-primary: var(--palette-sky-400);
+  --accent-primary-hover: var(--palette-sky-300);
+  --accent-soft: var(--palette-slate-800);
+
+  --status-success: var(--palette-emerald-400);
+  --status-success-bg: var(--palette-emerald-950);
+  --focus-ring: var(--palette-sky-300);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --surface-page: var(--palette-slate-50);
+    --surface-elevated: var(--palette-white);
+    --surface-subtle: var(--palette-slate-100);
+    --surface-code: var(--palette-slate-900);
+
+    --text-primary: var(--palette-slate-900);
+    --text-secondary: var(--palette-slate-700);
+    --text-muted: var(--palette-slate-600);
+    --text-code: var(--palette-slate-100);
+    --text-on-accent: var(--palette-white);
+
+    --border-subtle: var(--palette-slate-200);
+    --border-strong: var(--palette-slate-300);
+
+    --accent-primary: var(--palette-sky-700);
+    --accent-primary-hover: var(--palette-sky-600);
+    --accent-soft: var(--palette-slate-100);
+
+    --status-success: var(--palette-emerald-700);
+    --status-success-bg: var(--palette-emerald-50);
+    --focus-ring: var(--palette-sky-600);
+  }
+}
