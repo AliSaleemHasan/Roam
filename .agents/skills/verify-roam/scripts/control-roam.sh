@@ -348,8 +348,8 @@ cmd_site() {
       code=$?
       ;;
     test)
-      label="node --test site/tests/site.test.mjs"
-      (cd "$REPO_ROOT" && node --test site/tests/site.test.mjs) >"$out_file" 2>"$err_file"
+      label="node --test site/tests/*.test.mjs"
+      (cd "$REPO_ROOT" && node --test site/tests/*.test.mjs) >"$out_file" 2>"$err_file"
       code=$?
       ;;
     *)

@@ -94,7 +94,7 @@ Read `.agents/skills/verify-roam/features/README.md` and the relevant feature fi
 - **Proof standards**:
   - Exercise the real compiled `./bin/roam` binary, real `Makefile` targets, real Go package suites (`internal/{logging,store,config,vcs,forge}`), and real `site/` build/test commands — never bypass the CLI or mock internal functions.
   - Every CLI proof artifact must record the exact command, stdout, stderr, exit code, and timestamp.
-  - Every build/test proof artifact must record the target invoked, full output, exit code, and observable side effects (e.g., `bin/roam` size and `CGO_ENABLED=0` static build, `site/dist/index.html` output).
+  - Every build/test proof artifact must record the target invoked, full output, exit code, and observable side effects (e.g., `bin/roam` size and `CGO_ENABLED=0` static build, `site/dist/{index.html,security/index.html,providers/index.html}` output).
   - Stubbed commands (`up`, `devices`, `provider`, `agent`, `status`) must be verified for their documented current behavior (`--help` exits `0`, bare invocation exits `1` with `not implemented yet`) — never report them as implemented.
 
 ## Cleanup
@@ -121,4 +121,4 @@ See [features/README.md](./features/README.md) for baseline preconditions, drivi
 - [Makefile build, test, race, and vet workflow](./features/makefile-workflow.md)
 - [Secret-redacting structured logger](./features/structured-logging.md)
 - [Core Go packages: store, config, vcs, and forge](./features/core-packages.md)
-- [Static landing page and 3-step quickstart (`site/`)](./features/static-site.md)
+- [Static landing page, Security docs, and Providers/Agents YAML docs (`site/`)](./features/static-site.md)
