@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -203,7 +204,12 @@ func (d *GoSCMDriver) ListChecks(ctx context.Context, owner, repo, ref string) (
 func (d *GoSCMDriver) listGitHubChecks(ctx context.Context, owner, repo, ref string) ([]CheckStatus, error) {
 	req := &scm.Request{
 		Method: http.MethodGet,
-		Path:   fmt.Sprintf("repos/%s/commits/%s/statuses", scm.Join(owner, repo), ref),
+		Path: fmt.Sprintf(
+			"repos/%s/%s/commits/%s/statuses",
+			url.PathEscape(owner),
+			url.PathEscape(repo),
+			url.PathEscape(ref),
+		),
 	}
 	res, err := d.client.Do(ctx, req)
 	if err != nil {
