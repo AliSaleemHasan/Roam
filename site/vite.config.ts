@@ -6,13 +6,15 @@ export default defineConfig({
   plugins: [tailwindcss()],
   build: {
     outDir: 'dist',
-    emptyOutDir: true,
+    emptyOutDir: false,
     modulePreload: {
       polyfill: false,
     },
     rollupOptions: {
-      output: {
-        inlineDynamicImports: true,
+      input: {
+        main: 'index.html',
+        security: 'security/index.html',
+        providers: 'providers/index.html',
       },
     },
   },

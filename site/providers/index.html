@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Custom Agents, Providers &amp; Skills — Roam</title>
+    <meta
+      name="description"
+      content="Validated YAML configuration examples for plugging custom ACP and CLI/PTY agents, OpenAI-compatible LLM providers, and local skills into Roam."
+    />
+  </head>
+  <body>
+    <a href="#main" class="skip-link">Skip to main content</a>
+
+    <header class="surface-header sticky top-0 z-40">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+        <a href="../" class="inline-flex min-h-11 items-center gap-2 text-lg font-bold tracking-tight">
+          <span class="surface-badge inline-flex h-7 w-7 items-center justify-center rounded-md font-mono text-sm" aria-hidden="true">R</span>
+          <span>Roam</span>
+        </a>
+        <nav aria-label="Primary" class="flex flex-wrap items-center gap-1 sm:gap-3">
+          <a href="../" class="nav-link text-sm font-medium">Overview</a>
+          <a href="../security/" class="nav-link text-sm font-medium">Security</a>
+          <a href="./" class="nav-link text-sm font-medium" aria-current="page">Providers &amp; Agents</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+      <section aria-labelledby="providers-title" class="max-w-3xl">
+        <p class="surface-badge mb-4 inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold tracking-wide uppercase">
+          Local-Only YAML · Strict Schema
+        </p>
+        <h1 id="providers-title" class="text-3xl font-bold tracking-tight sm:text-5xl">
+          Custom agents, LLM providers, and local skills
+        </h1>
+        <p class="mt-5 text-base text-secondary sm:text-lg">
+          Roam validates <code class="font-mono text-accent">~/.roam/agents.yaml</code> and
+          <code class="font-mono text-accent">~/.roam/providers.yaml</code> with strict
+          <code class="font-mono">KnownFields(true)</code> parsing. Copy any block below directly
+          into your local config directory—secrets are referenced by environment variable name or
+          OS keychain key, never hardcoded in YAML.
+        </p>
+      </section>
+
+      <section id="acp-agents" aria-labelledby="acp-heading" class="mt-14 scroll-mt-24">
+        <div class="max-w-3xl">
+          <h2 id="acp-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
+            Structured ACP agents
+          </h2>
+          <p class="mt-3 text-secondary">
+            Agents speaking the Agent Client Protocol (<code class="font-mono">protocol: acp</code>)
+            stream structured tool calls, diff cards, and permission prompts natively to the mobile
+            PWA.
+          </p>
+        </div>
+
+        <div class="surface-code mt-6 rounded-xl p-5">
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <p class="font-mono text-xs text-code-muted">~/.roam/agents.yaml — ACP (Claude &amp; Codex)</p>
+            <button
+              type="button"
+              class="copy-button shrink-0"
+              data-copy="agents:&#10;  - id: claude&#10;    protocol: acp&#10;    command: &quot;claude&quot;&#10;    args: [&quot;--acp&quot;]&#10;    env_allowlist: [&quot;ANTHROPIC_API_KEY&quot;]&#10;  - id: codex&#10;    protocol: acp&#10;    command: &quot;codex&quot;&#10;    args: [&quot;--acp&quot;]&#10;    env_allowlist: [&quot;OPENAI_API_KEY&quot;]"
+              aria-label="Copy ACP agents.yaml example"
+            >
+              <span data-copy-label>Copy</span>
+            </button>
+          </div>
+          <pre class="m-0 overflow-x-auto text-xs leading-relaxed sm:text-sm"><code>agents:
+  - id: claude
+    protocol: acp
+    command: "claude"
+    args: ["--acp"]
+    env_allowlist: ["ANTHROPIC_API_KEY"]
+  - id: codex
+    protocol: acp
+    command: "codex"
+    args: ["--acp"]
+    env_allowlist: ["OPENAI_API_KEY"]</code></pre>
+        </div>
+      </section>
+
+      <section id="pty-agents" aria-labelledby="pty-heading" class="mt-14 scroll-mt-24">
+        <div class="max-w-3xl">
+          <h2 id="pty-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
+            CLI &amp; PTY agents
+          </h2>
+          <p class="mt-3 text-secondary">
+            Any interactive terminal coding agent—including <code class="font-mono">agy</code>,
+            <code class="font-mono">t3code</code>, and <code class="font-mono">grok</code>—can be
+            wrapped with <code class="font-mono">protocol: pty</code> and an optional
+            <code class="font-mono">prompt_regex</code> to detect turn boundaries.
+          </p>
+        </div>
+
+        <div class="surface-code mt-6 rounded-xl p-5">
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <p class="font-mono text-xs text-code-muted">~/.roam/agents.yaml — CLI/PTY (agy, t3code &amp; grok)</p>
+            <button
+              type="button"
+              class="copy-button shrink-0"
+              data-copy="agents:&#10;  - id: agy&#10;    protocol: pty&#10;    command: &quot;agy&quot;&#10;    args: [&quot;chat&quot;]&#10;    env_allowlist: [&quot;GEMINI_API_KEY&quot;]&#10;    prompt_regex: &quot;^&gt;\\s*$&quot;&#10;  - id: t3code&#10;    protocol: pty&#10;    command: &quot;t3code&quot;&#10;    args: [&quot;--interactive&quot;]&#10;    env_allowlist: [&quot;OPENAI_API_KEY&quot;]&#10;    prompt_regex: &quot;^t3&gt;\\s*$&quot;&#10;  - id: grok&#10;    protocol: pty&#10;    command: &quot;grok&quot;&#10;    args: [&quot;--cli&quot;]&#10;    env_allowlist: [&quot;XAI_API_KEY&quot;]&#10;    prompt_regex: &quot;^grok&gt;\\s*$&quot;"
+              aria-label="Copy CLI PTY agents.yaml example"
+            >
+              <span data-copy-label>Copy</span>
+            </button>
+          </div>
+          <pre class="m-0 overflow-x-auto text-xs leading-relaxed sm:text-sm"><code>agents:
+  - id: agy
+    protocol: pty
+    command: "agy"
+    args: ["chat"]
+    env_allowlist: ["GEMINI_API_KEY"]
+    prompt_regex: "^&gt;\\s*$"
+  - id: t3code
+    protocol: pty
+    command: "t3code"
+    args: ["--interactive"]
+    env_allowlist: ["OPENAI_API_KEY"]
+    prompt_regex: "^t3&gt;\\s*$"
+  - id: grok
+    protocol: pty
+    command: "grok"
+    args: ["--cli"]
+    env_allowlist: ["XAI_API_KEY"]
+    prompt_regex: "^grok&gt;\\s*$"</code></pre>
+        </div>
+
+        <div class="surface-card mt-6 overflow-x-auto rounded-xl p-5">
+          <h3 class="text-sm font-semibold tracking-wide text-muted uppercase">agents.yaml schema fields</h3>
+          <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+            <div>
+              <dt class="font-mono font-semibold">id <span class="text-accent">(required)</span></dt>
+              <dd class="text-secondary">Unique identifier shown in the session picker.</dd>
+            </div>
+            <div>
+              <dt class="font-mono font-semibold">protocol <span class="text-accent">(required)</span></dt>
+              <dd class="text-secondary">Either <code class="font-mono">acp</code> or <code class="font-mono">pty</code>.</dd>
+            </div>
+            <div>
+              <dt class="font-mono font-semibold">command <span class="text-accent">(required)</span></dt>
+              <dd class="text-secondary">Executable name or absolute path (string, not array).</dd>
+            </div>
+            <div>
+              <dt class="font-mono font-semibold">args</dt>
+              <dd class="text-secondary">Optional list of CLI argument strings passed to <code class="font-mono">command</code>.</dd>
+            </div>
+            <div>
+              <dt class="font-mono font-semibold">env_allowlist</dt>
+              <dd class="text-secondary">Host environment variable names forwarded to the subprocess.</dd>
+            </div>
+            <div>
+              <dt class="font-mono font-semibold">prompt_regex</dt>
+              <dd class="text-secondary">Optional regex matching the PTY idle prompt.</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section id="openai-providers" aria-labelledby="providers-heading" class="mt-14 scroll-mt-24">
+        <div class="max-w-3xl">
+          <h2 id="providers-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
+            OpenAI-compatible LLM providers
+          </h2>
+          <p class="mt-3 text-secondary">
+            Connect local <code class="font-mono">ollama</code>, cloud routers like
+            <code class="font-mono">openrouter</code>, or self-hosted
+            <code class="font-mono">litellm</code> gateways in
+            <code class="font-mono">~/.roam/providers.yaml</code>. Reference credentials via
+            <code class="font-mono">api_key_env</code> or <code class="font-mono">keychain_key</code>.
+          </p>
+        </div>
+
+        <div class="surface-code mt-6 rounded-xl p-5">
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <p class="font-mono text-xs text-code-muted">~/.roam/providers.yaml — Ollama, OpenRouter &amp; LiteLLM</p>
+            <button
+              type="button"
+              class="copy-button shrink-0"
+              data-copy="providers:&#10;  - id: ollama&#10;    base_url: &quot;http://127.0.0.1:11434/v1&quot;&#10;    models: [&quot;qwen2.5-coder:32b&quot;, &quot;llama3.3:70b&quot;]&#10;    supports_audio: false&#10;  - id: openrouter&#10;    base_url: &quot;https://openrouter.ai/api/v1&quot;&#10;    api_key_env: &quot;OPENROUTER_API_KEY&quot;&#10;    keychain_key: &quot;roam.openrouter.api_key&quot;&#10;    models: [&quot;anthropic/claude-sonnet-4&quot;, &quot;openai/gpt-4.1&quot;]&#10;    supports_audio: false&#10;  - id: litellm&#10;    base_url: &quot;http://127.0.0.1:4000/v1&quot;&#10;    api_key_env: &quot;LITELLM_API_KEY&quot;&#10;    keychain_key: &quot;roam.litellm.api_key&quot;&#10;    models: [&quot;gpt-4.1&quot;, &quot;whisper-1&quot;]&#10;    supports_audio: true"
+              aria-label="Copy providers.yaml example"
+            >
+              <span data-copy-label>Copy</span>
+            </button>
+          </div>
+          <pre class="m-0 overflow-x-auto text-xs leading-relaxed sm:text-sm"><code>providers:
+  - id: ollama
+    base_url: "http://127.0.0.1:11434/v1"
+    models: ["qwen2.5-coder:32b", "llama3.3:70b"]
+    supports_audio: false
+  - id: openrouter
+    base_url: "https://openrouter.ai/api/v1"
+    api_key_env: "OPENROUTER_API_KEY"
+    keychain_key: "roam.openrouter.api_key"
+    models: ["anthropic/claude-sonnet-4", "openai/gpt-4.1"]
+    supports_audio: false
+  - id: litellm
+    base_url: "http://127.0.0.1:4000/v1"
+    api_key_env: "LITELLM_API_KEY"
+    keychain_key: "roam.litellm.api_key"
+    models: ["gpt-4.1", "whisper-1"]
+    supports_audio: true</code></pre>
+        </div>
+
+        <div class="surface-card mt-6 overflow-x-auto rounded-xl p-5">
+          <h3 class="text-sm font-semibold tracking-wide text-muted uppercase">providers.yaml schema fields</h3>
+          <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+            <div>
+              <dt class="font-mono font-semibold">id <span class="text-accent">(required)</span></dt>
+              <dd class="text-secondary">Unique provider identifier for model routing and handoffs.</dd>
+            </div>
+            <div>
+              <dt class="font-mono font-semibold">base_url <span class="text-accent">(required)</span></dt>
+              <dd class="text-secondary">Valid <code class="font-mono">http://</code> or <code class="font-mono">https://</code> OpenAI-compatible base URL.</dd>
+            </div>
+            <div>
+              <dt class="font-mono font-semibold">api_key_env</dt>
+              <dd class="text-secondary">Environment variable name holding the bearer token.</dd>
+            </div>
+            <div>
+              <dt class="font-mono font-semibold">keychain_key</dt>
+              <dd class="text-secondary">OS keychain entry name used when no env var is set.</dd>
+            </div>
+            <div>
+              <dt class="font-mono font-semibold">models</dt>
+              <dd class="text-secondary">List of model IDs exposed by the provider.</dd>
+            </div>
+            <div>
+              <dt class="font-mono font-semibold">supports_audio</dt>
+              <dd class="text-secondary">Boolean enabling voice transcription via this provider.</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section id="local-skills" aria-labelledby="skills-heading" class="mt-14 scroll-mt-24">
+        <div class="max-w-3xl">
+          <h2 id="skills-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
+            Local skills
+          </h2>
+          <p class="mt-3 text-secondary">
+            Drop reusable markdown workflows into <code class="font-mono">~/.roam/skills/&lt;skill-name&gt;/SKILL.md</code>
+            (user-wide) or <code class="font-mono">.agents/skills/&lt;skill-name&gt;/SKILL.md</code>
+            (repository-scoped). Roam indexes local skills at startup so any agent can invoke them
+            without remote registries.
+          </p>
+        </div>
+
+        <div class="surface-code mt-6 rounded-xl p-5">
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <p class="font-mono text-xs text-code-muted">~/.roam/skills/release-check/SKILL.md</p>
+            <button
+              type="button"
+              class="copy-button shrink-0"
+              data-copy="---&#10;name: release-check&#10;description: Run unit tests, verify git diff, and summarize release readiness.&#10;---&#10;&#10;# Release Check&#10;&#10;1. Run the repository test suite and report any failures.&#10;2. Inspect git status and git diff for unintended files or hardcoded secrets.&#10;3. Summarize changed files and verification output."
+              aria-label="Copy local SKILL.md example"
+            >
+              <span data-copy-label>Copy</span>
+            </button>
+          </div>
+          <pre class="m-0 overflow-x-auto text-xs leading-relaxed sm:text-sm"><code>---
+name: release-check
+description: Run unit tests, verify git diff, and summarize release readiness.
+---
+
+# Release Check
+
+1. Run the repository test suite and report any failures.
+2. Inspect git status and git diff for unintended files or hardcoded secrets.
+3. Summarize changed files and verification output.</code></pre>
+        </div>
+
+        <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
+      </section>
+
+      <section aria-label="Security review" class="surface-card mt-16 flex flex-col justify-between gap-4 rounded-xl p-6 sm:flex-row sm:items-center">
+        <div>
+          <h2 class="text-lg font-semibold">Want to inspect how credentials and YAML are isolated?</h2>
+          <p class="mt-1 text-sm text-secondary">
+            Review Roam's 3-layer zero-trust boundary, WhoIs owner lock, and explicit out-of-scope
+            threats.
+          </p>
+        </div>
+        <a href="../security/" class="btn-primary shrink-0">Read Security Architecture</a>
+      </section>
+    </main>
+
+    <footer class="mt-16 border-t border-[var(--border-subtle)]">
+      <div class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+        <p>Roam — Static air-gapped documentation site. Zero trackers, zero runtime backend calls.</p>
+        <nav aria-label="Footer" class="flex flex-wrap gap-4">
+          <a href="#main" class="nav-link">Top</a>
+          <a href="../" class="nav-link">Overview</a>
+          <a href="../security/" class="nav-link">Security</a>
+          <a href="./" class="nav-link" aria-current="page">Providers &amp; Agents</a>
+        </nav>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
