@@ -11,20 +11,207 @@
   </head>
   <body>
     <a href="#main" class="skip-link">Skip to main content</a>
-    <header class="surface-header">
-      <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-        <a href="#main" class="text-lg font-bold tracking-tight">Roam</a>
-        <nav aria-label="Primary" class="flex items-center gap-4">
-          <a href="#main" class="nav-link">Overview</a>
+
+    <header class="surface-header sticky top-0 z-40">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+        <a href="#main" class="inline-flex min-h-11 items-center gap-2 text-lg font-bold tracking-tight">
+          <span class="surface-badge inline-flex h-7 w-7 items-center justify-center rounded-md font-mono text-sm" aria-hidden="true">R</span>
+          <span>Roam</span>
+        </a>
+        <nav aria-label="Primary" class="flex flex-wrap items-center gap-1 sm:gap-3">
+          <a href="#differentiators" class="nav-link text-sm font-medium">Architecture</a>
+          <a href="#security" class="nav-link text-sm font-medium">Security</a>
+          <a href="#config" class="nav-link text-sm font-medium">YAML Config</a>
         </nav>
       </div>
     </header>
-    <main id="main" class="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
-      <h1 class="text-3xl font-bold tracking-tight sm:text-5xl">Roam</h1>
+
+    <main id="main" class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+      <section aria-labelledby="hero-heading" class="grid gap-10 lg:grid-cols-12 lg:items-center">
+        <div class="lg:col-span-7">
+          <p class="surface-badge mb-4 inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold tracking-wide uppercase">
+            Local-first · Zero cloud relay · Single Go binary
+          </p>
+          <h1 id="hero-heading" class="text-3xl font-bold tracking-tight sm:text-5xl">
+            Run any local coding agent from your phone—without leaving your Tailnet.
+          </h1>
+          <p class="mt-5 max-w-2xl text-base text-secondary sm:text-lg">
+            Roam pairs a single zero-CGO Go daemon with an embedded mobile-native PWA over private
+            Tailscale <code class="font-mono text-accent">tsnet</code>. Approve tool permissions,
+            inspect structured diff cards, and hand off sessions across models when rate limits hit.
+          </p>
+          <div class="mt-8 flex flex-wrap items-center gap-3">
+            <a href="#differentiators" class="btn-primary">Explore Architecture</a>
+            <a href="#security" class="btn-secondary">Trust Model</a>
+          </div>
+        </div>
+
+        <aside aria-label="Runtime summary" class="surface-card rounded-xl p-6 lg:col-span-5">
+          <h2 class="text-sm font-semibold tracking-wide text-muted uppercase">What runs on your machine</h2>
+          <dl class="mt-4 space-y-4 text-sm">
+            <div class="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-3">
+              <dt class="font-medium">Runtime</dt>
+              <dd class="text-right font-mono text-secondary">1 Go binary · SQLite WAL</dd>
+            </div>
+            <div class="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-3">
+              <dt class="font-medium">Transport</dt>
+              <dd class="text-right font-mono text-secondary">tsnet WireGuard + TLS (:443)</dd>
+            </div>
+            <div class="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-3">
+              <dt class="font-medium">Isolation</dt>
+              <dd class="text-right font-mono text-secondary">git worktree per session</dd>
+            </div>
+            <div class="flex items-start justify-between gap-4">
+              <dt class="font-medium">Cloud dependencies</dt>
+              <dd class="text-right font-mono text-accent">None</dd>
+            </div>
+          </dl>
+        </aside>
+      </section>
+
+      <section id="differentiators" aria-labelledby="differentiators-heading" class="mt-20 scroll-mt-24">
+        <div class="max-w-2xl">
+          <h2 id="differentiators-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
+            Four core differentiators
+          </h2>
+          <p class="mt-3 text-secondary">
+            Built for engineers who already run local agents and want reliable mobile control
+            without SaaS relays, Docker stacks, or vendor lock-in.
+          </p>
+        </div>
+
+        <div class="mt-8 grid gap-6 md:grid-cols-2">
+          <article class="surface-card rounded-xl p-6">
+            <p class="font-mono text-xs font-semibold text-accent">01 / RUNTIME &amp; NETWORK</p>
+            <h3 class="mt-2 text-xl font-semibold">Single binary + embedded tsnet</h3>
+            <p class="mt-3 text-sm text-secondary sm:text-base">
+              No Postgres, no Redis, no Docker, and no open router ports. Roam compiles into one
+              zero-CGO Go binary with pure-Go SQLite WAL and embedded Tailscale
+              <code class="font-mono">tsnet</code> WireGuard + auto-TLS (Funnel disabled), locking
+              access to your Tailnet identity via <code class="font-mono">WhoIs</code>.
+            </p>
+          </article>
+
+          <article class="surface-card rounded-xl p-6">
+            <p class="font-mono text-xs font-semibold text-accent">02 / FAULT TOLERANCE</p>
+            <h3 class="mt-2 text-xl font-semibold">Cross-model checkpoint resume</h3>
+            <p class="mt-3 text-sm text-secondary sm:text-base">
+              Every milestone saves a SQLite WAL checkpoint with tracked diffs, untracked-file
+              manifests, and native session IDs. Hit a token limit, 429 rate limit, or process
+              crash? Resume in place or run cross-model <code class="font-mono">/handoff</code> in
+              the same worktree with full context.
+            </p>
+          </article>
+
+          <article class="surface-card rounded-xl p-6">
+            <p class="font-mono text-xs font-semibold text-accent">03 / OPEN ADAPTERS</p>
+            <h3 class="mt-2 text-xl font-semibold">Any agent, any LLM, any forge</h3>
+            <p class="mt-3 text-sm text-secondary sm:text-base">
+              Connect structured ACP agents, OpenAI-compatible local or cloud LLM endpoints
+              (Ollama, LM Studio, or hosted APIs), and any CLI agent via a 5-line
+              <code class="font-mono">agents.yaml</code>. Pair them with local Git worktrees and
+              any Git forge—GitHub, GitLab, or Gitea/Forgejo—without hardcoded workflow rules.
+            </p>
+          </article>
+
+          <article class="surface-card rounded-xl p-6">
+            <p class="font-mono text-xs font-semibold text-accent">04 / PHONE-FIRST UX</p>
+            <h3 class="mt-2 text-xl font-semibold">Mobile-native rich blocks</h3>
+            <p class="mt-3 text-sm text-secondary sm:text-base">
+              Ditch cramped 80-column mobile terminals. Roam embeds a React PWA that renders
+              structured interactive blocks, scannable diff cards, one-tap Allow/Deny permission
+              prompts, and voice input straight from your phone browser.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section id="security" aria-labelledby="security-heading" class="mt-20 scroll-mt-24">
+        <div class="max-w-2xl">
+          <h2 id="security-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
+            Zero-trust boundaries by default
+          </h2>
+          <p class="mt-3 text-secondary">
+            Your code, credentials, and session history stay on your workstation.
+          </p>
+        </div>
+
+        <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <article class="surface-card rounded-xl p-5">
+            <h3 class="text-base font-semibold">Owner-only Tailnet</h3>
+            <p class="mt-2 text-sm text-secondary">
+              First run locks <code class="font-mono">owner_login</code> in SQLite. Shared, tagged,
+              or other-user Tailscale nodes receive <code class="font-mono">403</code>.
+            </p>
+          </article>
+          <article class="surface-card rounded-xl p-5">
+            <h3 class="text-base font-semibold">5-minute QR pairing</h3>
+            <p class="mt-2 text-sm text-secondary">
+              Single-use 32-byte tokens mint <code class="font-mono">HttpOnly; Secure; SameSite=Strict</code>
+              cookies paired with strict <code class="font-mono">Origin</code> checks.
+            </p>
+          </article>
+          <article class="surface-card rounded-xl p-5">
+            <h3 class="text-base font-semibold">Keychain &amp; redaction</h3>
+            <p class="mt-2 text-sm text-secondary">
+              API keys live in your OS keychain or environment variables—never in SQLite or browser
+              payloads—and logs redact secret prefixes.
+            </p>
+          </article>
+          <article class="surface-card rounded-xl p-5">
+            <h3 class="text-base font-semibold">Workspace containment</h3>
+            <p class="mt-2 text-sm text-secondary">
+              Repo and diff reads resolve symlinks inside configured
+              <code class="font-mono">workspace_roots</code>, and remote clients cannot edit local YAML.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section id="config" aria-labelledby="config-heading" class="mt-20 scroll-mt-24">
+        <div class="max-w-2xl">
+          <h2 id="config-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
+            Bring any CLI or LLM in five lines of YAML
+          </h2>
+          <p class="mt-3 text-secondary">
+            Roam auto-discovers installed CLIs and local Ollama/LM Studio servers on first run, and
+            lets you declare custom adapters in <code class="font-mono">~/.roam/agents.yaml</code>.
+          </p>
+        </div>
+
+        <div class="mt-6 grid gap-6 lg:grid-cols-2">
+          <div class="surface-code overflow-x-auto rounded-xl p-5">
+            <p class="mb-3 font-mono text-xs text-muted">~/.roam/agents.yaml</p>
+            <pre class="m-0 text-xs leading-relaxed sm:text-sm"><code>agents:
+  - id: claude-code
+    transport: acp
+    command: ["claude", "--acp"]
+    models: ["claude-sonnet-4", "claude-opus-4"]</code></pre>
+          </div>
+          <div class="surface-code overflow-x-auto rounded-xl p-5">
+            <p class="mb-3 font-mono text-xs text-muted">~/.roam/providers.yaml</p>
+            <pre class="m-0 text-xs leading-relaxed sm:text-sm"><code>providers:
+  - id: local-ollama
+    type: openai-compat
+    base_url: "http://127.0.0.1:11434/v1"
+    models: ["qwen2.5-coder:32b"]</code></pre>
+          </div>
+        </div>
+      </section>
     </main>
-    <footer class="mx-auto max-w-6xl border-t border-[var(--border-subtle)] px-4 py-8 sm:px-6 lg:px-8">
-      <p class="text-sm text-muted">Static air-gapped site. Zero trackers, zero runtime backend calls.</p>
+
+    <footer class="mt-16 border-t border-[var(--border-subtle)]">
+      <div class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+        <p>Roam — Static air-gapped documentation site. Zero trackers, zero runtime backend calls.</p>
+        <nav aria-label="Footer" class="flex flex-wrap gap-4">
+          <a href="#main" class="nav-link">Top</a>
+          <a href="#differentiators" class="nav-link">Architecture</a>
+          <a href="#security" class="nav-link">Security</a>
+          <a href="#config" class="nav-link">YAML Config</a>
+        </nav>
+      </div>
     </footer>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
