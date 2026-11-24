@@ -77,6 +77,10 @@
   color: var(--text-muted);
 }
 
+.text-code-muted {
+  color: var(--text-code-muted);
+}
+
 .text-accent {
   color: var(--accent-primary);
 }

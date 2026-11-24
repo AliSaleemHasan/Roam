@@ -13,6 +13,7 @@
   --palette-slate-50: #f8fafc;
   --palette-white: #ffffff;
 
+  --palette-sky-800: #075985;
   --palette-sky-700: #0369a1;
   --palette-sky-600: #0284c7;
   --palette-sky-400: #38bdf8;
@@ -36,6 +37,7 @@
   --text-secondary: var(--palette-slate-300);
   --text-muted: var(--palette-slate-400);
   --text-code: var(--palette-slate-100);
+  --text-code-muted: var(--palette-slate-400);
   --text-on-accent: var(--palette-sky-950);
 
   --border-subtle: var(--palette-slate-800);
@@ -61,13 +63,14 @@
     --text-secondary: var(--palette-slate-700);
     --text-muted: var(--palette-slate-600);
     --text-code: var(--palette-slate-100);
+    --text-code-muted: var(--palette-slate-400);
     --text-on-accent: var(--palette-white);
 
     --border-subtle: var(--palette-slate-200);
     --border-strong: var(--palette-slate-300);
 
     --accent-primary: var(--palette-sky-700);
-    --accent-primary-hover: var(--palette-sky-600);
+    --accent-primary-hover: var(--palette-sky-800);
     --accent-soft: var(--palette-slate-100);
 
     --status-success: var(--palette-emerald-700);
