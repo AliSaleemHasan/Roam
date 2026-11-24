@@ -6,12 +6,7 @@ import (
 	"time"
 )
 
-type ResolveConfig struct {
-	ForgeType ForgeType
-	BaseURL   string
-	Token     string
-	Timeout   time.Duration
-}
+type ResolveConfig = GoSCMConfig
 
 type ForgeResolver struct {
 	runner CommandRunner
@@ -26,12 +21,7 @@ func NewForgeResolver(runner CommandRunner) *ForgeResolver {
 
 func (r *ForgeResolver) Resolve(ctx context.Context, cfg ResolveConfig) (Forge, error) {
 	if strings.TrimSpace(cfg.Token) != "" {
-		return NewGoSCMDriver(GoSCMConfig{
-			ForgeType: cfg.ForgeType,
-			BaseURL:   cfg.BaseURL,
-			Token:     cfg.Token,
-			Timeout:   cfg.Timeout,
-		})
+		return NewGoSCMDriver(cfg)
 	}
 
 	if dialect, ok := dialectForForge(cfg.ForgeType); ok {
@@ -44,12 +34,7 @@ func (r *ForgeResolver) Resolve(ctx context.Context, cfg ResolveConfig) (Forge, 
 		}
 	}
 
-	return NewGoSCMDriver(GoSCMConfig{
-		ForgeType: cfg.ForgeType,
-		BaseURL:   cfg.BaseURL,
-		Token:     cfg.Token,
-		Timeout:   cfg.Timeout,
-	})
+	return NewGoSCMDriver(cfg)
 }
 
 func (r *ForgeResolver) probeCLIAuth(ctx context.Context, dialect cliDialect, timeout time.Duration) bool {
