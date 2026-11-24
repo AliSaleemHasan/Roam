@@ -19,6 +19,7 @@
           <span>Roam</span>
         </a>
         <nav aria-label="Primary" class="flex flex-wrap items-center gap-1 sm:gap-3">
+          <a href="#quickstart" class="nav-link text-sm font-medium">Quickstart</a>
           <a href="#differentiators" class="nav-link text-sm font-medium">Architecture</a>
           <a href="#security" class="nav-link text-sm font-medium">Security</a>
           <a href="#config" class="nav-link text-sm font-medium">YAML Config</a>
@@ -41,8 +42,8 @@
             inspect structured diff cards, and hand off sessions across models when rate limits hit.
           </p>
           <div class="mt-8 flex flex-wrap items-center gap-3">
-            <a href="#differentiators" class="btn-primary">Explore Architecture</a>
-            <a href="#security" class="btn-secondary">Trust Model</a>
+            <a href="#quickstart" class="btn-primary">3-Step Quickstart</a>
+            <a href="#differentiators" class="btn-secondary">Explore Architecture</a>
           </div>
         </div>
 
@@ -67,6 +68,88 @@
             </div>
           </dl>
         </aside>
+      </section>
+
+      <section id="quickstart" aria-labelledby="quickstart-heading" class="mt-20 scroll-mt-24">
+        <div class="max-w-2xl">
+          <h2 id="quickstart-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
+            Up and running in three steps
+          </h2>
+          <p class="mt-3 text-secondary">
+            Download the single binary, start your local daemon, and scan the QR code over
+            Tailscale from your phone.
+          </p>
+        </div>
+
+        <ol class="mt-8 grid gap-6 lg:grid-cols-3">
+          <li class="surface-card flex flex-col justify-between rounded-xl p-6">
+            <div>
+              <p class="font-mono text-xs font-semibold text-accent">STEP 1</p>
+              <h3 class="mt-2 text-lg font-semibold">Download the single binary</h3>
+              <p class="mt-2 text-sm text-secondary">
+                Install the prebuilt zero-CGO binary for Linux, macOS, or Windows with zero extra
+                runtimes.
+              </p>
+            </div>
+            <div class="surface-code mt-5 flex items-center justify-between gap-3 rounded-lg p-3">
+              <pre class="m-0 overflow-x-auto text-xs leading-relaxed"><code>curl -fsSL https://github.com/roam-dev/roam/releases/latest/download/install.sh | sh</code></pre>
+              <button
+                type="button"
+                class="copy-button shrink-0"
+                data-copy="curl -fsSL https://github.com/roam-dev/roam/releases/latest/download/install.sh | sh"
+                aria-label="Copy download install command"
+              >
+                <span data-copy-label>Copy</span>
+              </button>
+            </div>
+          </li>
+
+          <li class="surface-card flex flex-col justify-between rounded-xl p-6">
+            <div>
+              <p class="font-mono text-xs font-semibold text-accent">STEP 2</p>
+              <h3 class="mt-2 text-lg font-semibold">Run roam up</h3>
+              <p class="mt-2 text-sm text-secondary">
+                Starts embedded <code class="font-mono">tsnet</code>, auto-discovers installed CLIs
+                and local LLMs, locks your owner identity, and prints a 5-minute pairing QR code.
+              </p>
+            </div>
+            <div class="surface-code mt-5 flex items-center justify-between gap-3 rounded-lg p-3">
+              <pre class="m-0 overflow-x-auto text-xs leading-relaxed"><code>roam up</code></pre>
+              <button
+                type="button"
+                class="copy-button shrink-0"
+                data-copy="roam up"
+                aria-label="Copy roam up command"
+              >
+                <span data-copy-label>Copy</span>
+              </button>
+            </div>
+          </li>
+
+          <li class="surface-card flex flex-col justify-between rounded-xl p-6">
+            <div>
+              <p class="font-mono text-xs font-semibold text-accent">STEP 3</p>
+              <h3 class="mt-2 text-lg font-semibold">Scan QR over Tailscale</h3>
+              <p class="mt-2 text-sm text-secondary">
+                Open Tailscale on your phone, scan the single-use QR code, and install the embedded
+                PWA to your Home Screen. Manage paired devices anytime from the CLI.
+              </p>
+            </div>
+            <div class="surface-code mt-5 flex items-center justify-between gap-3 rounded-lg p-3">
+              <pre class="m-0 overflow-x-auto text-xs leading-relaxed"><code>roam devices list</code></pre>
+              <button
+                type="button"
+                class="copy-button shrink-0"
+                data-copy="roam devices list"
+                aria-label="Copy roam devices list command"
+              >
+                <span data-copy-label>Copy</span>
+              </button>
+            </div>
+          </li>
+        </ol>
+
+        <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
       </section>
 
       <section id="differentiators" aria-labelledby="differentiators-heading" class="mt-20 scroll-mt-24">
@@ -205,6 +288,7 @@
         <p>Roam — Static air-gapped documentation site. Zero trackers, zero runtime backend calls.</p>
         <nav aria-label="Footer" class="flex flex-wrap gap-4">
           <a href="#main" class="nav-link">Top</a>
+          <a href="#quickstart" class="nav-link">Quickstart</a>
           <a href="#differentiators" class="nav-link">Architecture</a>
           <a href="#security" class="nav-link">Security</a>
           <a href="#config" class="nav-link">YAML Config</a>
