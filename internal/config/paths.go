@@ -60,6 +60,17 @@ func resolveCanonicalPath(path string) (string, error) {
 			return "", err
 		}
 
+		info, lstatErr := os.Lstat(cur)
+		if lstatErr == nil {
+			if info.Mode()&os.ModeSymlink != 0 {
+				return "", fmt.Errorf("%w: dangling symlink %q", ErrWorkspacePathRejected, cur)
+			}
+			return "", fmt.Errorf("%w: unable to resolve %q", ErrWorkspacePathRejected, cur)
+		}
+		if !errors.Is(lstatErr, os.ErrNotExist) {
+			return "", fmt.Errorf("%w: %w", ErrWorkspacePathRejected, lstatErr)
+		}
+
 		parent := filepath.Dir(cur)
 		if parent == cur {
 			return "", err
