@@ -79,7 +79,7 @@ func splitOwnerAndRepo(rawPath string) (string, string, error) {
 		return "", "", ErrInvalidRemoteURL
 	}
 	for _, part := range parts {
-		if part == "" {
+		if part == "" || part == "." || part == ".." {
 			return "", "", ErrInvalidRemoteURL
 		}
 	}
