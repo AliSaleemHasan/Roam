@@ -21,11 +21,11 @@ The `Makefile` gives contributors single-command entry points to compile a stati
 Preconditions:
 
 - `ROAM_VERIFY_RUN_ID`, `ROAM_VERIFY_SCRATCH`, and `ROAM_VERIFY_EVIDENCE` are exported.
-- Go is installed on `PATH` or at `/home/ash/.local/go/bin/go`.
+- Go is installed on `PATH` or at `/home/ash/.local/go/bin/go`, and `git` is available on `PATH` (used by `cmd/roam` and `internal/vcs` tests).
 - `.agents/skills/verify-roam/scripts/control-roam.sh doctor` reports `status=OK` (after `launch`).
 
 - **Static build.** Build the CLI binary. Run `.agents/skills/verify-roam/scripts/control-roam.sh make --evidence "$ROAM_VERIFY_EVIDENCE/makefile-workflow/build.txt" -- build`. Exit code is `0`, `CGO_ENABLED=0 go build -o bin/roam ./cmd/roam` completes with no warnings on stderr, and `./bin/roam` is a non-empty executable.
-- **Unit tests.** Run the full Go test suite. Run `.agents/skills/verify-roam/scripts/control-roam.sh make --evidence "$ROAM_VERIFY_EVIDENCE/makefile-workflow/test.txt" -- test`. Exit code is `0` and both `github.com/AliSaleemHasan/roam/cmd/roam` and `github.com/AliSaleemHasan/roam/internal/logging` report `ok`.
+- **Unit tests.** Run the full Go test suite. Run `.agents/skills/verify-roam/scripts/control-roam.sh make --evidence "$ROAM_VERIFY_EVIDENCE/makefile-workflow/test.txt" -- test`. Exit code is `0` and all six tested packages (`cmd/roam`, `internal/config`, `internal/forge`, `internal/logging`, `internal/store`, `internal/vcs`) report `ok`.
 - **Race detector.** Run tests with `-race`. Run `.agents/skills/verify-roam/scripts/control-roam.sh make --evidence "$ROAM_VERIFY_EVIDENCE/makefile-workflow/test-race.txt" -- test-race`. Exit code is `0` and no `WARNING: DATA RACE` lines appear.
 - **Static analysis.** Run `go vet`. Run `.agents/skills/verify-roam/scripts/control-roam.sh make --evidence "$ROAM_VERIFY_EVIDENCE/makefile-workflow/vet.txt" -- vet`. Exit code is `0` and stderr is empty.
 

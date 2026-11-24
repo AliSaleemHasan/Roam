@@ -22,12 +22,13 @@ Preconditions:
 - Go is installed on `PATH` or at `/home/ash/.local/go/bin/go`.
 - `.agents/skills/verify-roam/scripts/control-roam.sh doctor` reports `status=OK`.
 
-- **Fresh verbose test run.** Execute all redaction and filtering behaviors without test caching. Run `mkdir -p "$ROAM_VERIFY_EVIDENCE/structured-logging" && PATH="/home/ash/.local/go/bin:$PATH" go test -v -count=1 -race ./internal/logging | tee "$ROAM_VERIFY_EVIDENCE/structured-logging/go-test-race.txt"`. Exit code is `0` and all tests (`TestLoggerRedactsRegisteredSecretsAcrossMessageAndNestedAttrs`, `TestLoggerRedactsKnownTokenPrefixes`, `TestLoggerPreservesNonSecretValuesAndLevelFiltering`, `TestMakefileDefinesRequiredTargets`) report `--- PASS`.
+- **Fresh verbose test run.** Execute all redaction and filtering behaviors without test caching. Run `.agents/skills/verify-roam/scripts/control-roam.sh gotest --evidence "$ROAM_VERIFY_EVIDENCE/structured-logging/go-test-race.txt" -- -v -count=1 -race ./internal/logging`. Exit code is `0` and all four tests (`TestLoggerRedactsRegisteredSecretsAcrossMessageAndNestedAttrs`, `TestLoggerRedactsKnownTokenPrefixes`, `TestLoggerPreservesNonSecretValuesAndLevelFiltering`, `TestMakefileDefinesRequiredTargets`) report `--- PASS`.
 - **Makefile integration check.** Confirm the package passes under the repo's standard `make test-race` target. Run `.agents/skills/verify-roam/scripts/control-roam.sh make --evidence "$ROAM_VERIFY_EVIDENCE/structured-logging/make-test-race.txt" -- test-race`. Exit code is `0` and `github.com/AliSaleemHasan/roam/internal/logging` reports `ok`.
 
 ## Gotchas
 
-- `internal/logging` is an internal Go package and is not yet wired to a CLI flag on `bin/roam`; it cannot be imported by a standalone `go run` script outside this module. Drive it via `go test -v -count=1 -race ./internal/logging` until `roam up` exposes live log output.
+- `internal/logging` is an internal Go package and is not yet wired to a CLI flag on `bin/roam`; it cannot be imported by a standalone `go run` script outside this module. Drive it via `control-roam.sh gotest -- -v -count=1 -race ./internal/logging` until `roam up` exposes live log output.
 - Always pass `-count=1` when capturing fresh evidence so Go does not replay a `(cached)` test result.
 - `Bearer <token>` redaction keeps the literal `Bearer ` prefix and replaces only the token payload with `[REDACTED]`.
 - Registered empty-string secrets (`""`) are ignored so they do not corrupt output with `[REDACTED]` between every character.
+- `log-nil-safety` guards (`nil` writer -> `io.Discard`, `nil` inner handler -> `slog.DiscardHandler`) exist in `internal/logging`, though the current unit suite exercises `NewLogger(&buf, ...)` directly.

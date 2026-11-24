@@ -240,6 +240,139 @@ cmd_make() {
   return "$code"
 }
 
+cmd_gotest() {
+  ensure_go_path
+  local evidence_path=""
+
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --evidence)
+        evidence_path="$2"
+        shift 2
+        ;;
+      --)
+        shift
+        break
+        ;;
+      *)
+        echo "error: unknown option '$1' (expected --evidence <path> or --)" >&2
+        return 2
+        ;;
+    esac
+  done
+
+  if [ "$#" -eq 0 ]; then
+    echo "error: specify go test arguments after --" >&2
+    return 2
+  fi
+
+  mkdir -p "$ROAM_VERIFY_SCRATCH/home" "$ROAM_VERIFY_SCRATCH/config" "$ROAM_VERIFY_SCRATCH/tmp"
+  local out_file err_file code
+  out_file="$(mktemp "$ROAM_VERIFY_SCRATCH/tmp/gotest-out.XXXXXX")"
+  err_file="$(mktemp "$ROAM_VERIFY_SCRATCH/tmp/gotest-err.XXXXXX")"
+
+  local label="go test $*"
+  local host_gopath host_gomodcache host_gocache
+  host_gopath="$(go env GOPATH)"
+  host_gomodcache="$(go env GOMODCACHE)"
+  host_gocache="$(go env GOCACHE)"
+
+  set +e
+  (
+    cd "$REPO_ROOT" && \
+    GOPATH="$host_gopath" \
+    GOMODCACHE="$host_gomodcache" \
+    GOCACHE="$host_gocache" \
+    HOME="$ROAM_VERIFY_SCRATCH/home" \
+    XDG_CONFIG_HOME="$ROAM_VERIFY_SCRATCH/config" \
+    TMPDIR="$ROAM_VERIFY_SCRATCH/tmp" \
+      go test "$@"
+  ) >"$out_file" 2>"$err_file"
+  code=$?
+  set -e
+
+  if [ -n "$evidence_path" ]; then
+    write_evidence "$evidence_path" "$label" "$code" "$out_file" "$err_file"
+  fi
+
+  cat "$out_file"
+  if [ -s "$err_file" ]; then
+    cat "$err_file" >&2
+  fi
+
+  rm -f "$out_file" "$err_file"
+  return "$code"
+}
+
+cmd_site() {
+  local evidence_path=""
+
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --evidence)
+        evidence_path="$2"
+        shift 2
+        ;;
+      --)
+        shift
+        break
+        ;;
+      *)
+        echo "error: unknown option '$1' (expected --evidence <path> or --)" >&2
+        return 2
+        ;;
+    esac
+  done
+
+  local action="${1:-}"
+  if [ -z "$action" ]; then
+    echo "error: specify a site action after -- (build or test)" >&2
+    return 2
+  fi
+
+  if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
+    echo "error: node and npm must be on PATH to verify site/" >&2
+    return 1
+  fi
+
+  mkdir -p "$ROAM_VERIFY_SCRATCH/tmp"
+  local out_file err_file code label
+  out_file="$(mktemp "$ROAM_VERIFY_SCRATCH/tmp/site-out.XXXXXX")"
+  err_file="$(mktemp "$ROAM_VERIFY_SCRATCH/tmp/site-err.XXXXXX")"
+
+  set +e
+  case "$action" in
+    build)
+      label="npm --prefix site run build"
+      (cd "$REPO_ROOT" && npm --prefix site run build) >"$out_file" 2>"$err_file"
+      code=$?
+      ;;
+    test)
+      label="node --test site/tests/site.test.mjs"
+      (cd "$REPO_ROOT" && node --test site/tests/site.test.mjs) >"$out_file" 2>"$err_file"
+      code=$?
+      ;;
+    *)
+      rm -f "$out_file" "$err_file"
+      echo "error: unknown site action '$action' (expected build or test)" >&2
+      return 2
+      ;;
+  esac
+  set -e
+
+  if [ -n "$evidence_path" ]; then
+    write_evidence "$evidence_path" "$label" "$code" "$out_file" "$err_file"
+  fi
+
+  cat "$out_file"
+  if [ -s "$err_file" ]; then
+    cat "$err_file" >&2
+  fi
+
+  rm -f "$out_file" "$err_file"
+  return "$code"
+}
+
 cmd_cleanup() {
   if [ -f "$ROAM_VERIFY_SCRATCH/pids" ]; then
     while IFS= read -r pid; do
@@ -251,6 +384,7 @@ cmd_cleanup() {
   fi
 
   if [ -d "$ROAM_VERIFY_SCRATCH" ]; then
+    chmod -R u+w "$ROAM_VERIFY_SCRATCH" 2>/dev/null || true
     rm -rf "$ROAM_VERIFY_SCRATCH"
     echo "[cleanup] removed scratch: $ROAM_VERIFY_SCRATCH"
   else
@@ -275,6 +409,8 @@ Commands:
   doctor                                     Read-only check of Go, bin/roam, freshness, and version
   cli [--pty] [--evidence <path>] -- <args>  Run bin/roam in isolated scratch env
   make [--evidence <path>] -- <targets...>   Run Makefile target(s) with Go PATH fallback
+  gotest [--evidence <path>] -- <args...>    Run go test in isolated scratch env with Go PATH fallback
+  site [--evidence <path>] -- <build|test>   Build or test the static site in site/
   cleanup                                    Kill tracked PIDs and delete scratch, keeping evidence
 EOF
 }
@@ -284,6 +420,8 @@ case "${1:-}" in
   doctor)  shift; cmd_doctor "$@" ;;
   cli)     shift; cmd_cli "$@" ;;
   make)    shift; cmd_make "$@" ;;
+  gotest)  shift; cmd_gotest "$@" ;;
+  site)    shift; cmd_site "$@" ;;
   cleanup) shift; cmd_cleanup "$@" ;;
   -h|--help|help|"") usage ;;
   *)

@@ -16,6 +16,8 @@ This directory is the maintained source for verifying the user-facing and develo
 - Treat every command as literal. Keep quoted flags, arguments, and paths unchanged.
 - Run CLI commands through `.agents/skills/verify-roam/scripts/control-roam.sh cli -- <args...>`. Use `--pty` when proving terminal/PTY behavior.
 - Run `Makefile` targets through `.agents/skills/verify-roam/scripts/control-roam.sh make -- <target>`.
+- Run targeted Go package test suites through `.agents/skills/verify-roam/scripts/control-roam.sh gotest -- <go test args...>`.
+- Run static site checks through `.agents/skills/verify-roam/scripts/control-roam.sh site -- <build|test>`.
 - Run `.agents/skills/verify-roam/scripts/control-roam.sh cleanup` after every run (including failed runs). Do not remove `$ROAM_VERIFY_EVIDENCE` during cleanup.
 
 ## Proof and skip reporting
@@ -41,3 +43,5 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [CLI skeleton, help, version, and error handling](./cli-skeleton.md) covers usage output, `version`, stubbed subcommand help/errors, unknown subcommands, and PTY execution.
 - [Makefile build, test, race, and vet workflow](./makefile-workflow.md) covers `make build`, `make test`, `make test-race`, and `make vet` with `CGO_ENABLED=0` and Go PATH fallback.
 - [Secret-redacting structured logger](./structured-logging.md) covers registered secret redaction, known token prefix redaction, nested groups/errors/structs, and level filtering.
+- [Core Go packages: store, config, vcs, and forge](./core-packages.md) covers SQLite WAL bootstrap/migrations/backups, strict YAML config loading, Git driver safety/truncation, and Go-SCM forge driver/remote parsing.
+- [Static landing page and 3-step quickstart (`site/`)](./static-site.md) covers the air-gapped Vite + Tailwind static bundle, accessibility/responsive checks, and copy-to-clipboard quickstart buttons.

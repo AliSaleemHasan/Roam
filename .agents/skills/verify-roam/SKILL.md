@@ -2,19 +2,19 @@
 name: verify-roam
 description: >
   Launch, inspect, and drive the real roam Go CLI binary, Makefile build/test/vet
-  workflow, and internal/logging secret-redacting structured logger, capturing
-  surviving proof artifacts outside tracked git files.
+  workflow, internal Go packages (logging, store, config, vcs, forge), and static
+  landing site (site/), capturing surviving proof artifacts outside tracked git files.
 ---
 
 # Verify Roam
 
-Scripted verification guide for `roam` written for a cold agent mid-task. Always drive the real compiled binary (`./bin/roam`), real `Makefile` targets, and real `internal/logging` package — never infer behavior from source code alone.
+Scripted verification guide for `roam` written for a cold agent mid-task. Always drive the real compiled binary (`./bin/roam`), real `Makefile` targets, real Go package suites (`internal/{logging,store,config,vcs,forge}`), and real `site/` build/test commands — never infer behavior from source code alone.
 
 ## Surface and Isolation
 
 - **Primary surface**: Short-lived Go CLI (`./bin/roam`, built from `./cmd/roam` with `CGO_ENABLED=0`).
-- **Secondary surfaces**: `Makefile` developer workflow (`build`, `test`, `test-race`, `vet`) and `internal/logging` (secret-redacting JSON `slog` logger).
-- **Future surfaces (currently stubbed)**: `up`, `devices`, `provider`, `agent`, `status` print `roam <cmd>: not implemented yet` with exit code `1`; `web/` and `site/` are empty directories.
+- **Secondary surfaces**: `Makefile` developer workflow (`build`, `test`, `test-race`, `vet`), internal Go packages (`internal/logging`, `internal/store`, `internal/config`, `internal/vcs`, `internal/forge`), and the air-gapped static landing & quickstart site (`site/`, Vite + Tailwind CSS + TypeScript).
+- **Future surfaces (currently stubbed)**: `up`, `devices`, `provider`, `agent`, `status` print `roam <cmd>: not implemented yet` with exit code `1`; `web/` is still an empty placeholder directory.
 - **Isolation**: Multiple verification runs can execute concurrently as long as each sets a distinct `ROAM_VERIFY_RUN_ID`. Every invocation isolates `HOME`, `XDG_CONFIG_HOME`, and `TMPDIR` inside `ROAM_VERIFY_SCRATCH=/tmp/roam-verify-$ROAM_VERIFY_RUN_ID` and writes proof files to `ROAM_VERIFY_EVIDENCE=/tmp/roam-verify-evidence-$ROAM_VERIFY_RUN_ID`. Never share `ROAM_VERIFY_SCRATCH` across concurrent runs.
 
 ## Launch
@@ -72,19 +72,29 @@ Read `.agents/skills/verify-roam/features/README.md` and the relevant feature fi
     --evidence "$ROAM_VERIFY_EVIDENCE/makefile-workflow/test.txt" \
     -- test
   ```
-- **Drive `internal/logging` redaction verification**:
+- **Drive targeted Go package tests (uncached + race detector)**:
   ```bash
-  PATH="/home/ash/.local/go/bin:$PATH" go test -v -count=1 -race ./internal/logging \
-    | tee "$ROAM_VERIFY_EVIDENCE/structured-logging/go-test-race.txt"
+  .agents/skills/verify-roam/scripts/control-roam.sh gotest \
+    --evidence "$ROAM_VERIFY_EVIDENCE/structured-logging/go-test-race.txt" \
+    -- -v -count=1 -race ./internal/logging
+  ```
+- **Drive the static landing site (`site/`)**:
+  ```bash
+  .agents/skills/verify-roam/scripts/control-roam.sh site \
+    --evidence "$ROAM_VERIFY_EVIDENCE/static-site/build.txt" \
+    -- build
+  .agents/skills/verify-roam/scripts/control-roam.sh site \
+    --evidence "$ROAM_VERIFY_EVIDENCE/static-site/test.txt" \
+    -- test
   ```
 
 ## Evidence
 
 - **Location**: `$ROAM_VERIFY_EVIDENCE/<feature-slug>/<check-name>.txt` (default `/tmp/roam-verify-evidence-$ROAM_VERIFY_RUN_ID/...`). Keep evidence outside the git working tree so `git status` stays clean and evidence survives scratch cleanup.
 - **Proof standards**:
-  - Exercise the real compiled `./bin/roam` binary, real `Makefile` targets, and real `internal/logging` handlers — never bypass the CLI or mock internal functions.
+  - Exercise the real compiled `./bin/roam` binary, real `Makefile` targets, real Go package suites (`internal/{logging,store,config,vcs,forge}`), and real `site/` build/test commands — never bypass the CLI or mock internal functions.
   - Every CLI proof artifact must record the exact command, stdout, stderr, exit code, and timestamp.
-  - Every build/test proof artifact must record the target invoked, full output, exit code, and observable side effects (e.g., `bin/roam` size and `CGO_ENABLED=0` static build).
+  - Every build/test proof artifact must record the target invoked, full output, exit code, and observable side effects (e.g., `bin/roam` size and `CGO_ENABLED=0` static build, `site/dist/index.html` output).
   - Stubbed commands (`up`, `devices`, `provider`, `agent`, `status`) must be verified for their documented current behavior (`--help` exits `0`, bare invocation exits `1` with `not implemented yet`) — never report them as implemented.
 
 ## Cleanup
@@ -102,7 +112,7 @@ What `cleanup` does:
 
 ## Helpers
 
-- [control-roam.sh](./scripts/control-roam.sh): Executable bash harness supporting `launch`, `doctor`, `cli`, `make`, and `cleanup`.
+- [control-roam.sh](./scripts/control-roam.sh): Executable bash harness supporting `launch`, `doctor`, `cli`, `make`, `gotest`, `site`, and `cleanup`.
 
 ## Feature Map
 
@@ -110,3 +120,5 @@ See [features/README.md](./features/README.md) for baseline preconditions, drivi
 - [CLI skeleton, help, version, and error handling](./features/cli-skeleton.md)
 - [Makefile build, test, race, and vet workflow](./features/makefile-workflow.md)
 - [Secret-redacting structured logger](./features/structured-logging.md)
+- [Core Go packages: store, config, vcs, and forge](./features/core-packages.md)
+- [Static landing page and 3-step quickstart (`site/`)](./features/static-site.md)
