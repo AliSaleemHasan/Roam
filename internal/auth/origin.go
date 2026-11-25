@@ -83,7 +83,7 @@ func isAllowedOrigin(rawOrigin, expectedHost string) bool {
 	if u.User != nil || u.Host == "" {
 		return false
 	}
-	if u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+	if u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
 		return false
 	}
 

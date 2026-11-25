@@ -37,7 +37,12 @@ func (l *slidingWindowLimiter) Allow(key string) bool {
 		l.pruneLocked(cutoff)
 	}
 
-	entries := pruneTimestamps(l.buckets[key], cutoff)
+	existing, exists := l.buckets[key]
+	if !exists && len(l.buckets) >= maxLimiterBuckets {
+		return false
+	}
+
+	entries := pruneTimestamps(existing, cutoff)
 	if len(entries) >= l.limit {
 		l.buckets[key] = entries
 		return false
