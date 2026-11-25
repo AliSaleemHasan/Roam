@@ -7,6 +7,8 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -65,6 +67,55 @@ type Device struct {
 	RevokedAt     *int64
 }
 
+type Event struct {
+	ID          int64
+	SessionID   string
+	Seq         int64
+	Kind        string
+	PayloadJSON string
+	CreatedAt   int64
+}
+
+type Checkpoint struct {
+	ID                    string
+	SessionID             string
+	StepIndex             int
+	NativeSessionID       string
+	SummaryBrief          string
+	GitHeadSHA            string
+	DiffPatch             string
+	UntrackedManifestJSON string
+	FailureReason         string
+	CreatedAt             int64
+}
+
+type PermissionPrompt struct {
+	ID          string
+	SessionID   string
+	ToolName    string
+	PayloadJSON string
+	Status      string
+	DecidedAt   *int64
+}
+
+type AuditLogEntry struct {
+	ID           int64
+	DeviceID     string
+	SessionID    string
+	Action       string
+	MetadataJSON string
+	CreatedAt    int64
+}
+
+type IdempotencyKey struct {
+	Key          string
+	DeviceID     string
+	Route        string
+	StatusCode   int
+	ResponseJSON string
+	ExpiresAt    int64
+}
+
 type Store interface {
 	DB() *sql.DB
 	Close() error
@@ -89,6 +140,23 @@ type Store interface {
 	GetDeviceByCookieHash(ctx context.Context, cookieHash string) (Device, error)
 	ListDevices(ctx context.Context) ([]Device, error)
 	RevokeDevice(ctx context.Context, id string) error
+
+	AppendEvents(ctx context.Context, events []Event) ([]Event, error)
+	ListEventsAfter(ctx context.Context, sessionID string, afterID int64, limit int) ([]Event, error)
+
+	SaveCheckpoint(ctx context.Context, cp Checkpoint) error
+	LatestCheckpoint(ctx context.Context, sessionID string) (Checkpoint, error)
+
+	CreatePermissionPrompt(ctx context.Context, p PermissionPrompt) error
+	GetPermissionPrompt(ctx context.Context, id string) (PermissionPrompt, error)
+	ListPendingPermissionPrompts(ctx context.Context, sessionID string) ([]PermissionPrompt, error)
+	ResolvePermissionPrompt(ctx context.Context, id, status string) error
+
+	AppendAuditLog(ctx context.Context, entry AuditLogEntry) error
+
+	GetIdempotencyKey(ctx context.Context, key string) (IdempotencyKey, error)
+	PutIdempotencyKey(ctx context.Context, k IdempotencyKey) error
+	PruneExpired(ctx context.Context, now time.Time) error
 }
 
 func normalizePageLimit(limit int) int {
@@ -120,4 +188,17 @@ func decodeKeysetCursor(cursor string) (int64, string, error) {
 		return 0, "", ErrInvalidCursor
 	}
 	return updatedAt, id, nil
+}
+
+func trimUTF8Prefix(s string, maxBytes int) string {
+	if maxBytes <= 0 {
+		return ""
+	}
+	if len(s) <= maxBytes {
+		return s
+	}
+	for maxBytes > 0 && !utf8.RuneStart(s[maxBytes]) {
+		maxBytes--
+	}
+	return s[:maxBytes]
 }
