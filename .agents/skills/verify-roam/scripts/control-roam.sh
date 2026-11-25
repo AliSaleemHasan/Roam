@@ -267,6 +267,13 @@ cmd_gotest() {
   fi
 
   mkdir -p "$ROAM_VERIFY_SCRATCH/home" "$ROAM_VERIFY_SCRATCH/config" "$ROAM_VERIFY_SCRATCH/tmp"
+  if [ ! -f "$ROAM_VERIFY_SCRATCH/home/.gitconfig" ]; then
+    cat >"$ROAM_VERIFY_SCRATCH/home/.gitconfig" <<'EOF'
+[user]
+	name = Roam Verify
+	email = verify@roam.local
+EOF
+  fi
   local out_file err_file code
   out_file="$(mktemp "$ROAM_VERIFY_SCRATCH/tmp/gotest-out.XXXXXX")"
   err_file="$(mktemp "$ROAM_VERIFY_SCRATCH/tmp/gotest-err.XXXXXX")"
