@@ -181,24 +181,31 @@ func (s *Server) ServeUnix(ctx context.Context, socketPath string) error {
 		activeConns = make(map[net.Conn]struct{})
 		wg          sync.WaitGroup
 	)
+	closeActiveConns := func() {
+		mu.Lock()
+		for conn := range activeConns {
+			_ = conn.Close()
+		}
+		mu.Unlock()
+	}
 
+	connCtx, connCancel := context.WithCancel(ctx)
 	stopCh := make(chan struct{})
 	go func() {
 		select {
 		case <-ctx.Done():
+			connCancel()
 			_ = ln.Close()
-			mu.Lock()
-			for conn := range activeConns {
-				_ = conn.Close()
-			}
-			mu.Unlock()
+			closeActiveConns()
 		case <-stopCh:
 		}
 	}()
 
 	defer func() {
+		connCancel()
 		close(stopCh)
 		_ = ln.Close()
+		closeActiveConns()
 		wg.Wait()
 		_ = os.Remove(socketPath)
 	}()
@@ -213,7 +220,7 @@ func (s *Server) ServeUnix(ctx context.Context, socketPath string) error {
 		}
 
 		mu.Lock()
-		if ctx.Err() != nil {
+		if connCtx.Err() != nil {
 			mu.Unlock()
 			_ = conn.Close()
 			return nil
@@ -230,7 +237,7 @@ func (s *Server) ServeUnix(ctx context.Context, socketPath string) error {
 				mu.Unlock()
 				_ = c.Close()
 			}()
-			_ = s.ServeStdio(ctx, c, c)
+			_ = s.ServeStdio(connCtx, c, c)
 		}(conn)
 	}
 }
