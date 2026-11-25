@@ -1,7 +1,8 @@
 package mcp
 
 import (
-	"errors"
+	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/AliSaleemHasan/roam/internal/forge"
@@ -47,10 +48,9 @@ type MergePROutput struct {
 	Merged bool `json:"merged"`
 }
 
-func RegisterVCSTools(reg *ToolRegistry, cfg VCSToolsConfig) error {
-	return errors.New("not implemented")
-}
-
-func RegisterForgeTools(reg *ToolRegistry, cfg ForgeToolsConfig) error {
-	return errors.New("not implemented")
+func decodeToolArgs(args json.RawMessage, dst any) error {
+	if err := json.Unmarshal(args, dst); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidArguments, err)
+	}
+	return nil
 }
