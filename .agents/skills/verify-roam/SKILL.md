@@ -2,18 +2,18 @@
 name: verify-roam
 description: >
   Launch, inspect, and drive the real roam Go CLI binary, Makefile build/test/vet
-  workflow, internal Go packages (auth, config, discovery, forge, logging, mcp, skill, store, transport, vcs), and static
+  workflow, internal Go packages (agent, auth, config, discovery, forge, logging, mcp, skill, store, transport, vcs), and static
   landing site (site/), capturing surviving proof artifacts outside tracked git files.
 ---
 
 # Verify Roam
 
-Scripted verification guide for `roam` written for a cold agent mid-task. Always drive the real compiled binary (`./bin/roam`), real `Makefile` targets, real Go package suites (`internal/{auth,config,discovery,forge,logging,mcp,skill,store,transport,vcs}`), and real `site/` build/test commands — never infer behavior from source code alone.
+Scripted verification guide for `roam` written for a cold agent mid-task. Always drive the real compiled binary (`./bin/roam`), real `Makefile` targets, real Go package suites (`internal/{agent,auth,config,discovery,forge,logging,mcp,skill,store,transport,vcs}`), and real `site/` build/test commands — never infer behavior from source code alone.
 
 ## Surface and Isolation
 
 - **Primary surface**: Short-lived Go CLI (`./bin/roam`, built from `./cmd/roam` with `CGO_ENABLED=0`).
-- **Secondary surfaces**: `Makefile` developer workflow (`build`, `test`, `test-race`, `vet`), internal Go packages (`internal/auth`, `internal/config`, `internal/discovery`, `internal/forge`, `internal/logging`, `internal/mcp`, `internal/skill`, `internal/store`, `internal/transport`, `internal/vcs`), and the air-gapped static landing & quickstart site (`site/`, Vite + Tailwind CSS + TypeScript).
+- **Secondary surfaces**: `Makefile` developer workflow (`build`, `test`, `test-race`, `vet`), internal Go packages (`internal/agent`, `internal/auth`, `internal/config`, `internal/discovery`, `internal/forge`, `internal/logging`, `internal/mcp`, `internal/skill`, `internal/store`, `internal/transport`, `internal/vcs`), and the air-gapped static landing & quickstart site (`site/`, Vite + Tailwind CSS + TypeScript).
 - **Future surfaces (currently stubbed)**: `up`, `devices`, `provider`, `agent`, `status` print `roam <cmd>: not implemented yet` with exit code `1`; `web/` is still an empty placeholder directory.
 - **Isolation**: Multiple verification runs can execute concurrently as long as each sets a distinct `ROAM_VERIFY_RUN_ID`. Every invocation isolates `HOME`, `XDG_CONFIG_HOME`, and `TMPDIR` inside `ROAM_VERIFY_SCRATCH=/tmp/roam-verify-$ROAM_VERIFY_RUN_ID` and writes proof files to `ROAM_VERIFY_EVIDENCE=/tmp/roam-verify-evidence-$ROAM_VERIFY_RUN_ID`. Never share `ROAM_VERIFY_SCRATCH` across concurrent runs.
 
