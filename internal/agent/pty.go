@@ -317,7 +317,7 @@ func isExpectedPTYReadErr(err error) bool {
 func (s *ptySession) detectPrompts(window string) string {
 	for {
 		loc := s.promptRe.FindStringIndex(window)
-		if loc == nil {
+		if loc == nil || loc[0] == loc[1] {
 			break
 		}
 
