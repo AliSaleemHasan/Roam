@@ -355,14 +355,10 @@ func (s *acpSession) respondPermission(ctx context.Context, reply PermissionRepl
 
 	s.mu.Lock()
 	pending, ok := s.pendingPerms[reply.PermissionID]
-	if ok {
-		delete(s.pendingPerms, reply.PermissionID)
-	}
 	closed := s.closed
 	termErr := s.termErr
-	s.mu.Unlock()
-
 	if !ok {
+		s.mu.Unlock()
 		if closed && termErr != nil {
 			return termErr
 		}
@@ -371,8 +367,11 @@ func (s *acpSession) respondPermission(ctx context.Context, reply PermissionRepl
 
 	outcome, err := resolvePermissionOutcome(reply, pending.options)
 	if err != nil {
+		s.mu.Unlock()
 		return err
 	}
+	delete(s.pendingPerms, reply.PermissionID)
+	s.mu.Unlock()
 
 	if err := s.writeFrame(rpcResultResponse{
 		JSONRPC: "2.0",
@@ -443,6 +442,7 @@ func (s *acpSession) readLoop() {
 			Message: "failed reading ACP stdout",
 			Err:     err,
 		}
+		s.terminateProcess()
 	}
 }
 
@@ -519,6 +519,14 @@ func (s *acpSession) handleServerRequest(env *rpcEnvelope) {
 	}
 	var params requestPermissionParams
 	if err := json.Unmarshal(env.Params, &params); err != nil {
+		_ = s.writeFrame(rpcErrorResponse{
+			JSONRPC: "2.0",
+			ID:      env.ID,
+			Error: rpcError{
+				Code:    -32602,
+				Message: fmt.Sprintf("invalid params: %v", err),
+			},
+		})
 		return
 	}
 
