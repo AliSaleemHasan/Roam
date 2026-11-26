@@ -73,11 +73,3 @@ type UIBlockOutput struct {
 	Truncated     bool        `json:"truncated"`
 	OriginalBytes int         `json:"original_bytes,omitempty"`
 }
-
-func RegisterSkillTools(reg *ToolRegistry, cfg SkillToolsConfig) error {
-	return errors.New("not implemented")
-}
-
-func RegisterUITools(reg *ToolRegistry, cfg UIToolsConfig) error {
-	return errors.New("not implemented")
-}
