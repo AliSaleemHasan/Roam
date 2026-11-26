@@ -13,7 +13,10 @@ import (
 	"time"
 )
 
-const maxSSELineBytes = 4 * 1024 * 1024
+const (
+	maxSSELineBytes       = 4 * 1024 * 1024
+	maxToolCallsPerStream = 256
+)
 
 type idleTimeoutReader struct {
 	r       io.Reader
@@ -59,9 +62,15 @@ type streamAccumulator struct {
 	toolCalls    []ToolCall
 }
 
-func (a *streamAccumulator) applyToolCallDelta(tc sseToolCallDelta) {
+func (a *streamAccumulator) applyToolCallDelta(tc sseToolCallDelta) error {
 	if tc.Index < 0 {
-		return
+		return nil
+	}
+	if tc.Index >= maxToolCallsPerStream {
+		return &AgentError{
+			Kind:    ErrorProtocol,
+			Message: fmt.Sprintf("tool call index %d exceeds maximum allowed (%d)", tc.Index, maxToolCallsPerStream),
+		}
 	}
 	for len(a.toolCalls) <= tc.Index {
 		a.toolCalls = append(a.toolCalls, ToolCall{})
@@ -79,6 +88,7 @@ func (a *streamAccumulator) applyToolCallDelta(tc sseToolCallDelta) {
 	if tc.Function.Arguments != "" {
 		dst.Function.Arguments += tc.Function.Arguments
 	}
+	return nil
 }
 
 func (a *streamAccumulator) result() *StreamResult {
@@ -112,6 +122,7 @@ func (c *OpenAIClient) readSSEStream(
 
 	var acc streamAccumulator
 	var dataLines []string
+	var dataBytes int
 
 	flush := func() (done bool, err error) {
 		if len(dataLines) == 0 {
@@ -119,6 +130,7 @@ func (c *OpenAIClient) readSSEStream(
 		}
 		raw := strings.TrimSpace(strings.Join(dataLines, "\n"))
 		dataLines = dataLines[:0]
+		dataBytes = 0
 		if raw == "" {
 			return false, nil
 		}
@@ -162,6 +174,13 @@ func (c *OpenAIClient) readSSEStream(
 		} else if !strings.HasPrefix(trimmed, ":") {
 			if payload, ok := strings.CutPrefix(trimmed, "data:"); ok {
 				payload = strings.TrimPrefix(payload, " ")
+				if dataBytes+len(payload) > maxSSELineBytes {
+					return acc.result(), &AgentError{
+						Kind:    ErrorProtocol,
+						Message: "SSE frame exceeds maximum allowed size",
+					}
+				}
+				dataBytes += len(payload)
 				dataLines = append(dataLines, payload)
 			}
 		}
@@ -218,7 +237,9 @@ func (c *OpenAIClient) processSSEFrame(
 			}
 		}
 		for _, tc := range choice.Delta.ToolCalls {
-			acc.applyToolCallDelta(tc)
+			if err := acc.applyToolCallDelta(tc); err != nil {
+				return err
+			}
 		}
 		if choice.FinishReason != nil && *choice.FinishReason != "" {
 			acc.finishReason = *choice.FinishReason
