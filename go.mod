@@ -3,6 +3,7 @@ module github.com/AliSaleemHasan/roam
 go 1.27.4
 
 require (
+	github.com/creack/pty v1.1.24
 	github.com/drone/go-scm v1.42.23
 	github.com/fsnotify/fsnotify v1.10.1
 	gopkg.in/yaml.v3 v3.0.1
