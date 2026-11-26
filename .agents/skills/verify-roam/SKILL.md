@@ -92,7 +92,7 @@ Read `.agents/skills/verify-roam/features/README.md` and the relevant feature fi
 
 - **Location**: `$ROAM_VERIFY_EVIDENCE/<feature-slug>/<check-name>.txt` (default `/tmp/roam-verify-evidence-$ROAM_VERIFY_RUN_ID/...`). Keep evidence outside the git working tree so `git status` stays clean and evidence survives scratch cleanup.
 - **Proof standards**:
-  - Exercise the real compiled `./bin/roam` binary, real `Makefile` targets, real Go package suites (`internal/{auth,config,discovery,forge,logging,mcp,skill,store,transport,vcs}`), and real `site/` build/test commands — never bypass the CLI or mock internal functions.
+  - Exercise the real compiled `./bin/roam` binary, real `Makefile` targets, real Go package suites (`internal/{agent,auth,config,discovery,forge,logging,mcp,skill,store,transport,vcs}`), and real `site/` build/test commands — never bypass the CLI or mock internal functions.
   - Every CLI proof artifact must record the exact command, stdout, stderr, exit code, and timestamp.
   - Every build/test proof artifact must record the target invoked, full output, exit code, and observable side effects (e.g., `bin/roam` size and `CGO_ENABLED=0` static build, `site/dist/{index.html,security/index.html,providers/index.html}` output).
   - Stubbed commands (`up`, `devices`, `provider`, `agent`, `status`) must be verified for their documented current behavior (`--help` exits `0`, bare invocation exits `1` with `not implemented yet`) — never report them as implemented.
@@ -120,5 +120,5 @@ See [features/README.md](./features/README.md) for baseline preconditions, drivi
 - [CLI skeleton, help, version, and error handling](./features/cli-skeleton.md)
 - [Makefile build, test, race, and vet workflow](./features/makefile-workflow.md)
 - [Secret-redacting structured logger](./features/structured-logging.md)
-- [Core Go packages: store, config, vcs, forge, discovery, skill, transport, auth, and mcp](./features/core-packages.md)
+- [Core Go packages: store, config, vcs, forge, discovery, skill, transport, auth, mcp, and agent](./features/core-packages.md)
 - [Static landing page, Security docs, and Providers/Agents YAML docs (`site/`)](./features/static-site.md)
