@@ -68,13 +68,15 @@ type managedSession struct {
 	handle         *agent.SessionHandle
 	checkpointStep int
 
-	mu         sync.Mutex
-	state      agent.SessionState
-	seq        int64
-	subs       map[uint64]chan LiveEvent
-	nextSubID  uint64
-	subsClosed bool
-	released   bool
+	mu                sync.Mutex
+	state             agent.SessionState
+	seq               int64
+	subs              map[uint64]chan LiveEvent
+	nextSubID         uint64
+	subsClosed        bool
+	released          bool
+	stopRequested     bool
+	stopCheckpointErr error
 
 	done chan struct{}
 }
@@ -267,12 +269,24 @@ func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
 		return nil
 	}
 
+	ms.mu.Lock()
+	ms.stopRequested = true
+	done := ms.done
+	ms.mu.Unlock()
+
 	stopErr := ms.provider.Stop(ctx, sessionID)
 
 	select {
-	case <-ms.done:
+	case <-done:
 	case <-ctx.Done():
 		return ctx.Err()
+	}
+
+	ms.mu.Lock()
+	cpErr := ms.stopCheckpointErr
+	ms.mu.Unlock()
+	if cpErr != nil && stopErr == nil {
+		stopErr = cpErr
 	}
 
 	if err := e.batcher.Flush(ctx); err != nil && stopErr == nil {
@@ -375,7 +389,10 @@ func (e *SessionEngine) Close(ctx context.Context) error {
 
 func (e *SessionEngine) runSession(ms *managedSession) {
 	defer e.wg.Done()
-	defer close(ms.done)
+	ms.mu.Lock()
+	done := ms.done
+	ms.mu.Unlock()
+	defer close(done)
 	defer func() {
 		ms.mu.Lock()
 		ms.subsClosed = true
@@ -389,6 +406,15 @@ func (e *SessionEngine) runSession(ms *managedSession) {
 	if ms.handle != nil && ms.handle.Events != nil {
 		for ev := range ms.handle.Events {
 			e.handleAgentEvent(ms, ev)
+		}
+	}
+
+	if e.shouldCheckpointStop(ms) {
+		if err := e.saveFailureCheckpoint(context.Background(), ms, agent.ErrorUserStopped, ""); err != nil {
+			ms.noteStopCheckpointErr(err)
+		}
+		if err := e.transitionState(context.Background(), ms, agent.StatePausedResumable); err != nil && !errors.Is(err, ErrInvalidTransition) {
+			ms.noteStopCheckpointErr(err)
 		}
 	}
 
@@ -414,17 +440,27 @@ func (e *SessionEngine) handleAgentEvent(ms *managedSession, ev agent.AgentEvent
 		}
 	}
 
-	now := time.Now().Unix()
-	payloadJSON := encodeEventPayload(ev)
+	e.publishLive(ctx, ms, string(ev.Type), encodeEventPayload(ev), ev)
 
+	if ev.Type == agent.EventError && ev.Error != nil && isRecoverableFailure(ev.Error.Kind) {
+		_ = e.saveFailureCheckpoint(ctx, ms, ev.Error.Kind, ev.Error.Message)
+	}
+
+	if hasTransition {
+		_ = e.transitionState(ctx, ms, targetState)
+	}
+}
+
+func (e *SessionEngine) publishLive(ctx context.Context, ms *managedSession, kind, payload string, ev agent.AgentEvent) {
+	now := time.Now().Unix()
 	ms.mu.Lock()
 	ms.seq++
 	seq := ms.seq
 	liveEv := LiveEvent{
 		SessionID:   ms.id,
 		Seq:         seq,
-		Kind:        string(ev.Type),
-		PayloadJSON: payloadJSON,
+		Kind:        kind,
+		PayloadJSON: payload,
 		Event:       ev,
 		CreatedAt:   now,
 	}
@@ -439,18 +475,34 @@ func (e *SessionEngine) handleAgentEvent(ms *managedSession, ev agent.AgentEvent
 	_ = e.batcher.Enqueue(ctx, store.Event{
 		SessionID:   ms.id,
 		Seq:         seq,
-		Kind:        string(ev.Type),
-		PayloadJSON: payloadJSON,
+		Kind:        kind,
+		PayloadJSON: payload,
 		CreatedAt:   now,
 	})
+}
 
-	if ev.Type == agent.EventError && ev.Error != nil && isRecoverableFailure(ev.Error.Kind) {
-		_ = e.saveFailureCheckpoint(ctx, ms, ev.Error.Kind, ev.Error.Message)
+func (e *SessionEngine) shouldCheckpointStop(ms *managedSession) bool {
+	if !ms.stopWasRequested() || isTerminal(ms.getState()) {
+		return false
 	}
+	return true
+}
 
-	if hasTransition {
-		_ = e.transitionState(ctx, ms, targetState)
+func (ms *managedSession) stopWasRequested() bool {
+	ms.mu.Lock()
+	defer ms.mu.Unlock()
+	return ms.stopRequested
+}
+
+func (ms *managedSession) noteStopCheckpointErr(err error) {
+	if err == nil {
+		return
 	}
+	ms.mu.Lock()
+	if ms.stopCheckpointErr == nil {
+		ms.stopCheckpointErr = err
+	}
+	ms.mu.Unlock()
 }
 
 func (e *SessionEngine) transitionState(ctx context.Context, ms *managedSession, target agent.SessionState) error {

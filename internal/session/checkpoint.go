@@ -84,7 +84,40 @@ func (e *SessionEngine) saveFailureCheckpoint(ctx context.Context, ms *managedSe
 	if err := e.cfg.Store.SaveCheckpoint(ctx, cp); err != nil {
 		return err
 	}
+	e.emitCheckpointEvents(ctx, ms, cp, kind, message)
 	return nil
+}
+
+func (e *SessionEngine) emitCheckpointEvents(ctx context.Context, ms *managedSession, cp store.Checkpoint, kind agent.ErrorKind, message string) {
+	payload, err := json.Marshal(struct {
+		CheckpointID  string `json:"checkpoint_id"`
+		FailureReason string `json:"failure_reason,omitempty"`
+		GitHeadSHA    string `json:"git_head_sha,omitempty"`
+	}{
+		CheckpointID:  cp.ID,
+		FailureReason: cp.FailureReason,
+		GitHeadSHA:    cp.GitHeadSHA,
+	})
+	if err != nil {
+		payload = []byte("{}")
+	}
+	e.publishLive(ctx, ms, EventKindCheckpoint, string(payload), agent.AgentEvent{
+		Type:            agent.EventType(EventKindCheckpoint),
+		SessionID:       ms.id,
+		NativeSessionID: cp.NativeSessionID,
+	})
+
+	statusEv := agent.AgentEvent{
+		Type:            agent.EventStatus,
+		SessionID:       ms.id,
+		NativeSessionID: cp.NativeSessionID,
+		Status: &agent.Status{
+			State:     agent.StatePausedResumable,
+			Message:   message,
+			ErrorKind: kind,
+		},
+	}
+	e.publishLive(ctx, ms, string(agent.EventStatus), encodeEventPayload(statusEv), statusEv)
 }
 
 func newCheckpointID() (string, error) {
