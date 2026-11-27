@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/AliSaleemHasan/roam/internal/agent"
 	"github.com/AliSaleemHasan/roam/internal/auth"
 	"github.com/AliSaleemHasan/roam/internal/session"
 	"github.com/AliSaleemHasan/roam/internal/store"
@@ -47,17 +48,39 @@ func (h *WSHub) Publish(ev store.Event) {
 }
 
 func (h *WSHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/ws" {
+		http.NotFound(w, r)
+		return
+	}
+	h.upgradeHandler().ServeHTTP(w, r)
+}
+
+func (h *WSHub) upgradeHandler() http.Handler {
+	if h.cfg.Pairing == nil {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+		})
+	}
+	var next http.Handler = http.HandlerFunc(h.serveAuthorized)
+	next = auth.OriginMiddleware(h.cfg.AllowedOriginHost)(next)
+	next = h.cfg.Pairing.RequireDeviceCookie(next)
+	next = auth.WhoIsMiddleware(h.cfg.WhoIs, h.cfg.OwnerLogin)(next)
+	return next
+}
+
+func (h *WSHub) serveAuthorized(w http.ResponseWriter, r *http.Request) {
+	sessionID := r.URL.Query().Get("session_id")
+	after, ok := parseAfter(r)
+	if !ok {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
 	if err != nil {
 		return
 	}
 	defer conn.CloseNow()
 
-	sessionID := r.URL.Query().Get("session_id")
-	after, ok := parseAfter(r)
-	if !ok {
-		return
-	}
 	events, err := h.eventsAfter(sessionID, after)
 	if err != nil {
 		return
@@ -72,9 +95,31 @@ func (h *WSHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for {
-		if _, _, err := conn.Read(context.Background()); err != nil {
+		_, data, err := conn.Read(context.Background())
+		if err != nil {
 			return
 		}
+		h.handleClientFrame(sessionID, conn, data)
+	}
+}
+
+func (h *WSHub) handleClientFrame(sessionID string, conn *websocket.Conn, data []byte) {
+	var msg struct {
+		Type         string `json:"type"`
+		PermissionID string `json:"permission_id"`
+		Decision     string `json:"decision"`
+	}
+	if err := json.Unmarshal(data, &msg); err != nil {
+		return
+	}
+	switch msg.Type {
+	case "ping":
+		_ = conn.Write(context.Background(), websocket.MessageText, []byte(`{"type":"pong"}`))
+	case "permission.reply":
+		if h.cfg.Engine == nil {
+			return
+		}
+		_ = h.cfg.Engine.ResolvePermission(context.Background(), sessionID, msg.PermissionID, agent.PermissionDecision(msg.Decision))
 	}
 }
 
