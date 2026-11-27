@@ -10,8 +10,13 @@ import {
   type PointerEvent as PressEvent,
   type ReactElement,
 } from "react";
-import { ApiError, apiPost, apiPostForm, isRecord } from "../api/client";
-import { rejectUnsafePathId } from "../api/pathId";
+import {
+  ApiError,
+  apiPost,
+  apiPostForm,
+  parseAcceptedInput,
+  sessionInputPath,
+} from "../api/client";
 import {
   formatRecordingClock,
   MAX_RECORDING_BYTES,
@@ -32,10 +37,6 @@ export interface VoiceModel {
 export interface VoiceInputBarProps {
   readonly sessionId: string;
   readonly model: VoiceModel;
-}
-
-interface AcceptedInput {
-  readonly acceptedEventId: number;
 }
 
 interface AudioCapture {
@@ -98,24 +99,6 @@ function recordingProblem(result: RecordingStop): string | null {
       return _exhaustive;
     }
   }
-}
-
-function parseAcceptedInput(data: unknown): AcceptedInput {
-  if (!isRecord(data)) {
-    throw new Error("Invalid response payload: expected object");
-  }
-  const eventId = data["accepted_event_id"];
-  if (typeof eventId !== "number" || !Number.isInteger(eventId)) {
-    throw new Error(
-      'Invalid response payload: expected integer for "accepted_event_id"',
-    );
-  }
-  return { acceptedEventId: eventId };
-}
-
-function sessionInputPath(sessionId: string): string {
-  rejectUnsafePathId(sessionId, () => new Error("Invalid session id"));
-  return `/api/v1/sessions/${sessionId}/input`;
 }
 
 function errorMessage(error: unknown): string {

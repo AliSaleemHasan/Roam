@@ -1,5 +1,6 @@
 import type { MeResponse, PairResponse } from "../types/device";
 import type { ProblemDetails } from "../types/problem";
+import { rejectUnsafePathId } from "./pathId";
 
 export type { MeResponse, PairResponse, ProblemDetails };
 
@@ -39,6 +40,10 @@ export interface ProjectSummary {
 
 export interface CreateProjectResponse {
   readonly project: ProjectSummary;
+}
+
+export interface AcceptedInput {
+  readonly acceptedEventId: number;
 }
 
 export interface ApiPostOptions {
@@ -196,6 +201,24 @@ function parseMeResponse(data: unknown): MeResponse {
     tailscale_user: readRequiredString(data, "tailscale_user"),
     paired_at: readRequiredString(data, "paired_at"),
   };
+}
+
+export function parseAcceptedInput(data: unknown): AcceptedInput {
+  if (!isRecord(data)) {
+    throw new Error("Invalid response payload: expected object");
+  }
+  const eventId = data["accepted_event_id"];
+  if (typeof eventId !== "number" || !Number.isInteger(eventId)) {
+    throw new Error(
+      'Invalid response payload: expected integer for "accepted_event_id"',
+    );
+  }
+  return { acceptedEventId: eventId };
+}
+
+export function sessionInputPath(sessionId: string): string {
+  rejectUnsafePathId(sessionId, () => new Error("Invalid session id"));
+  return `/api/v1/sessions/${sessionId}/input`;
 }
 
 function parseCreateProjectResponse(data: unknown): CreateProjectResponse {

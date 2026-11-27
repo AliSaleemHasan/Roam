@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
-import { apiPost } from "../api/client";
-import { rejectUnsafePathId } from "../api/pathId";
+import { apiPost, parseAcceptedInput, sessionInputPath } from "../api/client";
 
 export type OptimisticPrompt =
   | {
@@ -23,32 +22,6 @@ export interface SendPromptInput {
 export interface RoamStoreApi {
   readonly prompts: readonly OptimisticPrompt[];
   sendPrompt(input: SendPromptInput): Promise<void>;
-}
-
-interface AcceptedInput {
-  readonly acceptedEventId: number;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function parseAcceptedInput(data: unknown): AcceptedInput {
-  if (!isRecord(data)) {
-    throw new Error("Invalid response payload: expected object");
-  }
-  const eventId = data["accepted_event_id"];
-  if (typeof eventId !== "number" || !Number.isInteger(eventId)) {
-    throw new Error(
-      'Invalid response payload: expected integer for "accepted_event_id"',
-    );
-  }
-  return { acceptedEventId: eventId };
-}
-
-function sessionInputPath(sessionId: string): string {
-  rejectUnsafePathId(sessionId, () => new Error("Invalid session id"));
-  return `/api/v1/sessions/${sessionId}/input`;
 }
 
 interface TrackedPrompt {
