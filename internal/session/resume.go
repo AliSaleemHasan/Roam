@@ -58,6 +58,9 @@ func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt st
 	seedPrompt := ""
 	if nativeID == "" {
 		cp, cpErr := e.cfg.Store.LatestCheckpoint(ctx, sessionID)
+		if cpErr != nil && !errors.Is(cpErr, store.ErrNotFound) {
+			return store.Session{}, cpErr
+		}
 		if cpErr == nil {
 			nativeID = strings.TrimSpace(cp.NativeSessionID)
 			seedPrompt = cp.SummaryBrief
