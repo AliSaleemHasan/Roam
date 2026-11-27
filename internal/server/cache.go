@@ -4,6 +4,7 @@ import (
 	"container/list"
 	"context"
 	"errors"
+	"strconv"
 	"sync"
 	"time"
 
@@ -17,6 +18,7 @@ const diffCacheEntries = 128
 
 type diffCacheEntry struct {
 	id      string
+	repoDir string
 	stats   []vcs.FileDiffStat
 	expires time.Time
 }
@@ -48,20 +50,26 @@ func (c *ReadCache) DiffStat(ctx context.Context, projectID, repoDir string) ([]
 	if c == nil || c.driver == nil {
 		return nil, errors.New("server: git driver is not configured")
 	}
-	if stats, ok := c.get(projectID); ok {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if stats, ok := c.get(projectID, repoDir); ok {
 		return stats, nil
 	}
-	v, err, _ := c.group.Do(projectID, func() (any, error) {
-		if stats, ok := c.get(projectID); ok {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	gen := c.generation(projectID)
+	v, err, _ := c.group.Do(diffFlightKey(projectID, repoDir, gen), func() (any, error) {
+		if stats, ok := c.get(projectID, repoDir); ok {
 			return stats, nil
 		}
-		gen := c.generation(projectID)
-		stats, err := c.driver.DiffStat(ctx, repoDir)
+		stats, err := c.driver.DiffStat(context.WithoutCancel(ctx), repoDir)
 		if err != nil {
 			return nil, err
 		}
 		cloned := cloneFileDiffStats(stats)
-		c.putIfCurrent(projectID, gen, cloned)
+		c.putIfCurrent(projectID, repoDir, gen, cloned)
 		return cloned, nil
 	})
 	if err != nil {
@@ -69,6 +77,10 @@ func (c *ReadCache) DiffStat(ctx context.Context, projectID, repoDir string) ([]
 	}
 	stats, _ := v.([]vcs.FileDiffStat)
 	return cloneFileDiffStats(stats), nil
+}
+
+func diffFlightKey(projectID, repoDir string, gen uint64) string {
+	return strconv.FormatUint(gen, 10) + "\x00" + projectID + "\x00" + repoDir
 }
 
 func (c *ReadCache) Invalidate(projectID string) {
@@ -100,7 +112,7 @@ func (c *ReadCache) initLocked() {
 	}
 }
 
-func (c *ReadCache) get(projectID string) ([]vcs.FileDiffStat, bool) {
+func (c *ReadCache) get(projectID, repoDir string) ([]vcs.FileDiffStat, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.initLocked()
@@ -109,7 +121,7 @@ func (c *ReadCache) get(projectID string) ([]vcs.FileDiffStat, bool) {
 		return nil, false
 	}
 	entry := el.Value.(*diffCacheEntry)
-	if time.Now().After(entry.expires) {
+	if entry.repoDir != repoDir || time.Now().After(entry.expires) {
 		c.deleteLocked(projectID)
 		return nil, false
 	}
@@ -124,7 +136,7 @@ func (c *ReadCache) generation(projectID string) uint64 {
 	return c.gen[projectID]
 }
 
-func (c *ReadCache) putIfCurrent(projectID string, gen uint64, stats []vcs.FileDiffStat) {
+func (c *ReadCache) putIfCurrent(projectID, repoDir string, gen uint64, stats []vcs.FileDiffStat) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.initLocked()
@@ -136,6 +148,7 @@ func (c *ReadCache) putIfCurrent(projectID string, gen uint64, stats []vcs.FileD
 	c.purgeExpiredLocked(now)
 	el := c.order.PushFront(&diffCacheEntry{
 		id:      projectID,
+		repoDir: repoDir,
 		stats:   cloneFileDiffStats(stats),
 		expires: now.Add(c.ttl),
 	})
