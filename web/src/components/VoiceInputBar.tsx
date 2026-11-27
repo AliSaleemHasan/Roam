@@ -51,6 +51,7 @@ type LiveCapture = AudioCapture | SpeechCapture;
 interface Hold {
   holding: boolean;
   capture: LiveCapture | null;
+  epoch: number;
 }
 
 function discardCapture(capture: LiveCapture): void {
@@ -65,6 +66,16 @@ function discardCapture(capture: LiveCapture): void {
       const _exhaustive: never = capture;
       return _exhaustive;
     }
+  }
+}
+
+function releaseHold(hold: Hold): void {
+  hold.epoch += 1;
+  hold.holding = false;
+  const active = hold.capture;
+  hold.capture = null;
+  if (active !== null) {
+    discardCapture(active);
   }
 }
 
@@ -196,7 +207,7 @@ export function VoiceInputBar({
   const promptRef = useRef<HTMLTextAreaElement | null>(null);
   const sendingRef = useRef(false);
   const sessionIdRef = useRef(sessionId);
-  const holdRef = useRef<Hold>({ holding: false, capture: null });
+  const holdRef = useRef<Hold>({ holding: false, capture: null, epoch: 0 });
   const abortRef = useRef<AbortController | null>(null);
   const [text, setText] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
@@ -231,12 +242,7 @@ export function VoiceInputBar({
   useEffect(() => {
     const hold = holdRef.current;
     return () => {
-      hold.holding = false;
-      const active = hold.capture;
-      hold.capture = null;
-      if (active !== null) {
-        discardCapture(active);
-      }
+      releaseHold(hold);
       abortRef.current?.abort();
     };
   }, []);
@@ -301,7 +307,7 @@ export function VoiceInputBar({
     setUploading(false);
   }
 
-  function beginSpeech(hold: Hold): void {
+  function beginSpeech(hold: Hold, epoch: number): void {
     let dictation: DictationSession | null = null;
     try {
       dictation = startDictation({
@@ -323,17 +329,19 @@ export function VoiceInputBar({
     }
     if (dictation === null) {
       hold.holding = false;
-      promptRef.current?.focus();
+      if (hold.epoch === epoch) {
+        promptRef.current?.focus();
+      }
       return;
     }
-    if (!hold.holding) {
+    if (!hold.holding || hold.epoch !== epoch) {
       dictation.abort();
       return;
     }
     hold.capture = { mode: "speech", dictation };
   }
 
-  async function beginAudio(hold: Hold): Promise<void> {
+  async function beginAudio(hold: Hold, epoch: number): Promise<void> {
     let active: ActiveRecording;
     try {
       active = await startAudioRecording();
@@ -346,11 +354,16 @@ export function VoiceInputBar({
       setFailure(errorMessage(error));
       return;
     }
+    if (hold.epoch !== epoch) {
+      active.discard();
+      return;
+    }
     if (!hold.holding) {
       const captured = await active.stop();
-      if (captured !== null) {
-        await uploadAudio(captured.blob);
+      if (hold.epoch !== epoch || captured === null) {
+        return;
       }
+      await uploadAudio(captured.blob);
       return;
     }
     hold.capture = { mode: "audio", recording: active };
@@ -364,12 +377,13 @@ export function VoiceInputBar({
     if (hold.holding || hold.capture !== null || abortRef.current !== null) {
       return;
     }
+    const epoch = hold.epoch;
     hold.holding = true;
     if (model.supports_audio) {
-      await beginAudio(hold);
+      await beginAudio(hold, epoch);
       return;
     }
-    beginSpeech(hold);
+    beginSpeech(hold, epoch);
   }
 
   async function endPress(): Promise<void> {
@@ -377,6 +391,7 @@ export function VoiceInputBar({
     if (!hold.holding && hold.capture === null) {
       return;
     }
+    const epoch = hold.epoch;
     hold.holding = false;
     const active = hold.capture;
     hold.capture = null;
@@ -389,20 +404,14 @@ export function VoiceInputBar({
     }
     setRecording(false);
     const captured = await active.recording.stop();
-    if (captured === null) {
+    if (hold.epoch !== epoch || captured === null) {
       return;
     }
     await uploadAudio(captured.blob);
   }
 
   function cancelPress(): void {
-    const hold = holdRef.current;
-    hold.holding = false;
-    const active = hold.capture;
-    hold.capture = null;
-    if (active !== null) {
-      discardCapture(active);
-    }
+    releaseHold(holdRef.current);
     setRecording(false);
   }
 
