@@ -2,7 +2,7 @@
 name: verify-roam
 description: >
   Launch, inspect, and drive the real roam Go CLI binary, Makefile build/test/vet
-  workflow, internal Go packages (agent, auth, config, discovery, forge, logging, mcp, skill, store, transport, vcs), and static
+  workflow, internal Go packages (agent, auth, config, discovery, forge, logging, mcp, server, session, skill, store, transport, vcs), testdata/fake-agent, mobile PWA (web/), and static
   landing site (site/), capturing surviving proof artifacts outside tracked git files.
 ---
 
@@ -13,8 +13,8 @@ Scripted verification guide for `roam` written for a cold agent mid-task. Always
 ## Surface and Isolation
 
 - **Primary surface**: Short-lived Go CLI (`./bin/roam`, built from `./cmd/roam` with `CGO_ENABLED=0`).
-- **Secondary surfaces**: `Makefile` developer workflow (`build`, `test`, `test-race`, `vet`), internal Go packages (`internal/agent`, `internal/auth`, `internal/config`, `internal/discovery`, `internal/forge`, `internal/logging`, `internal/mcp`, `internal/skill`, `internal/store`, `internal/transport`, `internal/vcs`), and the air-gapped static landing & quickstart site (`site/`, Vite + Tailwind CSS + TypeScript).
-- **Future surfaces (currently stubbed)**: `up`, `devices`, `provider`, `agent`, `status` print `roam <cmd>: not implemented yet` with exit code `1`; `web/` is still an empty placeholder directory.
+- **Secondary surfaces**: `Makefile` developer workflow (`build`, `test`, `test-race`, `vet`), internal Go packages (`internal/agent`, `internal/auth`, `internal/config`, `internal/discovery`, `internal/forge`, `internal/logging`, `internal/mcp`, `internal/server`, `internal/session`, `internal/skill`, `internal/store`, `internal/transport`, `internal/vcs`), deterministic `testdata/fake-agent` binary, mobile PWA (`web/`, React + TypeScript + Vite + Tailwind + Vitest), and the air-gapped static landing & quickstart site (`site/`, Vite + Tailwind CSS + TypeScript).
+- **Future surfaces (currently stubbed)**: `up`, `devices`, `provider`, `agent`, `status` print `roam <cmd>: not implemented yet` with exit code `1`.
 - **Isolation**: Multiple verification runs can execute concurrently as long as each sets a distinct `ROAM_VERIFY_RUN_ID`. Every invocation isolates `HOME`, `XDG_CONFIG_HOME`, and `TMPDIR` inside `ROAM_VERIFY_SCRATCH=/tmp/roam-verify-$ROAM_VERIFY_RUN_ID` and writes proof files to `ROAM_VERIFY_EVIDENCE=/tmp/roam-verify-evidence-$ROAM_VERIFY_RUN_ID`. Never share `ROAM_VERIFY_SCRATCH` across concurrent runs.
 
 ## Launch

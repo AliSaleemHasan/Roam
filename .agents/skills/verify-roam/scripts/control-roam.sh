@@ -380,6 +380,75 @@ cmd_site() {
   return "$code"
 }
 
+cmd_web() {
+  local evidence_path=""
+
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --evidence)
+        evidence_path="$2"
+        shift 2
+        ;;
+      --)
+        shift
+        break
+        ;;
+      *)
+        echo "error: unknown option '$1' (expected --evidence <path> or --)" >&2
+        return 2
+        ;;
+    esac
+  done
+
+  local action="${1:-}"
+  if [ -z "$action" ]; then
+    echo "error: specify a web action after -- (build or test)" >&2
+    return 2
+  fi
+
+  if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
+    echo "error: node and npm must be on PATH to verify web/" >&2
+    return 1
+  fi
+
+  mkdir -p "$ROAM_VERIFY_SCRATCH/tmp"
+  local out_file err_file code label
+  out_file="$(mktemp "$ROAM_VERIFY_SCRATCH/tmp/web-out.XXXXXX")"
+  err_file="$(mktemp "$ROAM_VERIFY_SCRATCH/tmp/web-err.XXXXXX")"
+
+  set +e
+  case "$action" in
+    build)
+      label="npm --prefix web run build"
+      (cd "$REPO_ROOT" && npm --prefix web run build) >"$out_file" 2>"$err_file"
+      code=$?
+      ;;
+    test)
+      label="npm --prefix web test"
+      (cd "$REPO_ROOT" && npm --prefix web test) >"$out_file" 2>"$err_file"
+      code=$?
+      ;;
+    *)
+      rm -f "$out_file" "$err_file"
+      echo "error: unknown web action '$action' (expected build or test)" >&2
+      return 2
+      ;;
+  esac
+  set -e
+
+  if [ -n "$evidence_path" ]; then
+    write_evidence "$evidence_path" "$label" "$code" "$out_file" "$err_file"
+  fi
+
+  cat "$out_file"
+  if [ -s "$err_file" ]; then
+    cat "$err_file" >&2
+  fi
+
+  rm -f "$out_file" "$err_file"
+  return "$code"
+}
+
 cmd_cleanup() {
   if [ -f "$ROAM_VERIFY_SCRATCH/pids" ]; then
     while IFS= read -r pid; do
@@ -418,6 +487,7 @@ Commands:
   make [--evidence <path>] -- <targets...>   Run Makefile target(s) with Go PATH fallback
   gotest [--evidence <path>] -- <args...>    Run go test in isolated scratch env with Go PATH fallback
   site [--evidence <path>] -- <build|test>   Build or test the static site in site/
+  web [--evidence <path>] -- <build|test>    Build or test the mobile PWA in web/
   cleanup                                    Kill tracked PIDs and delete scratch, keeping evidence
 EOF
 }
@@ -429,6 +499,7 @@ case "${1:-}" in
   make)    shift; cmd_make "$@" ;;
   gotest)  shift; cmd_gotest "$@" ;;
   site)    shift; cmd_site "$@" ;;
+  web)     shift; cmd_web "$@" ;;
   cleanup) shift; cmd_cleanup "$@" ;;
   -h|--help|help|"") usage ;;
   *)
