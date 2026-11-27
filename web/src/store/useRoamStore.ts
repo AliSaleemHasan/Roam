@@ -32,6 +32,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+const SESSION_PATH_ID = /^[A-Za-z0-9_-]+$/;
+
 function parseAcceptedInput(data: unknown): AcceptedInput {
   if (!isRecord(data)) {
     throw new Error("Invalid response payload: expected object");
@@ -43,6 +45,13 @@ function parseAcceptedInput(data: unknown): AcceptedInput {
     );
   }
   return { acceptedEventId: eventId };
+}
+
+function sessionInputPath(sessionId: string): string {
+  if (!SESSION_PATH_ID.test(sessionId)) {
+    throw new Error("Invalid session id");
+  }
+  return `/api/v1/sessions/${sessionId}/input`;
 }
 
 function acceptOldestPending(
@@ -74,17 +83,14 @@ export function useRoamStore(): RoamStoreApi {
   const [prompts, setPrompts] = useState<readonly OptimisticPrompt[]>([]);
 
   async function sendPrompt(input: SendPromptInput): Promise<void> {
+    const path = sessionInputPath(input.sessionId);
     const pending: OptimisticPrompt = {
       state: "pending",
       sessionId: input.sessionId,
       text: input.text,
     };
     setPrompts((current) => [...current, pending]);
-    const accepted = await apiPost(
-      `/api/v1/sessions/${input.sessionId}/input`,
-      { text: input.text },
-      parseAcceptedInput,
-    );
+    const accepted = await apiPost(path, { text: input.text }, parseAcceptedInput);
     setPrompts((current) =>
       acceptOldestPending(current, input, accepted.acceptedEventId),
     );
