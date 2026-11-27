@@ -14,12 +14,14 @@ import { ApiError, apiPost, apiPostForm, isRecord } from "../api/client";
 import { rejectUnsafePathId } from "../api/pathId";
 import {
   formatRecordingClock,
+  MAX_RECORDING_BYTES,
   MICROPHONE_DENIED_MESSAGE,
   MicrophonePermissionDenied,
   startAudioRecording,
   startDictation,
   type ActiveRecording,
   type DictationSession,
+  type RecordingStop,
 } from "../voice/recorder";
 
 export interface VoiceModel {
@@ -76,6 +78,25 @@ function releaseHold(hold: Hold): void {
   hold.capture = null;
   if (active !== null) {
     discardCapture(active);
+  }
+}
+
+const MAX_RECORDING_MB = MAX_RECORDING_BYTES / (1024 * 1024);
+
+function recordingProblem(result: RecordingStop): string | null {
+  switch (result.kind) {
+    case "captured":
+    case "discarded":
+    case "empty":
+      return null;
+    case "over-cap":
+      return `Recording exceeds the ${MAX_RECORDING_MB} MB limit.`;
+    case "failed":
+      return "Could not record audio.";
+    default: {
+      const _exhaustive: never = result;
+      return _exhaustive;
+    }
   }
 }
 
@@ -307,6 +328,24 @@ export function VoiceInputBar({
     setUploading(false);
   }
 
+  async function takeRecording(
+    stopped: Promise<RecordingStop>,
+    epoch: number,
+  ): Promise<void> {
+    const result = await stopped;
+    if (holdRef.current.epoch !== epoch) {
+      return;
+    }
+    if (result.kind === "captured") {
+      await uploadAudio(result.audio.blob);
+      return;
+    }
+    const problem = recordingProblem(result);
+    if (problem !== null) {
+      setFailure(problem);
+    }
+  }
+
   function beginSpeech(hold: Hold, epoch: number): void {
     let dictation: DictationSession | null = null;
     try {
@@ -359,11 +398,7 @@ export function VoiceInputBar({
       return;
     }
     if (!hold.holding) {
-      const captured = await active.stop();
-      if (hold.epoch !== epoch || captured === null) {
-        return;
-      }
-      await uploadAudio(captured.blob);
+      await takeRecording(active.stop(), epoch);
       return;
     }
     hold.capture = { mode: "audio", recording: active };
@@ -403,11 +438,7 @@ export function VoiceInputBar({
       return;
     }
     setRecording(false);
-    const captured = await active.recording.stop();
-    if (hold.epoch !== epoch || captured === null) {
-      return;
-    }
-    await uploadAudio(captured.blob);
+    await takeRecording(active.recording.stop(), epoch);
   }
 
   function cancelPress(): void {

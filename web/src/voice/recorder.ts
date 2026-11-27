@@ -22,8 +22,26 @@ export interface CapturedAudio {
   readonly blob: Blob;
 }
 
+export type RecordingStop =
+  | {
+      readonly kind: "captured";
+      readonly audio: CapturedAudio;
+    }
+  | {
+      readonly kind: "discarded";
+    }
+  | {
+      readonly kind: "empty";
+    }
+  | {
+      readonly kind: "over-cap";
+    }
+  | {
+      readonly kind: "failed";
+    };
+
 export interface ActiveRecording {
-  stop(): Promise<CapturedAudio | null>;
+  stop(): Promise<RecordingStop>;
   discard(): void;
 }
 
@@ -90,9 +108,10 @@ function recordStream(stream: MediaStream): ActiveRecording {
   let totalBytes = 0;
   let overCap = false;
   let discarded = false;
+  let failed = false;
   let finished = false;
-  let resolveDone: (audio: CapturedAudio | null) => void = () => undefined;
-  const done = new Promise<CapturedAudio | null>((resolve) => {
+  let resolveDone: (result: RecordingStop) => void = () => undefined;
+  const done = new Promise<RecordingStop>((resolve) => {
     resolveDone = resolve;
   });
 
@@ -102,17 +121,32 @@ function recordStream(stream: MediaStream): ActiveRecording {
     }
     finished = true;
     releaseStream(stream);
-    if (discarded || overCap || parts.length === 0) {
-      resolveDone(null);
+    if (discarded) {
+      resolveDone({ kind: "discarded" });
+      return;
+    }
+    if (failed) {
+      resolveDone({ kind: "failed" });
+      return;
+    }
+    if (overCap) {
+      resolveDone({ kind: "over-cap" });
+      return;
+    }
+    if (parts.length === 0) {
+      resolveDone({ kind: "empty" });
       return;
     }
     resolveDone({
-      blob: new Blob(parts, { type: audioBlobType(recorder.mimeType) }),
+      kind: "captured",
+      audio: {
+        blob: new Blob(parts, { type: audioBlobType(recorder.mimeType) }),
+      },
     });
   }
 
   recorder.addEventListener("dataavailable", (event) => {
-    if (discarded) {
+    if (discarded || failed || overCap) {
       return;
     }
     const data = event.data;
@@ -135,7 +169,7 @@ function recordStream(stream: MediaStream): ActiveRecording {
   });
 
   recorder.addEventListener("error", () => {
-    discarded = true;
+    failed = true;
     if (recorder.state !== "inactive") {
       recorder.stop();
       return;
