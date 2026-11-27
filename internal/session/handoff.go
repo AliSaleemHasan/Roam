@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/AliSaleemHasan/roam/internal/agent"
 	"github.com/AliSaleemHasan/roam/internal/store"
 	"github.com/AliSaleemHasan/roam/internal/vcs"
 )
@@ -15,7 +16,11 @@ import (
 // errNotImplemented marks handoff and permission behavior that is not built yet.
 var errNotImplemented = errors.New("session: not implemented")
 
-const handoffBriefMaxBytes = 16 * 1024
+const (
+	handoffBriefMaxBytes = 16 * 1024
+	handoffNoteMaxBytes  = 1024
+	maxCompletedSteps    = 500
+)
 
 // CompileHandoffBrief builds the bounded prompt handed to a replacement model.
 // The brief includes the goal, completed steps, and checkpoint fields, and it
@@ -135,8 +140,134 @@ func trimUTF8Bytes(s string, maxBytes int) string {
 	return s[:maxBytes]
 }
 
+func briefWithNote(brief, note string) string {
+	note = strings.TrimSpace(note)
+	if note == "" {
+		return brief
+	}
+	prefix := trimUTF8Bytes("Note:\n"+note+"\n\n", handoffNoteMaxBytes)
+	if len(prefix)+len(brief) <= handoffBriefMaxBytes {
+		return prefix + brief
+	}
+	keep := handoffBriefMaxBytes - len(prefix)
+	if keep <= 0 {
+		return prefix
+	}
+	return prefix + trimUTF8Bytes(brief, keep)
+}
+
 // Handoff switches a paused_resumable session onto targetAgentID and targetModelID
 // and resumes it in the same worktree. The target provider is fed CompileHandoffBrief.
 func (e *SessionEngine) Handoff(ctx context.Context, sessionID, targetAgentID, targetModelID, note string) (store.Session, error) {
-	return store.Session{}, errNotImplemented
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if e.cfg.Store == nil {
+		return store.Session{}, errors.New("session: store is required")
+	}
+	provider, ok := e.cfg.Providers[targetAgentID]
+	if !ok || provider == nil {
+		return store.Session{}, fmt.Errorf("%w: %s", ErrProviderNotFound, targetAgentID)
+	}
+
+	e.mu.Lock()
+	if e.closed {
+		e.mu.Unlock()
+		return store.Session{}, errEngineClosed
+	}
+	ms, live := e.sessions[sessionID]
+	e.mu.Unlock()
+	if !live || ms.getState() != agent.StatePausedResumable {
+		return store.Session{}, ErrInvalidTransition
+	}
+
+	sess, err := e.Get(ctx, sessionID)
+	if err != nil {
+		return store.Session{}, err
+	}
+	if sess.Status != string(agent.StatePausedResumable) {
+		return store.Session{}, ErrInvalidTransition
+	}
+
+	if err := e.finishLiveRun(ctx, ms); err != nil {
+		return store.Session{}, err
+	}
+	if ms.getState() != agent.StatePausedResumable {
+		return store.Session{}, ErrInvalidTransition
+	}
+
+	cp, cpErr := e.cfg.Store.LatestCheckpoint(ctx, sessionID)
+	if cpErr != nil && !errors.Is(cpErr, store.ErrNotFound) {
+		return store.Session{}, cpErr
+	}
+	if cpErr != nil {
+		cp = store.Checkpoint{}
+	}
+
+	steps, err := completedSteps(ctx, e.cfg.Store, sessionID)
+	if err != nil {
+		return store.Session{}, err
+	}
+	brief, err := CompileHandoffBrief(cp, ms.initialPrompt, steps)
+	if err != nil {
+		return store.Session{}, err
+	}
+	brief = briefWithNote(brief, note)
+
+	prevProvider := ms.provider
+	prevNative := ""
+	if ms.handle != nil {
+		prevNative = ms.handle.NativeSessionID
+	}
+	if err := e.cfg.Store.UpdateSessionAgent(ctx, sessionID, targetAgentID, targetModelID, ""); err != nil {
+		return store.Session{}, err
+	}
+	ms.provider = provider
+	if ms.handle != nil {
+		ms.handle.NativeSessionID = ""
+	}
+
+	switched, err := e.Resume(ctx, sessionID, brief)
+	if err != nil {
+		ms.provider = prevProvider
+		if ms.handle != nil {
+			ms.handle.NativeSessionID = prevNative
+		}
+		_ = e.cfg.Store.UpdateSessionAgent(ctx, sessionID, sess.AgentID, sess.ModelID, sess.NativeSessionID)
+		return store.Session{}, err
+	}
+
+	nativeID := ""
+	if ms.handle != nil {
+		nativeID = ms.handle.NativeSessionID
+	}
+	if nativeID != "" && nativeID != switched.NativeSessionID {
+		if err := e.cfg.Store.UpdateSessionAgent(ctx, sessionID, targetAgentID, targetModelID, nativeID); err != nil {
+			return store.Session{}, err
+		}
+		return e.Get(ctx, sessionID)
+	}
+	return switched, nil
+}
+
+func completedSteps(ctx context.Context, st store.Store, sessionID string) ([]string, error) {
+	events, err := st.ListEventsAfter(ctx, sessionID, 0, maxCompletedSteps)
+	if err != nil {
+		return nil, err
+	}
+	steps := make([]string, 0)
+	for _, ev := range events {
+		if ev.Kind != string(agent.EventBlock) {
+			continue
+		}
+		var block agent.Block
+		if err := json.Unmarshal([]byte(ev.PayloadJSON), &block); err != nil {
+			continue
+		}
+		if strings.TrimSpace(block.Content) == "" {
+			continue
+		}
+		steps = append(steps, block.Content)
+	}
+	return steps, nil
 }

@@ -63,6 +63,7 @@ type managedSession struct {
 	id             string
 	projectPath    string
 	workDir        string
+	initialPrompt  string
 	useWorktree    bool
 	provider       agent.AgentProvider
 	handle         *agent.SessionHandle
@@ -207,15 +208,16 @@ func (e *SessionEngine) Create(ctx context.Context, req CreateRequest) (store.Se
 	}
 
 	ms := &managedSession{
-		id:          sessionID,
-		projectPath: proj.Path,
-		workDir:     workDir,
-		useWorktree: useWorktree,
-		provider:    provider,
-		handle:      handle,
-		state:       agent.StateRunning,
-		subs:        make(map[uint64]chan LiveEvent),
-		done:        make(chan struct{}),
+		id:            sessionID,
+		projectPath:   proj.Path,
+		workDir:       workDir,
+		initialPrompt: req.InitialPrompt,
+		useWorktree:   useWorktree,
+		provider:      provider,
+		handle:        handle,
+		state:         agent.StateRunning,
+		subs:          make(map[uint64]chan LiveEvent),
+		done:          make(chan struct{}),
 	}
 
 	e.mu.Lock()
