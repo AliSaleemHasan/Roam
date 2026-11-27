@@ -92,6 +92,23 @@ func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt st
 		return store.Session{}, err
 	}
 
+	if err := e.transitionState(ctx, ms, agent.StateRunning); err != nil {
+		stopErr := ms.provider.Stop(context.Background(), sessionID)
+		if stopErr != nil {
+			return store.Session{}, errors.Join(err, stopErr)
+		}
+		return store.Session{}, err
+	}
+
+	e.mu.Lock()
+	if e.closed {
+		e.mu.Unlock()
+		return e.abortResume(ms, sessionID)
+	}
+	e.sessions[sessionID] = ms
+	e.wg.Add(1)
+	e.mu.Unlock()
+
 	ms.mu.Lock()
 	ms.handle = handle
 	ms.done = make(chan struct{})
@@ -100,23 +117,17 @@ func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt st
 	ms.stopCheckpointErr = nil
 	ms.mu.Unlock()
 
-	if err := e.transitionState(ctx, ms, agent.StateRunning); err != nil {
-		_ = ms.provider.Stop(context.Background(), sessionID)
-		return store.Session{}, err
-	}
-
-	e.mu.Lock()
-	if e.closed {
-		e.mu.Unlock()
-		_ = ms.provider.Stop(context.Background(), sessionID)
-		return store.Session{}, errEngineClosed
-	}
-	e.sessions[sessionID] = ms
-	e.wg.Add(1)
-	e.mu.Unlock()
-
 	go e.runSession(ms)
 	return e.Get(ctx, sessionID)
+}
+
+func (e *SessionEngine) abortResume(ms *managedSession, sessionID string) (store.Session, error) {
+	rbErr := e.transitionState(context.Background(), ms, agent.StatePausedResumable)
+	if errors.Is(rbErr, ErrInvalidTransition) {
+		rbErr = nil
+	}
+	stopErr := ms.provider.Stop(context.Background(), sessionID)
+	return store.Session{}, errors.Join(errEngineClosed, rbErr, stopErr)
 }
 
 func (e *SessionEngine) finishLiveRun(ctx context.Context, ms *managedSession) error {
