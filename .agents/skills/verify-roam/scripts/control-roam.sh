@@ -449,6 +449,39 @@ cmd_web() {
   return "$code"
 }
 
+cmd_ui() {
+  local evidence_dir="$ROAM_VERIFY_EVIDENCE/ui"
+
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --evidence-dir)
+        evidence_dir="$2"
+        shift 2
+        ;;
+      --)
+        shift
+        break
+        ;;
+      *)
+        echo "error: unknown option '$1' (expected --evidence-dir <dir> or --)" >&2
+        return 2
+        ;;
+    esac
+  done
+
+  local target="${1:-all}"
+  if ! command -v node >/dev/null 2>&1; then
+    echo "error: node must be on PATH to run UI E2E verification" >&2
+    return 1
+  fi
+
+  mkdir -p "$ROAM_VERIFY_SCRATCH/ui" "$evidence_dir"
+  node "$SCRIPT_DIR/ui-e2e.mjs" \
+    --target "$target" \
+    --evidence-dir "$evidence_dir" \
+    --scratch-dir "$ROAM_VERIFY_SCRATCH/ui"
+}
+
 cmd_cleanup() {
   if [ -f "$ROAM_VERIFY_SCRATCH/pids" ]; then
     while IFS= read -r pid; do
@@ -488,6 +521,7 @@ Commands:
   gotest [--evidence <path>] -- <args...>    Run go test in isolated scratch env with Go PATH fallback
   site [--evidence <path>] -- <build|test>   Build or test the static site in site/
   web [--evidence <path>] -- <build|test>    Build or test the mobile PWA in web/
+  ui [--evidence-dir <dir>] -- <site|web|all> Run headless Chrome/CDP UI E2E scenarios and capture PNG screenshots
   cleanup                                    Kill tracked PIDs and delete scratch, keeping evidence
 EOF
 }
@@ -500,6 +534,7 @@ case "${1:-}" in
   gotest)  shift; cmd_gotest "$@" ;;
   site)    shift; cmd_site "$@" ;;
   web)     shift; cmd_web "$@" ;;
+  ui)      shift; cmd_ui "$@" ;;
   cleanup) shift; cmd_cleanup "$@" ;;
   -h|--help|help|"") usage ;;
   *)

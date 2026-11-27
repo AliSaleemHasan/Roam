@@ -87,6 +87,22 @@ Read `.agents/skills/verify-roam/features/README.md` and the relevant feature fi
     --evidence "$ROAM_VERIFY_EVIDENCE/static-site/test.txt" \
     -- test
   ```
+- **Drive the mobile PWA (`web/`)**:
+  ```bash
+  .agents/skills/verify-roam/scripts/control-roam.sh web \
+    --evidence "$ROAM_VERIFY_EVIDENCE/web-pwa/build.txt" \
+    -- build
+  .agents/skills/verify-roam/scripts/control-roam.sh web \
+    --evidence "$ROAM_VERIFY_EVIDENCE/web-pwa/test.txt" \
+    -- test
+  ```
+- **Drive real browser UI E2E scenarios & capture PNG screenshots (`site/` and `web/`)**:
+  ```bash
+  .agents/skills/verify-roam/scripts/control-roam.sh ui \
+    --evidence-dir "$ROAM_VERIFY_EVIDENCE/ui" \
+    -- all
+  ```
+  Runs headless Chrome via CDP (`scripts/ui-e2e.mjs`) against the built `site/dist/` and `web/dist/` bundles across mobile (`390x844`) and desktop (`1280x800`) viewports, asserts zero console/page errors, air-gap compliance on `site/`, interactive copy/pairing/retry/navigation flows, and writes PNG screenshots plus `ui-report.json` into `$ROAM_VERIFY_EVIDENCE/ui/`.
 
 ## Evidence
 
@@ -112,7 +128,8 @@ What `cleanup` does:
 
 ## Helpers
 
-- [control-roam.sh](./scripts/control-roam.sh): Executable bash harness supporting `launch`, `doctor`, `cli`, `make`, `gotest`, `site`, and `cleanup`.
+- [control-roam.sh](./scripts/control-roam.sh): Executable bash harness supporting `launch`, `doctor`, `cli`, `make`, `gotest`, `site`, `web`, `ui`, and `cleanup`.
+- [ui-e2e.mjs](./scripts/ui-e2e.mjs): Zero-dependency Node + Chrome DevTools Protocol (CDP) driver that serves `site/dist/` and `web/dist/`, executes real interactive UI scenarios on desktop and mobile viewports, and captures surviving PNG screenshots + `ui-report.json`.
 
 ## Feature Map
 
