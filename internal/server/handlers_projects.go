@@ -103,7 +103,7 @@ func MountHandlers(r chi.Router, deps APIDeps) {
 	r.Post("/projects", h.createProject)
 	r.Patch("/projects/{id}", h.patchProject)
 	r.Get("/projects/{id}/diff", h.getProjectDiff)
-	mountSessionHandlers(r)
+	mountSessionHandlers(r, h)
 }
 
 func (h *apiHandlers) getCapabilities(w http.ResponseWriter, r *http.Request) {
@@ -417,7 +417,10 @@ func writeAPIError(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func classifyAPIError(err error) (int, string) {
+	var maxBytes *http.MaxBytesError
 	switch {
+	case errors.As(err, &maxBytes):
+		return http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE"
 	case errors.Is(err, config.ErrWorkspacePathRejected):
 		return http.StatusForbidden, "FORBIDDEN"
 	case errors.Is(err, store.ErrNotFound), errors.Is(err, session.ErrSessionNotFound):
@@ -433,19 +436,4 @@ func classifyAPIError(err error) (int, string) {
 	default:
 		return http.StatusInternalServerError, "INTERNAL_ERROR"
 	}
-}
-
-func notImplemented(w http.ResponseWriter, r *http.Request) {
-	writeNotImplemented(w, r)
-}
-
-func writeNotImplemented(w http.ResponseWriter, r *http.Request) {
-	WriteProblem(
-		w,
-		http.StatusNotImplemented,
-		"NOT_IMPLEMENTED",
-		http.StatusText(http.StatusNotImplemented),
-		"handler not implemented",
-		requestIDFromRequest(r),
-	)
 }
