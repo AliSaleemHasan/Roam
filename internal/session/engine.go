@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -151,21 +150,9 @@ func (e *SessionEngine) Create(ctx context.Context, req CreateRequest) (store.Se
 		}
 	}
 
-	e.mu.Lock()
-	if e.closed {
-		e.mu.Unlock()
-		return store.Session{}, errEngineClosed
+	if err := e.reserveSessionID(sessionID); err != nil {
+		return store.Session{}, err
 	}
-	if _, exists := e.sessions[sessionID]; exists {
-		e.mu.Unlock()
-		return store.Session{}, fmt.Errorf("%w: %s", errSessionAlreadyExists, sessionID)
-	}
-	if _, pending := e.starting[sessionID]; pending {
-		e.mu.Unlock()
-		return store.Session{}, fmt.Errorf("%w: %s", errSessionAlreadyExists, sessionID)
-	}
-	e.starting[sessionID] = struct{}{}
-	e.mu.Unlock()
 
 	committed := false
 	defer func() {
@@ -181,34 +168,9 @@ func (e *SessionEngine) Create(ctx context.Context, req CreateRequest) (store.Se
 		useWorktree = *req.UseWorktree
 	}
 
-	workDir := proj.Path
-	worktreePath := ""
-	baseRef := strings.TrimSpace(req.BaseRef)
-	if useWorktree {
-		if e.cfg.Worktrees == nil {
-			return store.Session{}, errors.New("session: worktree manager is required")
-		}
-		if baseRef == "" {
-			baseRef = "HEAD"
-		}
-		wtPath, err := e.createWorktree(ctx, proj.Path, sessionID, baseRef)
-		if err != nil {
-			return store.Session{}, err
-		}
-		workDir = wtPath
-		worktreePath = wtPath
-	} else {
-		if err := e.cfg.Leases.Acquire(proj.Path, sessionID); err != nil {
-			return store.Session{}, err
-		}
-	}
-
-	cleanupWorkspace := func() {
-		if useWorktree {
-			_ = e.removeWorktree(context.Background(), proj.Path, sessionID)
-		} else {
-			e.cfg.Leases.Release(proj.Path, sessionID)
-		}
+	workDir, worktreePath, baseRef, cleanupWorkspace, err := e.acquireWorkspace(ctx, proj.Path, sessionID, req.BaseRef, useWorktree)
+	if err != nil {
+		return store.Session{}, err
 	}
 
 	handle, err := provider.StartSession(ctx, agent.StartRequest{
@@ -552,92 +514,56 @@ func (e *SessionEngine) removeWorktree(ctx context.Context, repoPath, sessionID 
 	return e.cfg.Worktrees.Remove(ctx, repoPath, sessionID)
 }
 
-func targetStateForEvent(ev agent.AgentEvent) (agent.SessionState, bool) {
-	switch ev.Type {
-	case agent.EventPermission:
-		return agent.StateWaitingPermission, true
-	case agent.EventError:
-		return agent.StateFailed, true
-	case agent.EventStatus:
-		if ev.Status != nil && ev.Status.State != "" {
-			return ev.Status.State, true
-		}
+func (e *SessionEngine) reserveSessionID(sessionID string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	if e.closed {
+		return errEngineClosed
 	}
-	return "", false
+	if _, exists := e.sessions[sessionID]; exists {
+		return fmt.Errorf("%w: %s", errSessionAlreadyExists, sessionID)
+	}
+	if _, pending := e.starting[sessionID]; pending {
+		return fmt.Errorf("%w: %s", errSessionAlreadyExists, sessionID)
+	}
+	e.starting[sessionID] = struct{}{}
+	return nil
 }
 
-func canTransition(from, to agent.SessionState) bool {
-	if from == to {
-		return true
-	}
-	switch from {
-	case agent.StateRunning:
-		switch to {
-		case agent.StateWaitingPermission, agent.StatePausedResumable, agent.StateCompleted, agent.StateFailed:
-			return true
-		}
-	case agent.StateWaitingPermission:
-		switch to {
-		case agent.StateRunning, agent.StatePausedResumable, agent.StateCompleted, agent.StateFailed:
-			return true
-		}
-	case agent.StatePausedResumable:
-		switch to {
-		case agent.StateRunning, agent.StateFailed:
-			return true
-		}
-	case agent.StateCompleted, agent.StateFailed:
-		return false
-	}
-	return false
-}
+func (e *SessionEngine) acquireWorkspace(
+	ctx context.Context,
+	projectPath, sessionID, rawBaseRef string,
+	useWorktree bool,
+) (workDir, worktreePath, baseRef string, cleanup func(), err error) {
+	workDir = projectPath
+	baseRef = strings.TrimSpace(rawBaseRef)
 
-func isTerminal(state agent.SessionState) bool {
-	return state == agent.StateCompleted || state == agent.StateFailed
-}
+	if useWorktree {
+		if e.cfg.Worktrees == nil {
+			return "", "", "", nil, errors.New("session: worktree manager is required")
+		}
+		if baseRef == "" {
+			baseRef = "HEAD"
+		}
+		wtPath, wtErr := e.createWorktree(ctx, projectPath, sessionID, baseRef)
+		if wtErr != nil {
+			return "", "", "", nil, wtErr
+		}
+		workDir = wtPath
+		worktreePath = wtPath
+	} else if leaseErr := e.cfg.Leases.Acquire(projectPath, sessionID); leaseErr != nil {
+		return "", "", "", nil, leaseErr
+	}
 
-func encodeEventPayload(ev agent.AgentEvent) string {
-	var raw any
-	switch ev.Type {
-	case agent.EventChunk:
-		if ev.Chunk != nil {
-			raw = ev.Chunk
+	cleanup = func() {
+		if useWorktree {
+			_ = e.removeWorktree(context.Background(), projectPath, sessionID)
+		} else {
+			e.cfg.Leases.Release(projectPath, sessionID)
 		}
-	case agent.EventBlock:
-		if ev.Block != nil {
-			raw = ev.Block
-		}
-	case agent.EventPermission:
-		if ev.Permission != nil {
-			raw = ev.Permission
-		}
-	case agent.EventStatus:
-		if ev.Status != nil {
-			raw = ev.Status
-		}
-	case agent.EventError:
-		if ev.Error != nil {
-			raw = struct {
-				Kind    agent.ErrorKind `json:"kind"`
-				Message string          `json:"message,omitempty"`
-				Error   string          `json:"error,omitempty"`
-			}{
-				Kind:    ev.Error.Kind,
-				Message: ev.Error.Message,
-				Error:   ev.Error.Error(),
-			}
-		}
-	default:
-		raw = ev
 	}
-	if raw == nil {
-		return "{}"
-	}
-	b, err := json.Marshal(raw)
-	if err != nil {
-		return "{}"
-	}
-	return string(b)
+	return workDir, worktreePath, baseRef, cleanup, nil
 }
 
 func generateSessionID() (string, error) {
