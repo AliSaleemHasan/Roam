@@ -2,6 +2,9 @@ import { useRef, type ReactElement } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { AppliedServerEvent } from "../realtime/wsClient";
 
+export { DiffDrawer } from "./DiffDrawer";
+export type { DiffDrawerProps } from "./DiffDrawer";
+
 export interface SessionStreamProps {
   readonly events: readonly AppliedServerEvent[];
 }
@@ -60,12 +63,4 @@ export function SessionStream({ events }: SessionStreamProps): ReactElement {
       </div>
     </div>
   );
-}
-
-export interface DiffDrawerProps {
-  readonly projectId: string;
-}
-
-export function DiffDrawer({ projectId }: DiffDrawerProps): ReactElement {
-  return <p>Diff drawer is not implemented for {projectId}.</p>;
 }
