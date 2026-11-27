@@ -52,7 +52,7 @@ func (e *SessionEngine) HandlePermissionRequest(ctx context.Context, sessionID s
 
 // ResolvePermission delivers decision to the waiting agent once.
 // A second call for the same perm_id keeps the first decision and does not reply again.
-func (e *SessionEngine) ResolvePermission(ctx context.Context, sessionID, permID string, decision agent.PermissionDecision) error {
+func (e *SessionEngine) ResolvePermission(ctx context.Context, sessionID, permID string, decision agent.PermissionDecision) (err error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -70,23 +70,119 @@ func (e *SessionEngine) ResolvePermission(ctx context.Context, sessionID, permID
 	if prompt.Status != permissionPromptPending {
 		return nil
 	}
+	if decision != agent.PermissionAllow && decision != agent.PermissionDeny {
+		return fmt.Errorf("session: unsupported permission decision %q", decision)
+	}
 
-	if err := e.cfg.Store.ResolvePermissionPrompt(ctx, permID, string(decision)); err != nil {
+	call, leader := e.beginPerm(permID)
+	if !leader {
+		<-call.done
+		e.permMu.Lock()
+		err = call.err
+		e.permMu.Unlock()
 		return err
+	}
+	defer func() { e.finishPerm(permID, call, err) }()
+
+	prompt, err = e.cfg.Store.GetPermissionPrompt(ctx, permID)
+	if err != nil {
+		return err
+	}
+	if prompt.SessionID != sessionID {
+		return fmt.Errorf("session: permission %q is not for session %q", permID, sessionID)
+	}
+	if prompt.Status != permissionPromptPending {
+		return nil
 	}
 
 	e.mu.Lock()
-	if e.closed {
-		e.mu.Unlock()
-		return errEngineClosed
-	}
+	closed := e.closed
 	ms, live := e.sessions[sessionID]
 	e.mu.Unlock()
-	if !live || ms.provider == nil {
+	if closed {
+		return errEngineClosed
+	}
+	if !live {
 		return ErrSessionNotFound
 	}
-	return ms.provider.RespondPermission(ctx, sessionID, agent.PermissionReply{
+	ms.mu.Lock()
+	provider := ms.provider
+	ms.mu.Unlock()
+	if provider == nil {
+		return ErrSessionNotFound
+	}
+
+	persistCtx := context.WithoutCancel(ctx)
+	if sent, ok := e.sentPerm(permID); ok {
+		err = e.cfg.Store.ResolvePermissionPrompt(persistCtx, permID, string(sent))
+		if err == nil {
+			e.clearSentPerm(permID)
+		}
+		return err
+	}
+
+	if err = provider.RespondPermission(ctx, sessionID, agent.PermissionReply{
 		PermissionID: permID,
 		Decision:     decision,
-	})
+	}); err != nil {
+		return err
+	}
+	e.markSentPerm(permID, decision)
+
+	err = e.cfg.Store.ResolvePermissionPrompt(persistCtx, permID, string(decision))
+	if err == nil {
+		e.clearSentPerm(permID)
+	}
+	return err
+}
+
+type permResolve struct {
+	done chan struct{}
+	err  error
+}
+
+func (e *SessionEngine) beginPerm(id string) (*permResolve, bool) {
+	e.permMu.Lock()
+	defer e.permMu.Unlock()
+	if e.permInflight == nil {
+		e.permInflight = make(map[string]*permResolve)
+	}
+	if call, ok := e.permInflight[id]; ok {
+		return call, false
+	}
+	call := &permResolve{done: make(chan struct{})}
+	e.permInflight[id] = call
+	return call, true
+}
+
+func (e *SessionEngine) finishPerm(id string, call *permResolve, err error) {
+	e.permMu.Lock()
+	call.err = err
+	if e.permInflight[id] == call {
+		delete(e.permInflight, id)
+	}
+	e.permMu.Unlock()
+	close(call.done)
+}
+
+func (e *SessionEngine) sentPerm(id string) (agent.PermissionDecision, bool) {
+	e.permMu.Lock()
+	defer e.permMu.Unlock()
+	decision, ok := e.permSent[id]
+	return decision, ok
+}
+
+func (e *SessionEngine) markSentPerm(id string, decision agent.PermissionDecision) {
+	e.permMu.Lock()
+	defer e.permMu.Unlock()
+	if e.permSent == nil {
+		e.permSent = make(map[string]agent.PermissionDecision)
+	}
+	e.permSent[id] = decision
+}
+
+func (e *SessionEngine) clearSentPerm(id string) {
+	e.permMu.Lock()
+	defer e.permMu.Unlock()
+	delete(e.permSent, id)
 }

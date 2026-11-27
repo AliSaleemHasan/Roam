@@ -97,6 +97,10 @@ type SessionEngine struct {
 	sessions map[string]*managedSession
 	starting map[string]struct{}
 
+	permMu       sync.Mutex
+	permInflight map[string]*permResolve
+	permSent     map[string]agent.PermissionDecision
+
 	repoMu   sync.Mutex
 	repoLock map[string]*sync.Mutex
 
@@ -117,11 +121,13 @@ func NewSessionEngine(cfg EngineConfig) *SessionEngine {
 	cfg.Providers = providers
 
 	return &SessionEngine{
-		cfg:      cfg,
-		batcher:  NewEventBatcher(cfg.Store, cfg.FlushInterval),
-		sessions: make(map[string]*managedSession),
-		starting: make(map[string]struct{}),
-		repoLock: make(map[string]*sync.Mutex),
+		cfg:          cfg,
+		batcher:      NewEventBatcher(cfg.Store, cfg.FlushInterval),
+		sessions:     make(map[string]*managedSession),
+		starting:     make(map[string]struct{}),
+		permInflight: make(map[string]*permResolve),
+		permSent:     make(map[string]agent.PermissionDecision),
+		repoLock:     make(map[string]*sync.Mutex),
 	}
 }
 
