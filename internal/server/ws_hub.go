@@ -140,57 +140,16 @@ func (h *WSHub) serveAuthorized(w http.ResponseWriter, r *http.Request) {
 		c.replayTruncated = false
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
 	var wg sync.WaitGroup
-	wg.Add(2)
+	wg.Add(1)
 	go func() {
 		defer wg.Done()
 		c.writeLoop()
 	}()
-	go func() {
-		defer wg.Done()
-		h.forwardLive(ctx, sessionID, c)
-	}()
 
 	h.readLoop(sessionID, c)
-	cancel()
 	c.shutdown()
 	wg.Wait()
-}
-
-func (h *WSHub) forwardLive(ctx context.Context, sessionID string, c *wsClient) {
-	if h.cfg.Engine == nil {
-		return
-	}
-	ch, unsub, err := h.cfg.Engine.Subscribe(sessionID)
-	if err != nil {
-		return
-	}
-	defer unsub()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case ev, ok := <-ch:
-			if !ok {
-				return
-			}
-			frame, err := marshalEventFrame(store.Event{
-				ID:          ev.Seq,
-				SessionID:   ev.SessionID,
-				Seq:         ev.Seq,
-				Kind:        ev.Kind,
-				PayloadJSON: ev.PayloadJSON,
-				CreatedAt:   ev.CreatedAt,
-			})
-			if err != nil {
-				continue
-			}
-			c.enqueue(frame)
-		}
-	}
 }
 
 func (h *WSHub) readLoop(sessionID string, c *wsClient) {
