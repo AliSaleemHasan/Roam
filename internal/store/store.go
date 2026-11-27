@@ -131,6 +131,7 @@ type Store interface {
 	CreateSession(ctx context.Context, sess Session) error
 	GetSession(ctx context.Context, id string) (Session, error)
 	UpdateSessionStatus(ctx context.Context, id, status string) error
+	UpdateSessionAgent(ctx context.Context, id, agentID, modelID, nativeSessionID string) error
 	ListSessions(ctx context.Context, filter SessionFilter) ([]Session, string, error)
 
 	CreatePairingToken(ctx context.Context, token PairingToken) error

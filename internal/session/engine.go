@@ -63,6 +63,7 @@ type managedSession struct {
 	id             string
 	projectPath    string
 	workDir        string
+	initialPrompt  string
 	useWorktree    bool
 	provider       agent.AgentProvider
 	handle         *agent.SessionHandle
@@ -87,6 +88,12 @@ func (ms *managedSession) getState() agent.SessionState {
 	return ms.state
 }
 
+func (ms *managedSession) getProvider() agent.AgentProvider {
+	ms.mu.Lock()
+	defer ms.mu.Unlock()
+	return ms.provider
+}
+
 type SessionEngine struct {
 	cfg     EngineConfig
 	batcher *EventBatcher
@@ -95,6 +102,11 @@ type SessionEngine struct {
 	closed   bool
 	sessions map[string]*managedSession
 	starting map[string]struct{}
+	opBusy   map[string]struct{}
+
+	permMu       sync.Mutex
+	permInflight map[string]*permResolve
+	permSent     map[string]agent.PermissionDecision
 
 	repoMu   sync.Mutex
 	repoLock map[string]*sync.Mutex
@@ -116,11 +128,14 @@ func NewSessionEngine(cfg EngineConfig) *SessionEngine {
 	cfg.Providers = providers
 
 	return &SessionEngine{
-		cfg:      cfg,
-		batcher:  NewEventBatcher(cfg.Store, cfg.FlushInterval),
-		sessions: make(map[string]*managedSession),
-		starting: make(map[string]struct{}),
-		repoLock: make(map[string]*sync.Mutex),
+		cfg:          cfg,
+		batcher:      NewEventBatcher(cfg.Store, cfg.FlushInterval),
+		sessions:     make(map[string]*managedSession),
+		starting:     make(map[string]struct{}),
+		opBusy:       make(map[string]struct{}),
+		permInflight: make(map[string]*permResolve),
+		permSent:     make(map[string]agent.PermissionDecision),
+		repoLock:     make(map[string]*sync.Mutex),
 	}
 }
 
@@ -207,15 +222,16 @@ func (e *SessionEngine) Create(ctx context.Context, req CreateRequest) (store.Se
 	}
 
 	ms := &managedSession{
-		id:          sessionID,
-		projectPath: proj.Path,
-		workDir:     workDir,
-		useWorktree: useWorktree,
-		provider:    provider,
-		handle:      handle,
-		state:       agent.StateRunning,
-		subs:        make(map[uint64]chan LiveEvent),
-		done:        make(chan struct{}),
+		id:            sessionID,
+		projectPath:   proj.Path,
+		workDir:       workDir,
+		initialPrompt: req.InitialPrompt,
+		useWorktree:   useWorktree,
+		provider:      provider,
+		handle:        handle,
+		state:         agent.StateRunning,
+		subs:          make(map[uint64]chan LiveEvent),
+		done:          make(chan struct{}),
 	}
 
 	e.mu.Lock()
@@ -248,7 +264,7 @@ func (e *SessionEngine) SendInput(ctx context.Context, sessionID string, input a
 		return ErrInvalidTransition
 	}
 
-	return ms.provider.SendInput(ctx, sessionID, input)
+	return ms.getProvider().SendInput(ctx, sessionID, input)
 }
 
 func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
@@ -272,9 +288,10 @@ func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
 	ms.mu.Lock()
 	ms.stopRequested = true
 	done := ms.done
+	provider := ms.provider
 	ms.mu.Unlock()
 
-	stopErr := ms.provider.Stop(ctx, sessionID)
+	stopErr := provider.Stop(ctx, sessionID)
 
 	select {
 	case <-done:
@@ -359,7 +376,7 @@ func (e *SessionEngine) Close(ctx context.Context) error {
 
 	var firstErr error
 	for _, ms := range active {
-		if err := ms.provider.Stop(ctx, ms.id); err != nil && firstErr == nil {
+		if err := ms.getProvider().Stop(ctx, ms.id); err != nil && firstErr == nil {
 			firstErr = err
 		}
 	}

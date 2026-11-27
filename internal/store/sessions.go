@@ -85,6 +85,26 @@ func (s *SQLiteStore) UpdateSessionStatus(ctx context.Context, id, status string
 	return nil
 }
 
+func (s *SQLiteStore) UpdateSessionAgent(ctx context.Context, id, agentID, modelID, nativeSessionID string) error {
+	now := time.Now().Unix()
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE sessions
+		SET agent_id = ?, model_id = ?, native_session_id = ?, updated_at = ?
+		WHERE id = ?
+	`, agentID, modelID, nativeSessionID, now, id)
+	if err != nil {
+		return fmt.Errorf("update session %q agent: %w", id, err)
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("update session %q agent rows affected: %w", id, err)
+	}
+	if rows == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (s *SQLiteStore) ListSessions(ctx context.Context, filter SessionFilter) ([]Session, string, error) {
 	pageLimit := normalizePageLimit(filter.Limit)
 

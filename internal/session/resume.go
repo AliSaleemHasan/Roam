@@ -19,6 +19,11 @@ func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt st
 	if e.cfg.Store == nil {
 		return store.Session{}, errors.New("session: store is required")
 	}
+	ctx, release, err := e.beginSessionOp(ctx, sessionID)
+	if err != nil {
+		return store.Session{}, err
+	}
+	defer release()
 
 	e.mu.Lock()
 	if e.closed {
@@ -32,7 +37,15 @@ func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt st
 	if err != nil {
 		return store.Session{}, err
 	}
-	if !live || ms.provider == nil || ms.getState() != agent.StatePausedResumable {
+	ms.mu.Lock()
+	provider := ms.provider
+	handleNative := ""
+	if ms.handle != nil {
+		handleNative = ms.handle.NativeSessionID
+	}
+	state := ms.state
+	ms.mu.Unlock()
+	if !live || provider == nil || state != agent.StatePausedResumable {
 		return store.Session{}, ErrInvalidTransition
 	}
 
@@ -52,8 +65,8 @@ func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt st
 	}
 
 	nativeID := strings.TrimSpace(sess.NativeSessionID)
-	if nativeID == "" && ms.handle != nil {
-		nativeID = strings.TrimSpace(ms.handle.NativeSessionID)
+	if nativeID == "" {
+		nativeID = strings.TrimSpace(handleNative)
 	}
 	seedPrompt := ""
 	if nativeID == "" {
@@ -69,7 +82,7 @@ func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt st
 
 	var handle *agent.SessionHandle
 	if nativeID != "" {
-		handle, err = ms.provider.Resume(ctx, agent.ResumeRequest{
+		handle, err = provider.Resume(ctx, agent.ResumeRequest{
 			SessionID:       sessionID,
 			NativeSessionID: nativeID,
 			WorkDir:         workDir,
@@ -81,7 +94,7 @@ func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt st
 		if prompt == "" {
 			prompt = seedPrompt
 		}
-		handle, err = ms.provider.StartSession(ctx, agent.StartRequest{
+		handle, err = provider.StartSession(ctx, agent.StartRequest{
 			SessionID:     sessionID,
 			WorkDir:       workDir,
 			ModelID:       sess.ModelID,
@@ -93,7 +106,7 @@ func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt st
 	}
 
 	if err := e.transitionState(ctx, ms, agent.StateRunning); err != nil {
-		stopErr := ms.provider.Stop(context.Background(), sessionID)
+		stopErr := provider.Stop(context.Background(), sessionID)
 		if stopErr != nil {
 			return store.Session{}, errors.Join(err, stopErr)
 		}
@@ -126,7 +139,7 @@ func (e *SessionEngine) abortResume(ms *managedSession, sessionID string) (store
 	if errors.Is(rbErr, ErrInvalidTransition) {
 		rbErr = nil
 	}
-	stopErr := ms.provider.Stop(context.Background(), sessionID)
+	stopErr := ms.getProvider().Stop(context.Background(), sessionID)
 	return store.Session{}, errors.Join(errEngineClosed, rbErr, stopErr)
 }
 
@@ -134,12 +147,13 @@ func (e *SessionEngine) finishLiveRun(ctx context.Context, ms *managedSession) e
 	ms.mu.Lock()
 	done := ms.done
 	exited := ms.subsClosed
+	provider := ms.provider
 	ms.mu.Unlock()
 	if done == nil {
 		return nil
 	}
 	if !exited {
-		if err := ms.provider.Stop(ctx, ms.id); err != nil {
+		if err := provider.Stop(ctx, ms.id); err != nil {
 			return err
 		}
 	}
@@ -149,4 +163,33 @@ func (e *SessionEngine) finishLiveRun(ctx context.Context, ms *managedSession) e
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+}
+
+type sessionOpKey struct{}
+
+func (e *SessionEngine) beginSessionOp(ctx context.Context, sessionID string) (context.Context, func(), error) {
+	if ctx != nil {
+		if id, ok := ctx.Value(sessionOpKey{}).(string); ok && id == sessionID {
+			return ctx, func() {}, nil
+		}
+	}
+	e.mu.Lock()
+	if e.opBusy == nil {
+		e.opBusy = make(map[string]struct{})
+	}
+	if _, busy := e.opBusy[sessionID]; busy {
+		e.mu.Unlock()
+		return nil, nil, ErrInvalidTransition
+	}
+	e.opBusy[sessionID] = struct{}{}
+	e.mu.Unlock()
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	release := func() {
+		e.mu.Lock()
+		delete(e.opBusy, sessionID)
+		e.mu.Unlock()
+	}
+	return context.WithValue(ctx, sessionOpKey{}, sessionID), release, nil
 }
