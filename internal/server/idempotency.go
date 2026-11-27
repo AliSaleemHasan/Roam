@@ -123,9 +123,22 @@ func IdempotencyMiddleware(st IdempotencyStore) func(http.Handler) http.Handler 
 				defer finishOnce()
 
 				now := time.Now().UTC()
+				device, _ := auth.DeviceFromContext(r.Context())
 				stored, err := st.GetIdempotencyKey(r.Context(), key)
 				if err == nil && stored.ExpiresAt > now.Unix() {
 					finishOnce()
+					if (stored.DeviceID != "" && stored.DeviceID != device.ID) ||
+						(stored.Route != "" && stored.Route != r.URL.Path) {
+						WriteProblem(
+							w,
+							http.StatusConflict,
+							"IDEMPOTENCY_KEY_CONFLICT",
+							http.StatusText(http.StatusConflict),
+							"idempotency key was already used for a different device or route",
+							requestIDFromRequest(r),
+						)
+						return
+					}
 					writeReplayedResponse(w, stored)
 					return
 				}
@@ -147,7 +160,6 @@ func IdempotencyMiddleware(st IdempotencyStore) func(http.Handler) http.Handler 
 
 				status := rec.statusCode()
 				if !rec.overflowed && status < http.StatusInternalServerError {
-					device, _ := auth.DeviceFromContext(r.Context())
 					_ = st.PutIdempotencyKey(r.Context(), store.IdempotencyKey{
 						Key:          key,
 						DeviceID:     device.ID,
