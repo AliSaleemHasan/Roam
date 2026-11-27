@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/AliSaleemHasan/roam/internal/agent"
 	"github.com/AliSaleemHasan/roam/internal/store"
@@ -59,12 +58,12 @@ func CompileHandoffBrief(cp store.Checkpoint, goal string, recentSteps []string)
 
 	header := b.String()
 	if len(header) >= handoffBriefMaxBytes {
-		return trimUTF8Bytes(header, handoffBriefMaxBytes), nil
+		return store.TrimUTF8Prefix(header, handoffBriefMaxBytes), nil
 	}
 	excerpt := cp.DiffPatch
 	budget := handoffBriefMaxBytes - len(header)
 	if len(excerpt) > budget {
-		excerpt = trimUTF8Bytes(excerpt, budget)
+		excerpt = store.TrimUTF8Prefix(excerpt, budget)
 	}
 	return header + excerpt, nil
 }
@@ -124,25 +123,12 @@ func untrackedPaths(manifest string) ([]string, error) {
 	return paths, nil
 }
 
-func trimUTF8Bytes(s string, maxBytes int) string {
-	if maxBytes <= 0 {
-		return ""
-	}
-	if len(s) <= maxBytes {
-		return s
-	}
-	for maxBytes > 0 && !utf8.RuneStart(s[maxBytes]) {
-		maxBytes--
-	}
-	return s[:maxBytes]
-}
-
 func briefWithNote(brief, note string) string {
 	note = strings.TrimSpace(note)
 	if note == "" {
 		return brief
 	}
-	prefix := trimUTF8Bytes("Note:\n"+note+"\n\n", handoffNoteMaxBytes)
+	prefix := store.TrimUTF8Prefix("Note:\n"+note+"\n\n", handoffNoteMaxBytes)
 	if len(prefix)+len(brief) <= handoffBriefMaxBytes {
 		return prefix + brief
 	}
@@ -150,7 +136,7 @@ func briefWithNote(brief, note string) string {
 	if keep <= 0 {
 		return prefix
 	}
-	return prefix + trimUTF8Bytes(brief, keep)
+	return prefix + store.TrimUTF8Prefix(brief, keep)
 }
 
 // Handoff switches a paused_resumable session onto targetAgentID and targetModelID

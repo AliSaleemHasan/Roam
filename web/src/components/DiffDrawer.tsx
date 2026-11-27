@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { ApiError, apiGet } from "../api/client";
+import { rejectUnsafePathId } from "../api/pathId";
 
 export interface DiffDrawerProps {
   readonly projectId: string;
@@ -83,15 +84,11 @@ function parseDiffHunk(data: unknown): DiffHunk {
   return { path, hunk, truncated };
 }
 
-const PROJECT_PATH_ID = /^[A-Za-z0-9_-]+$/;
-
 function projectDiffPath(
   projectId: string,
   query: Readonly<Record<string, string>>,
 ): string {
-  if (!PROJECT_PATH_ID.test(projectId)) {
-    throw new Error("Invalid project id");
-  }
+  rejectUnsafePathId(projectId, () => new Error("Invalid project id"));
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     search.set(key, value);

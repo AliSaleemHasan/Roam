@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { apiPost } from "../api/client";
+import { rejectUnsafePathId } from "../api/pathId";
 
 export type OptimisticPrompt =
   | {
@@ -32,8 +33,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const SESSION_PATH_ID = /^[A-Za-z0-9_-]+$/;
-
 function parseAcceptedInput(data: unknown): AcceptedInput {
   if (!isRecord(data)) {
     throw new Error("Invalid response payload: expected object");
@@ -48,9 +47,7 @@ function parseAcceptedInput(data: unknown): AcceptedInput {
 }
 
 function sessionInputPath(sessionId: string): string {
-  if (!SESSION_PATH_ID.test(sessionId)) {
-    throw new Error("Invalid session id");
-  }
+  rejectUnsafePathId(sessionId, () => new Error("Invalid session id"));
   return `/api/v1/sessions/${sessionId}/input`;
 }
 

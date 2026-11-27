@@ -191,7 +191,7 @@ func decodeKeysetCursor(cursor string) (int64, string, error) {
 	return updatedAt, id, nil
 }
 
-func trimUTF8Prefix(s string, maxBytes int) string {
+func TrimUTF8Prefix(s string, maxBytes int) string {
 	if maxBytes <= 0 {
 		return ""
 	}
@@ -202,4 +202,8 @@ func trimUTF8Prefix(s string, maxBytes int) string {
 		maxBytes--
 	}
 	return s[:maxBytes]
+}
+
+func trimUTF8Prefix(s string, maxBytes int) string {
+	return TrimUTF8Prefix(s, maxBytes)
 }
