@@ -45,6 +45,11 @@ export interface ApiPostOptions {
   readonly idempotencyKey?: string;
 }
 
+export interface ApiPostFormOptions {
+  readonly idempotencyKey?: string;
+  readonly signal?: AbortSignal;
+}
+
 const ACCEPT_HEADER = "application/json, application/problem+json";
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -246,6 +251,31 @@ export async function apiPost<T>(
       "Idempotency-Key": idempotencyKey,
     },
     body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    throw new ApiError(await decodeProblemDetails(response));
+  }
+
+  return parseJsonPayload(response, parse);
+}
+
+export async function apiPostForm<T>(
+  path: string,
+  body: FormData,
+  parse: (data: unknown) => T,
+  options?: ApiPostFormOptions,
+): Promise<T> {
+  const idempotencyKey = options?.idempotencyKey ?? generateUuidV4();
+  const response = await fetch(path, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      Accept: ACCEPT_HEADER,
+      "Idempotency-Key": idempotencyKey,
+    },
+    body,
+    signal: options?.signal,
   });
 
   if (!response.ok) {
