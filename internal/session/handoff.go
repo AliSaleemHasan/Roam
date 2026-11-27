@@ -13,9 +13,6 @@ import (
 	"github.com/AliSaleemHasan/roam/internal/vcs"
 )
 
-// errNotImplemented marks handoff and permission behavior that is not built yet.
-var errNotImplemented = errors.New("session: not implemented")
-
 const (
 	handoffBriefMaxBytes = 16 * 1024
 	handoffNoteMaxBytes  = 1024
