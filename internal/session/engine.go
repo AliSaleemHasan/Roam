@@ -401,6 +401,11 @@ func (e *SessionEngine) runSession(ms *managedSession) {
 
 	if isTerminal(ms.getState()) {
 		e.releaseSessionResources(context.Background(), ms)
+		e.mu.Lock()
+		if e.sessions[ms.id] == ms {
+			delete(e.sessions, ms.id)
+		}
+		e.mu.Unlock()
 	}
 }
 
