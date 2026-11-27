@@ -6,6 +6,7 @@ require (
 	github.com/creack/pty v1.1.24
 	github.com/drone/go-scm v1.42.23
 	github.com/fsnotify/fsnotify v1.10.1
+	github.com/go-chi/chi/v5 v5.5.0
 	gopkg.in/yaml.v3 v3.0.1
 	modernc.org/sqlite v1.63.0
 	tailscale.com v1.106.1
