@@ -14,9 +14,12 @@ import { ApiError, apiPost, apiPostForm, isRecord } from "../api/client";
 import { rejectUnsafePathId } from "../api/pathId";
 import {
   formatRecordingClock,
+  MICROPHONE_DENIED_MESSAGE,
   MicrophonePermissionDenied,
   startAudioRecording,
+  startDictation,
   type ActiveRecording,
+  type DictationSession,
 } from "../voice/recorder";
 
 export interface VoiceModel {
@@ -33,9 +36,36 @@ interface AcceptedInput {
   readonly acceptedEventId: number;
 }
 
+interface AudioCapture {
+  readonly mode: "audio";
+  readonly recording: ActiveRecording;
+}
+
+interface SpeechCapture {
+  readonly mode: "speech";
+  readonly dictation: DictationSession;
+}
+
+type LiveCapture = AudioCapture | SpeechCapture;
+
 interface Hold {
   holding: boolean;
-  recording: ActiveRecording | null;
+  capture: LiveCapture | null;
+}
+
+function discardCapture(capture: LiveCapture): void {
+  switch (capture.mode) {
+    case "audio":
+      capture.recording.discard();
+      return;
+    case "speech":
+      capture.dictation.abort();
+      return;
+    default: {
+      const _exhaustive: never = capture;
+      return _exhaustive;
+    }
+  }
 }
 
 function parseAcceptedInput(data: unknown): AcceptedInput {
@@ -162,16 +192,18 @@ export function VoiceInputBar({
   model,
 }: VoiceInputBarProps): ReactElement {
   const promptId = useId();
+  const denialId = useId();
   const promptRef = useRef<HTMLTextAreaElement | null>(null);
   const sendingRef = useRef(false);
   const sessionIdRef = useRef(sessionId);
-  const holdRef = useRef<Hold>({ holding: false, recording: null });
+  const holdRef = useRef<Hold>({ holding: false, capture: null });
   const abortRef = useRef<AbortController | null>(null);
   const [text, setText] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [microphoneDenied, setMicrophoneDenied] = useState(false);
 
   sessionIdRef.current = sessionId;
 
@@ -200,9 +232,11 @@ export function VoiceInputBar({
     const hold = holdRef.current;
     return () => {
       hold.holding = false;
-      const active = hold.recording;
-      hold.recording = null;
-      active?.discard();
+      const active = hold.capture;
+      hold.capture = null;
+      if (active !== null) {
+        discardCapture(active);
+      }
       abortRef.current?.abort();
     };
   }, []);
@@ -267,21 +301,46 @@ export function VoiceInputBar({
     setUploading(false);
   }
 
-  async function beginPress(): Promise<void> {
-    const hold = holdRef.current;
-    if (hold.holding || hold.recording !== null || abortRef.current !== null) {
+  function beginSpeech(hold: Hold): void {
+    let dictation: DictationSession | null = null;
+    try {
+      dictation = startDictation({
+        onTranscript: (transcript) => {
+          setText(transcript);
+        },
+        onDenied: () => {
+          setMicrophoneDenied(true);
+        },
+      });
+    } catch (error: unknown) {
+      hold.holding = false;
+      if (error instanceof MicrophonePermissionDenied) {
+        setMicrophoneDenied(true);
+        return;
+      }
+      setFailure(errorMessage(error));
       return;
     }
-    if (!model.supports_audio) {
+    if (dictation === null) {
+      hold.holding = false;
+      promptRef.current?.focus();
       return;
     }
-    hold.holding = true;
+    if (!hold.holding) {
+      dictation.abort();
+      return;
+    }
+    hold.capture = { mode: "speech", dictation };
+  }
+
+  async function beginAudio(hold: Hold): Promise<void> {
     let active: ActiveRecording;
     try {
       active = await startAudioRecording();
     } catch (error: unknown) {
       hold.holding = false;
       if (error instanceof MicrophonePermissionDenied) {
+        setMicrophoneDenied(true);
         return;
       }
       setFailure(errorMessage(error));
@@ -294,24 +353,42 @@ export function VoiceInputBar({
       }
       return;
     }
-    hold.recording = active;
+    hold.capture = { mode: "audio", recording: active };
+    setMicrophoneDenied(false);
     setElapsedMs(0);
     setRecording(true);
   }
 
+  async function beginPress(): Promise<void> {
+    const hold = holdRef.current;
+    if (hold.holding || hold.capture !== null || abortRef.current !== null) {
+      return;
+    }
+    hold.holding = true;
+    if (model.supports_audio) {
+      await beginAudio(hold);
+      return;
+    }
+    beginSpeech(hold);
+  }
+
   async function endPress(): Promise<void> {
     const hold = holdRef.current;
-    if (!hold.holding && hold.recording === null) {
+    if (!hold.holding && hold.capture === null) {
       return;
     }
     hold.holding = false;
-    const active = hold.recording;
-    hold.recording = null;
-    setRecording(false);
+    const active = hold.capture;
+    hold.capture = null;
     if (active === null) {
       return;
     }
-    const captured = await active.stop();
+    if (active.mode === "speech") {
+      active.dictation.stop();
+      return;
+    }
+    setRecording(false);
+    const captured = await active.recording.stop();
     if (captured === null) {
       return;
     }
@@ -321,9 +398,11 @@ export function VoiceInputBar({
   function cancelPress(): void {
     const hold = holdRef.current;
     hold.holding = false;
-    const active = hold.recording;
-    hold.recording = null;
-    active?.discard();
+    const active = hold.capture;
+    hold.capture = null;
+    if (active !== null) {
+      discardCapture(active);
+    }
     setRecording(false);
   }
 
@@ -355,9 +434,15 @@ export function VoiceInputBar({
         ref={promptRef}
         rows={1}
         value={text}
+        aria-describedby={microphoneDenied ? denialId : undefined}
         onChange={onTextChange}
         className="max-h-40 min-h-11 w-full resize-none overflow-y-auto rounded-lg border border-border bg-surface px-3 py-2 text-fg"
       />
+      {microphoneDenied ? (
+        <p id={denialId} className="text-danger">
+          {MICROPHONE_DENIED_MESSAGE}
+        </p>
+      ) : null}
       {failure !== null ? (
         <p role="alert" className="text-danger">
           {failure}

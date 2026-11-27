@@ -1,5 +1,7 @@
 export const MAX_RECORDING_BYTES = 15 * 1024 * 1024;
 
+export const MICROPHONE_DENIED_MESSAGE = "Microphone permission denied";
+
 const AUDIO_MIME_CANDIDATES: readonly string[] = [
   "audio/webm;codecs=opus",
   "audio/webm",
@@ -11,7 +13,7 @@ export class MicrophonePermissionDenied extends Error {
   readonly kind: "microphone-permission-denied" = "microphone-permission-denied";
 
   constructor() {
-    super("Microphone permission denied");
+    super(MICROPHONE_DENIED_MESSAGE);
     this.name = "MicrophonePermissionDenied";
   }
 }
@@ -192,4 +194,132 @@ export async function startAudioRecording(): Promise<ActiveRecording> {
     releaseStream(stream);
     throw error;
   }
+}
+
+export interface DictationSession {
+  stop(): void;
+  abort(): void;
+}
+
+export interface DictationHandlers {
+  readonly onTranscript: (transcript: string) => void;
+  readonly onDenied: () => void;
+}
+
+interface SpeechRecognitionLike extends EventTarget {
+  continuous: boolean;
+  interimResults: boolean;
+  start(): void;
+  stop(): void;
+  abort(): void;
+  onresult: ((event: Event) => void) | null;
+  onerror: ((event: Event) => void) | null;
+}
+
+interface SpeechRecognitionConstructor {
+  new (): SpeechRecognitionLike;
+}
+
+function readGlobal(name: string): unknown {
+  return Reflect.get(globalThis, name);
+}
+
+function isSpeechConstructor(
+  value: unknown,
+): value is SpeechRecognitionConstructor {
+  return typeof value === "function";
+}
+
+function speechConstructor(): SpeechRecognitionConstructor | null {
+  const standard = readGlobal("SpeechRecognition");
+  if (isSpeechConstructor(standard)) {
+    return standard;
+  }
+  const webkit = readGlobal("webkitSpeechRecognition");
+  if (isSpeechConstructor(webkit)) {
+    return webkit;
+  }
+  return null;
+}
+
+function readField(value: object, key: string): unknown {
+  return Reflect.get(value, key);
+}
+
+function isResultList(value: unknown): value is SpeechRecognitionResultList {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  if (!("length" in value) || typeof value.length !== "number") {
+    return false;
+  }
+  if (!("item" in value) || typeof value.item !== "function") {
+    return false;
+  }
+  return true;
+}
+
+function transcriptFrom(event: Event): string {
+  const results = readField(event, "results");
+  if (!isResultList(results)) {
+    return "";
+  }
+  let text = "";
+  for (let index = 0; index < results.length; index += 1) {
+    const result = results.item(index);
+    if (result.length < 1) {
+      continue;
+    }
+    const piece = result.item(0).transcript;
+    if (typeof piece !== "string" || piece.length === 0) {
+      continue;
+    }
+    text = text.length === 0 ? piece : `${text}${piece}`;
+  }
+  return text;
+}
+
+function isSpeechDenied(event: Event): boolean {
+  const code = readField(event, "error");
+  return code === "not-allowed" || code === "service-not-allowed";
+}
+
+export function startDictation(
+  handlers: DictationHandlers,
+): DictationSession | null {
+  const Recognition = speechConstructor();
+  if (Recognition === null) {
+    return null;
+  }
+  const recognition = new Recognition();
+  recognition.continuous = false;
+  recognition.interimResults = true;
+  recognition.onresult = (event) => {
+    const transcript = transcriptFrom(event);
+    if (transcript.length > 0) {
+      handlers.onTranscript(transcript);
+    }
+  };
+  recognition.onerror = (event) => {
+    if (isSpeechDenied(event)) {
+      handlers.onDenied();
+    }
+  };
+  try {
+    recognition.start();
+  } catch (error: unknown) {
+    if (isDenied(error)) {
+      handlers.onDenied();
+      return null;
+    }
+    throw error;
+  }
+  return {
+    stop() {
+      recognition.stop();
+    },
+    abort() {
+      recognition.abort();
+    },
+  };
 }
