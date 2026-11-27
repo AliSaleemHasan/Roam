@@ -134,6 +134,26 @@ func TestFakeAgent_ACPModeHappyPathPermissionAndResume(t *testing.T) {
 		}
 	}
 
+drainFirst:
+	for {
+		select {
+		case ev, ok := <-handle.Events:
+			if !ok {
+				break drainFirst
+			}
+			switch ev.Type {
+			case agent.EventChunk:
+				if ev.Chunk != nil && ev.Chunk.Text != "" {
+					chunks = append(chunks, ev.Chunk.Text)
+				}
+			case agent.EventError:
+				t.Fatalf("unexpected ACP EventError: %+v", ev.Error)
+			}
+		default:
+			break drainFirst
+		}
+	}
+
 	if len(chunks) == 0 {
 		t.Fatal("expected at least one streamed EventChunk in ACP happy path")
 	}
@@ -176,7 +196,8 @@ func TestFakeAgent_ACPModeHappyPathPermissionAndResume(t *testing.T) {
 	}()
 
 	var resumeChunks []string
-	for {
+	var resumeDone bool
+	for !resumeDone {
 		select {
 		case <-ctx.Done():
 			t.Fatalf("timed out waiting for resumed ACP prompt (chunks=%q)", resumeChunks)
@@ -184,10 +205,7 @@ func TestFakeAgent_ACPModeHappyPathPermissionAndResume(t *testing.T) {
 			if err != nil {
 				t.Fatalf("SendInput after Resume failed: %v", err)
 			}
-			if len(resumeChunks) == 0 {
-				t.Fatal("expected streamed chunk after ACP resume")
-			}
-			return
+			resumeDone = true
 		case ev, ok := <-resumedHandle.Events:
 			if !ok {
 				t.Fatal("resumed ACP event channel closed before prompt completed")
@@ -208,6 +226,30 @@ func TestFakeAgent_ACPModeHappyPathPermissionAndResume(t *testing.T) {
 				t.Fatalf("unexpected resumed ACP EventError: %+v", ev.Error)
 			}
 		}
+	}
+
+drainResume:
+	for {
+		select {
+		case ev, ok := <-resumedHandle.Events:
+			if !ok {
+				break drainResume
+			}
+			switch ev.Type {
+			case agent.EventChunk:
+				if ev.Chunk != nil && ev.Chunk.Text != "" {
+					resumeChunks = append(resumeChunks, ev.Chunk.Text)
+				}
+			case agent.EventError:
+				t.Fatalf("unexpected resumed ACP EventError: %+v", ev.Error)
+			}
+		default:
+			break drainResume
+		}
+	}
+
+	if len(resumeChunks) == 0 {
+		t.Fatal("expected streamed chunk after ACP resume")
 	}
 }
 
