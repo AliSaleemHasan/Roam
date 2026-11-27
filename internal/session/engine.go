@@ -27,8 +27,9 @@ var (
 	ErrWorkingTreeBusy   = vcs.ErrWorkingTreeBusy
 	ErrInvalidTransition = errors.New("session: invalid state transition")
 	ErrSessionNotFound   = errors.New("session: not found")
-	ErrProviderNotFound  = errors.New("session: provider not found")
-	errEngineClosed      = errors.New("session: engine closed")
+	ErrProviderNotFound     = errors.New("session: provider not found")
+	errEngineClosed         = errors.New("session: engine closed")
+	errSessionAlreadyExists = errors.New("session: already exists")
 )
 
 type CreateRequest struct {
@@ -90,6 +91,7 @@ type SessionEngine struct {
 	mu       sync.Mutex
 	closed   bool
 	sessions map[string]*managedSession
+	starting map[string]struct{}
 
 	repoMu   sync.Mutex
 	repoLock map[string]*sync.Mutex
@@ -114,6 +116,7 @@ func NewSessionEngine(cfg EngineConfig) *SessionEngine {
 		cfg:      cfg,
 		batcher:  NewEventBatcher(cfg.Store, cfg.FlushInterval),
 		sessions: make(map[string]*managedSession),
+		starting: make(map[string]struct{}),
 		repoLock: make(map[string]*sync.Mutex),
 	}
 }
@@ -147,6 +150,31 @@ func (e *SessionEngine) Create(ctx context.Context, req CreateRequest) (store.Se
 			return store.Session{}, err
 		}
 	}
+
+	e.mu.Lock()
+	if e.closed {
+		e.mu.Unlock()
+		return store.Session{}, errEngineClosed
+	}
+	if _, exists := e.sessions[sessionID]; exists {
+		e.mu.Unlock()
+		return store.Session{}, fmt.Errorf("%w: %s", errSessionAlreadyExists, sessionID)
+	}
+	if _, pending := e.starting[sessionID]; pending {
+		e.mu.Unlock()
+		return store.Session{}, fmt.Errorf("%w: %s", errSessionAlreadyExists, sessionID)
+	}
+	e.starting[sessionID] = struct{}{}
+	e.mu.Unlock()
+
+	committed := false
+	defer func() {
+		if !committed {
+			e.mu.Lock()
+			delete(e.starting, sessionID)
+			e.mu.Unlock()
+		}
+	}()
 
 	useWorktree := true
 	if req.UseWorktree != nil {
@@ -224,6 +252,7 @@ func (e *SessionEngine) Create(ctx context.Context, req CreateRequest) (store.Se
 	}
 
 	e.mu.Lock()
+	delete(e.starting, sessionID)
 	if e.closed {
 		e.mu.Unlock()
 		_ = provider.Stop(context.Background(), sessionID)
@@ -232,6 +261,7 @@ func (e *SessionEngine) Create(ctx context.Context, req CreateRequest) (store.Se
 	}
 	e.sessions[sessionID] = ms
 	e.wg.Add(1)
+	committed = true
 	e.mu.Unlock()
 
 	go e.runSession(ms)
