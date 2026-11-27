@@ -105,9 +105,7 @@ func (e *SessionEngine) ResolvePermission(ctx context.Context, sessionID, permID
 	if !live {
 		return ErrSessionNotFound
 	}
-	ms.mu.Lock()
-	provider := ms.provider
-	ms.mu.Unlock()
+	provider := ms.getProvider()
 	if provider == nil {
 		return ErrSessionNotFound
 	}

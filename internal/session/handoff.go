@@ -166,6 +166,11 @@ func (e *SessionEngine) Handoff(ctx context.Context, sessionID, targetAgentID, t
 	if !ok || provider == nil {
 		return store.Session{}, fmt.Errorf("%w: %s", ErrProviderNotFound, targetAgentID)
 	}
+	ctx, release, err := e.beginSessionOp(ctx, sessionID)
+	if err != nil {
+		return store.Session{}, err
+	}
+	defer release()
 
 	e.mu.Lock()
 	if e.closed {
@@ -211,38 +216,59 @@ func (e *SessionEngine) Handoff(ctx context.Context, sessionID, targetAgentID, t
 	}
 	brief = briefWithNote(brief, note)
 
-	prevProvider := ms.provider
-	prevNative := ""
-	if ms.handle != nil {
-		prevNative = ms.handle.NativeSessionID
-	}
 	if err := e.cfg.Store.UpdateSessionAgent(ctx, sessionID, targetAgentID, targetModelID, ""); err != nil {
 		return store.Session{}, err
 	}
+	ms.mu.Lock()
+	prevProvider := ms.provider
+	oldHandle := ms.handle
+	prevNative := ""
+	if oldHandle != nil {
+		prevNative = oldHandle.NativeSessionID
+		oldHandle.NativeSessionID = ""
+	}
 	ms.provider = provider
-	if ms.handle != nil {
-		ms.handle.NativeSessionID = ""
-	}
+	ms.mu.Unlock()
 
-	switched, err := e.Resume(ctx, sessionID, brief)
-	if err != nil {
-		ms.provider = prevProvider
-		if ms.handle != nil {
-			ms.handle.NativeSessionID = prevNative
-		}
-		_ = e.cfg.Store.UpdateSessionAgent(ctx, sessionID, sess.AgentID, sess.ModelID, sess.NativeSessionID)
-		return store.Session{}, err
-	}
-
+	switched, resumeErr := e.Resume(ctx, sessionID, brief)
+	ms.mu.Lock()
+	replaced := ms.handle != oldHandle
 	nativeID := ""
 	if ms.handle != nil {
 		nativeID = ms.handle.NativeSessionID
 	}
-	if nativeID != "" && nativeID != switched.NativeSessionID {
-		if err := e.cfg.Store.UpdateSessionAgent(ctx, sessionID, targetAgentID, targetModelID, nativeID); err != nil {
-			return store.Session{}, err
+	ms.mu.Unlock()
+
+	restoreCtx := context.WithoutCancel(ctx)
+	if resumeErr != nil && !replaced {
+		rbErr := e.cfg.Store.UpdateSessionAgent(restoreCtx, sessionID, sess.AgentID, sess.ModelID, sess.NativeSessionID)
+		ms.mu.Lock()
+		if ms.handle == oldHandle {
+			ms.provider = prevProvider
+			if ms.handle != nil {
+				ms.handle.NativeSessionID = prevNative
+			}
+		}
+		ms.mu.Unlock()
+		if rbErr != nil {
+			return store.Session{}, errors.Join(resumeErr, rbErr)
+		}
+		return store.Session{}, resumeErr
+	}
+	if nativeID != "" && (resumeErr != nil || nativeID != switched.NativeSessionID) {
+		if upErr := e.cfg.Store.UpdateSessionAgent(restoreCtx, sessionID, targetAgentID, targetModelID, nativeID); upErr != nil {
+			if resumeErr != nil {
+				return store.Session{}, errors.Join(resumeErr, upErr)
+			}
+			return store.Session{}, upErr
+		}
+		if resumeErr != nil {
+			return store.Session{}, resumeErr
 		}
 		return e.Get(ctx, sessionID)
+	}
+	if resumeErr != nil {
+		return store.Session{}, resumeErr
 	}
 	return switched, nil
 }

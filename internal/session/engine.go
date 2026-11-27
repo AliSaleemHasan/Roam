@@ -88,6 +88,12 @@ func (ms *managedSession) getState() agent.SessionState {
 	return ms.state
 }
 
+func (ms *managedSession) getProvider() agent.AgentProvider {
+	ms.mu.Lock()
+	defer ms.mu.Unlock()
+	return ms.provider
+}
+
 type SessionEngine struct {
 	cfg     EngineConfig
 	batcher *EventBatcher
@@ -96,6 +102,7 @@ type SessionEngine struct {
 	closed   bool
 	sessions map[string]*managedSession
 	starting map[string]struct{}
+	opBusy   map[string]struct{}
 
 	permMu       sync.Mutex
 	permInflight map[string]*permResolve
@@ -125,6 +132,7 @@ func NewSessionEngine(cfg EngineConfig) *SessionEngine {
 		batcher:      NewEventBatcher(cfg.Store, cfg.FlushInterval),
 		sessions:     make(map[string]*managedSession),
 		starting:     make(map[string]struct{}),
+		opBusy:       make(map[string]struct{}),
 		permInflight: make(map[string]*permResolve),
 		permSent:     make(map[string]agent.PermissionDecision),
 		repoLock:     make(map[string]*sync.Mutex),
@@ -256,7 +264,7 @@ func (e *SessionEngine) SendInput(ctx context.Context, sessionID string, input a
 		return ErrInvalidTransition
 	}
 
-	return ms.provider.SendInput(ctx, sessionID, input)
+	return ms.getProvider().SendInput(ctx, sessionID, input)
 }
 
 func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
@@ -280,9 +288,10 @@ func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
 	ms.mu.Lock()
 	ms.stopRequested = true
 	done := ms.done
+	provider := ms.provider
 	ms.mu.Unlock()
 
-	stopErr := ms.provider.Stop(ctx, sessionID)
+	stopErr := provider.Stop(ctx, sessionID)
 
 	select {
 	case <-done:
@@ -367,7 +376,7 @@ func (e *SessionEngine) Close(ctx context.Context) error {
 
 	var firstErr error
 	for _, ms := range active {
-		if err := ms.provider.Stop(ctx, ms.id); err != nil && firstErr == nil {
+		if err := ms.getProvider().Stop(ctx, ms.id); err != nil && firstErr == nil {
 			firstErr = err
 		}
 	}
