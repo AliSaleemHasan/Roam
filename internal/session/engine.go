@@ -443,11 +443,36 @@ func (e *SessionEngine) handleAgentEvent(ms *managedSession, ev agent.AgentEvent
 	e.publishLive(ctx, ms, string(ev.Type), encodeEventPayload(ev), ev)
 
 	if ev.Type == agent.EventError && ev.Error != nil && isRecoverableFailure(ev.Error.Kind) {
-		_ = e.saveFailureCheckpoint(ctx, ms, ev.Error.Kind, ev.Error.Message)
+		if err := e.saveFailureCheckpoint(ctx, ms, ev.Error.Kind, ev.Error.Message); err != nil {
+			e.failRecoverableCheckpoint(ctx, ms, ev, err)
+			return
+		}
 	}
 
-	if hasTransition {
-		_ = e.transitionState(ctx, ms, targetState)
+	if !hasTransition {
+		return
+	}
+	err := e.transitionState(ctx, ms, targetState)
+	if err != nil && !errors.Is(err, ErrInvalidTransition) && ev.Type == agent.EventError && ev.Error != nil && isRecoverableFailure(ev.Error.Kind) {
+		ms.noteStopCheckpointErr(err)
+	}
+}
+
+func (e *SessionEngine) failRecoverableCheckpoint(ctx context.Context, ms *managedSession, ev agent.AgentEvent, cause error) {
+	ms.noteStopCheckpointErr(cause)
+	statusEv := agent.AgentEvent{
+		Type:            agent.EventStatus,
+		SessionID:       ms.id,
+		NativeSessionID: ev.NativeSessionID,
+		Status: &agent.Status{
+			State:     agent.StateFailed,
+			Message:   cause.Error(),
+			ErrorKind: ev.Error.Kind,
+		},
+	}
+	e.publishLive(ctx, ms, string(agent.EventStatus), encodeEventPayload(statusEv), statusEv)
+	if err := e.transitionState(ctx, ms, agent.StateFailed); err != nil && !errors.Is(err, ErrInvalidTransition) {
+		ms.noteStopCheckpointErr(err)
 	}
 }
 
