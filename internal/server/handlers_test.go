@@ -307,8 +307,17 @@ func checkProjectList(h *handlerHarness) error {
 	if len(second.Items) != 1 || second.Items[0].ID != "proj-old" {
 		return fmt.Errorf("second page = %+v, want proj-old", second.Items)
 	}
-	if second.NextCursor != "" {
-		return fmt.Errorf("second page next_cursor = %q, want empty", second.NextCursor)
+	if second.NextCursor == "" {
+		return fmt.Errorf("second page next_cursor is empty")
+	}
+
+	thirdRec := h.request(http.MethodGet, "/api/v1/projects?limit=1&cursor="+second.NextCursor, nil, "")
+	third, err := decodeProjectPage(thirdRec)
+	if err != nil {
+		return err
+	}
+	if len(third.Items) == 0 || third.Items[0].ID != "proj-patch" {
+		return fmt.Errorf("third page = %+v, want first item proj-patch", third.Items)
 	}
 	return nil
 }
