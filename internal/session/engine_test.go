@@ -97,16 +97,23 @@ func (p *fakeProvider) Stop(_ context.Context, sessionID string) error {
 	return nil
 }
 
-func (p *fakeProvider) emit(t *testing.T, sessionID string, ev agent.AgentEvent) {
-	t.Helper()
+func (p *fakeProvider) emitErr(sessionID string, ev agent.AgentEvent) error {
 	p.mu.Lock()
 	fs, ok := p.sessions[sessionID]
 	p.mu.Unlock()
 	if !ok {
-		t.Fatalf("fake provider: session %q not started", sessionID)
+		return fmt.Errorf("fake provider: session %q not started", sessionID)
 	}
 	ev.SessionID = sessionID
 	fs.events <- ev
+	return nil
+}
+
+func (p *fakeProvider) emit(t *testing.T, sessionID string, ev agent.AgentEvent) {
+	t.Helper()
+	if err := p.emitErr(sessionID, ev); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func (p *fakeProvider) closeEvents(sessionID string) {
@@ -214,8 +221,7 @@ func seedProject(t *testing.T, st store.Store, id, repoPath string) {
 
 func boolPtr(v bool) *bool { return &v }
 
-func waitForStatus(t *testing.T, eng *SessionEngine, sessionID string, want agent.SessionState) store.Session {
-	t.Helper()
+func waitForStatusErr(eng *SessionEngine, sessionID string, want agent.SessionState) (store.Session, error) {
 	deadline := time.Now().Add(2 * time.Second)
 	var last store.Session
 	for time.Now().Before(deadline) {
@@ -223,13 +229,21 @@ func waitForStatus(t *testing.T, eng *SessionEngine, sessionID string, want agen
 		if err == nil {
 			last = sess
 			if sess.Status == string(want) {
-				return sess
+				return sess, nil
 			}
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatalf("session %s status = %q, want %q", sessionID, last.Status, want)
-	return store.Session{}
+	return store.Session{}, fmt.Errorf("session %s status = %q, want %q", sessionID, last.Status, want)
+}
+
+func waitForStatus(t *testing.T, eng *SessionEngine, sessionID string, want agent.SessionState) store.Session {
+	t.Helper()
+	sess, err := waitForStatusErr(eng, sessionID, want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sess
 }
 
 func TestSessionEngineConcurrentSessionsAndStateTransitions(t *testing.T) {
@@ -291,62 +305,108 @@ func TestSessionEngineConcurrentSessionsAndStateTransitions(t *testing.T) {
 
 	// Drive concurrent state transitions across all 3 sessions under -race.
 	var runWG sync.WaitGroup
+	runErrs := make([]error, 3)
 	runWG.Add(3)
 
 	// sess-a1: running -> waiting_permission -> running -> SendInput -> completed (and rejects post-terminal running).
 	go func() {
 		defer runWG.Done()
-		provider.emit(t, "sess-a1", agent.AgentEvent{
+		defer provider.closeEvents("sess-a1")
+
+		if err := provider.emitErr("sess-a1", agent.AgentEvent{
 			Type:       agent.EventPermission,
 			Permission: &agent.PermissionRequest{ID: "perm-1", Title: "Run test"},
-		})
-		waitForStatus(t, eng, "sess-a1", agent.StateWaitingPermission)
-
-		provider.emit(t, "sess-a1", agent.AgentEvent{
-			Type:   agent.EventStatus,
-			Status: &agent.Status{State: agent.StateRunning},
-		})
-		waitForStatus(t, eng, "sess-a1", agent.StateRunning)
-
-		if err := eng.SendInput(ctx, "sess-a1", agent.Input{Text: "continue"}); err != nil {
-			t.Errorf("SendInput(sess-a1) failed: %v", err)
+		}); err != nil {
+			runErrs[0] = err
+			return
+		}
+		if _, err := waitForStatusErr(eng, "sess-a1", agent.StateWaitingPermission); err != nil {
+			runErrs[0] = err
+			return
 		}
 
-		provider.emit(t, "sess-a1", agent.AgentEvent{
-			Type:   agent.EventStatus,
-			Status: &agent.Status{State: agent.StateCompleted},
-		})
-		waitForStatus(t, eng, "sess-a1", agent.StateCompleted)
-
-		// Invalid post-terminal transition must not overwrite completed state.
-		provider.emit(t, "sess-a1", agent.AgentEvent{
+		if err := provider.emitErr("sess-a1", agent.AgentEvent{
 			Type:   agent.EventStatus,
 			Status: &agent.Status{State: agent.StateRunning},
-		})
-		provider.closeEvents("sess-a1")
+		}); err != nil {
+			runErrs[0] = err
+			return
+		}
+		if _, err := waitForStatusErr(eng, "sess-a1", agent.StateRunning); err != nil {
+			runErrs[0] = err
+			return
+		}
+
+		if err := eng.SendInput(ctx, "sess-a1", agent.Input{Text: "continue"}); err != nil {
+			runErrs[0] = fmt.Errorf("SendInput(sess-a1) failed: %w", err)
+			return
+		}
+
+		if err := provider.emitErr("sess-a1", agent.AgentEvent{
+			Type:   agent.EventStatus,
+			Status: &agent.Status{State: agent.StateCompleted},
+		}); err != nil {
+			runErrs[0] = err
+			return
+		}
+		if _, err := waitForStatusErr(eng, "sess-a1", agent.StateCompleted); err != nil {
+			runErrs[0] = err
+			return
+		}
+
+		// Invalid post-terminal transition must not overwrite completed state.
+		if err := provider.emitErr("sess-a1", agent.AgentEvent{
+			Type:   agent.EventStatus,
+			Status: &agent.Status{State: agent.StateRunning},
+		}); err != nil {
+			runErrs[0] = err
+			return
+		}
 	}()
 
 	// sess-a2: running -> Stop -> paused_resumable.
 	go func() {
 		defer runWG.Done()
 		if err := eng.Stop(ctx, "sess-a2"); err != nil {
-			t.Errorf("Stop(sess-a2) failed: %v", err)
+			runErrs[1] = fmt.Errorf("Stop(sess-a2) failed: %w", err)
+			return
 		}
-		waitForStatus(t, eng, "sess-a2", agent.StatePausedResumable)
+		if _, err := waitForStatusErr(eng, "sess-a2", agent.StatePausedResumable); err != nil {
+			runErrs[1] = err
+			return
+		}
 	}()
 
 	// sess-b1: running -> error -> failed.
 	go func() {
 		defer runWG.Done()
-		provider.emit(t, "sess-b1", agent.AgentEvent{
+		defer provider.closeEvents("sess-b1")
+
+		if err := provider.emitErr("sess-b1", agent.AgentEvent{
 			Type:  agent.EventError,
 			Error: &agent.AgentError{Kind: agent.ErrorProtocol, Message: "bad frame"},
-		})
-		waitForStatus(t, eng, "sess-b1", agent.StateFailed)
-		provider.closeEvents("sess-b1")
+		}); err != nil {
+			runErrs[2] = err
+			return
+		}
+		if _, err := waitForStatusErr(eng, "sess-b1", agent.StateFailed); err != nil {
+			runErrs[2] = err
+			return
+		}
 	}()
 
 	runWG.Wait()
+	for i, err := range runErrs {
+		if err != nil {
+			t.Fatalf("concurrent session worker %d failed: %v", i, err)
+		}
+	}
+
+	// Close engine so all session loops finish draining (including post-terminal StateRunning)
+	// before asserting final persisted states.
+	if err := eng.Close(ctx); err != nil {
+		t.Fatalf("Close() failed: %v", err)
+	}
 
 	// Verify final persisted states directly in SQLite.
 	wantStates := map[string]agent.SessionState{
@@ -613,22 +673,65 @@ func TestSessionEngineRapidChunkBatchingAndImmediateFlush(t *testing.T) {
 			chunkIdx, chunkCount+1, sawBlock, sawPermission, sawStatus)
 	}
 
-	// Also verify EventBatcher flushes checkpoint events immediately (without waiting 50ms).
+	// Verify EventBatcher buffers chunks under a long flush interval and flushes
+	// immediately in exact sequence order (including any preceding buffered chunk)
+	// for all four non-chunk kinds: block, permission, status, and checkpoint.
 	batcher := NewEventBatcher(rawStore, 5*time.Second)
 	defer func() { _ = batcher.Close(context.Background()) }()
-	if err := batcher.Enqueue(ctx, store.Event{
-		SessionID:   sess.ID,
-		Seq:         prevSeq + 1,
-		Kind:        EventKindCheckpoint,
-		PayloadJSON: `{"checkpoint_id":"cp-1"}`,
-	}); err != nil {
-		t.Fatalf("EventBatcher.Enqueue(checkpoint): %v", err)
+
+	immediateCases := []struct {
+		name    string
+		kind    string
+		payload string
+	}{
+		{name: "block", kind: string(agent.EventBlock), payload: `{"kind":"markdown","content":"immediate-block"}`},
+		{name: "permission", kind: string(agent.EventPermission), payload: `{"id":"perm-imm","title":"Approve"}`},
+		{name: "status", kind: string(agent.EventStatus), payload: `{"state":"running"}`},
+		{name: "checkpoint", kind: EventKindCheckpoint, payload: `{"checkpoint_id":"cp-1"}`},
 	}
-	afterCP, err := rawStore.ListEventsAfter(ctx, sess.ID, allEvents[len(allEvents)-1].ID, 10)
-	if err != nil {
-		t.Fatalf("ListEventsAfter(checkpoint): %v", err)
-	}
-	if len(afterCP) != 1 || afterCP[0].Kind != EventKindCheckpoint {
-		t.Fatalf("checkpoint event was not flushed immediately: got %+v", afterCP)
+
+	nextSeq := prevSeq + 1
+	lastEventID := allEvents[len(allEvents)-1].ID
+	for _, tc := range immediateCases {
+		chunkSeq := nextSeq
+		nextSeq++
+		if err := batcher.Enqueue(ctx, store.Event{
+			SessionID:   sess.ID,
+			Seq:         chunkSeq,
+			Kind:        string(agent.EventChunk),
+			PayloadJSON: fmt.Sprintf(`{"stream":"assistant","text":"pre-%s"}`, tc.name),
+		}); err != nil {
+			t.Fatalf("EventBatcher.Enqueue(chunk before %s): %v", tc.name, err)
+		}
+
+		pending, err := rawStore.ListEventsAfter(ctx, sess.ID, lastEventID, 10)
+		if err != nil {
+			t.Fatalf("ListEventsAfter(buffered chunk before %s): %v", tc.name, err)
+		}
+		if len(pending) != 0 {
+			t.Fatalf("chunk before %s flushed prematurely before 5s interval: got %+v", tc.name, pending)
+		}
+
+		immediateSeq := nextSeq
+		nextSeq++
+		if err := batcher.Enqueue(ctx, store.Event{
+			SessionID:   sess.ID,
+			Seq:         immediateSeq,
+			Kind:        tc.kind,
+			PayloadJSON: tc.payload,
+		}); err != nil {
+			t.Fatalf("EventBatcher.Enqueue(%s): %v", tc.name, err)
+		}
+
+		flushed, err := rawStore.ListEventsAfter(ctx, sess.ID, lastEventID, 10)
+		if err != nil {
+			t.Fatalf("ListEventsAfter(%s): %v", tc.name, err)
+		}
+		if len(flushed) != 2 ||
+			flushed[0].Kind != string(agent.EventChunk) || flushed[0].Seq != chunkSeq ||
+			flushed[1].Kind != tc.kind || flushed[1].Seq != immediateSeq {
+			t.Fatalf("%s did not flush preceding chunk + %s immediately in order: got %+v", tc.name, tc.kind, flushed)
+		}
+		lastEventID = flushed[len(flushed)-1].ID
 	}
 }
