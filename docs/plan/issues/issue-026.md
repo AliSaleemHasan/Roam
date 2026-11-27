@@ -3,7 +3,7 @@ id: issue-026
 title: Build chi REST router, RFC 9457 errors, and Idempotency-Key middleware
 parent: null
 branch: issue/issue-026
-deps: [issue-014, issue-016, issue-025]
+deps: [issue-014, issue-016]
 source_tasks: [task-012]
 domain: api
 ---

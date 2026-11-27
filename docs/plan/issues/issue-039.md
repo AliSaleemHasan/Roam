@@ -3,7 +3,7 @@ id: issue-039
 title: Add E2E journey tests for handoff recovery, WS replay, and security
 parent: issue-038
 branch: issue/issue-038
-deps: [issue-038]
+deps: [issue-035, issue-038]
 source_tasks: [task-017]
 domain: test
 ---

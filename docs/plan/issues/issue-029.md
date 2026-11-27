@@ -3,7 +3,7 @@ id: issue-029
 title: Scaffold React, TypeScript, Vite, and Tailwind PWA shell with pairing
 parent: null
 branch: issue/issue-029
-deps: [issue-028]
+deps: [issue-002]
 source_tasks: [task-013]
 domain: ui
 ---

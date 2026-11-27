@@ -3,7 +3,7 @@ id: issue-038
 title: Build deterministic fake-agent binary for ACP and PTY failure tests
 parent: null
 branch: issue/issue-038
-deps: [issue-035]
+deps: [issue-019, issue-020]
 source_tasks: [task-017]
 domain: test
 ---

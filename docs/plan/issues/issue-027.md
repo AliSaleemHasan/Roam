@@ -3,7 +3,7 @@ id: issue-027
 title: Implement project, session, and handoff REST handlers with LRU cache
 parent: issue-026
 branch: issue/issue-026
-deps: [issue-026]
+deps: [issue-025, issue-026]
 source_tasks: [task-012]
 domain: api
 ---
