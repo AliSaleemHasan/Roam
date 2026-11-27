@@ -83,10 +83,15 @@ function parseDiffHunk(data: unknown): DiffHunk {
   return { path, hunk, truncated };
 }
 
+const PROJECT_PATH_ID = /^[A-Za-z0-9_-]+$/;
+
 function projectDiffPath(
   projectId: string,
   query: Readonly<Record<string, string>>,
 ): string {
+  if (!PROJECT_PATH_ID.test(projectId)) {
+    throw new Error("Invalid project id");
+  }
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     search.set(key, value);
@@ -145,15 +150,20 @@ export function DiffDrawer({ projectId }: DiffDrawerProps): ReactElement {
 
   useEffect(() => {
     let cancelled = false;
-    setFiles({ kind: "loading" });
     setSelectedPath(null);
     hunksRef.current = {};
     setHunks({});
 
-    void apiGet(
-      projectDiffPath(projectId, { stat: "1" }),
-      parseDiffStat,
-    )
+    let statPath: string;
+    try {
+      statPath = projectDiffPath(projectId, { stat: "1" });
+    } catch (error: unknown) {
+      setFiles({ kind: "error", message: errorMessage(error) });
+      return;
+    }
+
+    setFiles({ kind: "loading" });
+    void apiGet(statPath, parseDiffStat)
       .then((nextFiles) => {
         if (!cancelled) {
           setFiles({ kind: "ready", files: nextFiles });
@@ -176,10 +186,21 @@ export function DiffDrawer({ projectId }: DiffDrawerProps): ReactElement {
     if (existing !== undefined && existing.kind !== "error") {
       return;
     }
+    let hunkPath: string;
+    try {
+      hunkPath = projectDiffPath(projectId, { file: path });
+    } catch (error: unknown) {
+      hunksRef.current = {
+        ...hunksRef.current,
+        [path]: { kind: "error", message: errorMessage(error) },
+      };
+      setHunks(hunksRef.current);
+      return;
+    }
     const requestedProject = projectId;
     hunksRef.current = { ...hunksRef.current, [path]: { kind: "loading" } };
     setHunks(hunksRef.current);
-    void apiGet(projectDiffPath(projectId, { file: path }), parseDiffHunk)
+    void apiGet(hunkPath, parseDiffHunk)
       .then((hunk) => {
         if (projectRef.current !== requestedProject) {
           return;
