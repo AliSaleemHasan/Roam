@@ -170,6 +170,15 @@ func TestDiffStatCoalescesAndInvalidates(t *testing.T) {
 		failed = append(failed, fmt.Sprintf("concurrent diff?stat=1 git invocations = %d, want 1", concurrentCalls))
 	}
 
+	callsBeforeHit := git.calls()
+	cached := h.request(http.MethodGet, diffURL, nil, "")
+	if cached.Code != http.StatusOK || !diffStatBody(cached.Body.String()) {
+		failed = append(failed, fmt.Sprintf("cached diff response: status %d body %s", cached.Code, cached.Body.String()))
+	}
+	if got := git.calls(); got != callsBeforeHit || got != 1 {
+		failed = append(failed, fmt.Sprintf("cache-hit read called git again: git invocations %d before cached read and %d after, want 1", callsBeforeHit, got))
+	}
+
 	patchBody, err := json.Marshal(map[string]string{"path": canonicalNext})
 	if err != nil {
 		t.Fatalf("encode patch: %v", err)
@@ -191,8 +200,8 @@ func TestDiffStatCoalescesAndInvalidates(t *testing.T) {
 	if follow.Code != http.StatusOK || !diffStatBody(follow.Body.String()) {
 		failed = append(failed, fmt.Sprintf("diff after write: status %d body %s", follow.Code, follow.Body.String()))
 	}
-	if got := git.calls(); got != callsAfterWrite+1 {
-		failed = append(failed, fmt.Sprintf("write did not invalidate diff cache: git invocations %d before follow-up read and %d after, want %d", callsAfterWrite, got, callsAfterWrite+1))
+	if got := git.calls(); got != callsAfterWrite+1 || got != 2 {
+		failed = append(failed, fmt.Sprintf("write did not invalidate diff cache: git invocations %d before follow-up read and %d after, want 2", callsAfterWrite, got))
 	}
 
 	if len(failed) > 0 {
