@@ -91,6 +91,15 @@ type diffFileJSON struct {
 	Truncated bool   `json:"truncated"`
 }
 
+type projectResponse struct {
+	Project projectJSON `json:"project"`
+}
+
+type pageJSON[T any] struct {
+	Items      []T    `json:"items"`
+	NextCursor string `json:"next_cursor"`
+}
+
 // MountHandlers registers the /api/v1 project and session routes on r.
 // r is the authenticated router already mounted at /api/v1.
 func MountHandlers(r chi.Router, deps APIDeps) {
@@ -167,10 +176,7 @@ func (h *apiHandlers) listProjects(w http.ResponseWriter, r *http.Request) {
 	for _, project := range projects {
 		items = append(items, projectToJSON(project, ""))
 	}
-	writeJSON(w, http.StatusOK, struct {
-		Items      []projectJSON `json:"items"`
-		NextCursor string        `json:"next_cursor"`
-	}{
+	writeJSON(w, http.StatusOK, pageJSON[projectJSON]{
 		Items:      items,
 		NextCursor: next,
 	})
@@ -229,9 +235,7 @@ func (h *apiHandlers) createProject(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, struct {
-		Project projectJSON `json:"project"`
-	}{Project: projectToJSON(stored, req.RootID)})
+	writeJSON(w, http.StatusCreated, projectResponse{Project: projectToJSON(stored, req.RootID)})
 }
 
 func (h *apiHandlers) patchProject(w http.ResponseWriter, r *http.Request) {
@@ -270,9 +274,7 @@ func (h *apiHandlers) patchProject(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, struct {
-		Project projectJSON `json:"project"`
-	}{Project: projectToJSON(stored, "")})
+	writeJSON(w, http.StatusOK, projectResponse{Project: projectToJSON(stored, "")})
 }
 
 func (h *apiHandlers) getProjectDiff(w http.ResponseWriter, r *http.Request) {

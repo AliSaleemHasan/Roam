@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type ReactElement } from "react";
-import { ApiError, apiPost } from "../api/client";
+import { ApiError, apiPost, isRecord, readRequiredString } from "../api/client";
 import { rejectUnsafePathId } from "../api/pathId";
 
 export interface ModelOption {
@@ -55,23 +55,6 @@ interface EmptyPost {
   readonly pending: boolean;
   readonly failure: string | null;
   readonly submit: () => Promise<void>;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function readRequiredString(
-  record: Record<string, unknown>,
-  field: string,
-): string {
-  const value = record[field];
-  if (typeof value !== "string" || value.length === 0) {
-    throw new Error(
-      `Invalid response payload: expected non-empty string for "${field}"`,
-    );
-  }
-  return value;
 }
 
 function parseStopReply(data: unknown): StopReply {

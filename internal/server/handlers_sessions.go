@@ -116,10 +116,7 @@ func (h *apiHandlers) listSessions(w http.ResponseWriter, r *http.Request) {
 	for _, sess := range sessions {
 		items = append(items, sessionToJSON(sess))
 	}
-	writeJSON(w, http.StatusOK, struct {
-		Items      []sessionJSON `json:"items"`
-		NextCursor string        `json:"next_cursor"`
-	}{
+	writeJSON(w, http.StatusOK, pageJSON[sessionJSON]{
 		Items:      items,
 		NextCursor: next,
 	})

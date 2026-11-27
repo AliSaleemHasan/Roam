@@ -47,11 +47,11 @@ export interface ApiPostOptions {
 
 const ACCEPT_HEADER = "application/json, application/problem+json";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function readRequiredString(
+export function readRequiredString(
   record: Record<string, unknown>,
   field: string,
 ): string {
