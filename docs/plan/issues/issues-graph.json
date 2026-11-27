@@ -388,8 +388,7 @@
       "title": "Build chi REST router, RFC 9457 errors, and Idempotency-Key middleware",
       "deps": [
         "issue-014",
-        "issue-016",
-        "issue-025"
+        "issue-016"
       ],
       "domain": "api",
       "source_tasks": [
@@ -404,6 +403,7 @@
       "id": "issue-027",
       "title": "Implement project, session, and handoff REST handlers with LRU cache",
       "deps": [
+        "issue-025",
         "issue-026"
       ],
       "domain": "api",
@@ -434,7 +434,7 @@
       "id": "issue-029",
       "title": "Scaffold React, TypeScript, Vite, and Tailwind PWA shell with pairing",
       "deps": [
-        "issue-028"
+        "issue-002"
       ],
       "domain": "ui",
       "source_tasks": [
@@ -570,7 +570,8 @@
       "id": "issue-038",
       "title": "Build deterministic fake-agent binary for ACP and PTY failure tests",
       "deps": [
-        "issue-035"
+        "issue-019",
+        "issue-020"
       ],
       "domain": "test",
       "source_tasks": [
@@ -585,6 +586,7 @@
       "id": "issue-039",
       "title": "Add E2E journey tests for handoff recovery, WS replay, and security",
       "deps": [
+        "issue-035",
         "issue-038"
       ],
       "domain": "test",
@@ -625,6 +627,7 @@
       "issue-006",
       "issue-008",
       "issue-011",
+      "issue-029",
       "issue-036"
     ],
     [
@@ -632,23 +635,28 @@
       "issue-007",
       "issue-009",
       "issue-012",
+      "issue-030",
       "issue-037"
     ],
     [
       "issue-005",
       "issue-010",
-      "issue-013"
+      "issue-013",
+      "issue-031"
     ],
     [
       "issue-014",
-      "issue-015"
+      "issue-015",
+      "issue-032"
     ],
     [
       "issue-016",
-      "issue-017"
+      "issue-017",
+      "issue-033"
     ],
     [
-      "issue-018"
+      "issue-018",
+      "issue-026"
     ],
     [
       "issue-019",
@@ -659,7 +667,8 @@
       "issue-022"
     ],
     [
-      "issue-023"
+      "issue-023",
+      "issue-038"
     ],
     [
       "issue-024"
@@ -668,37 +677,16 @@
       "issue-025"
     ],
     [
-      "issue-026"
-    ],
-    [
       "issue-027"
     ],
     [
       "issue-028"
     ],
     [
-      "issue-029"
-    ],
-    [
-      "issue-030"
-    ],
-    [
-      "issue-031"
-    ],
-    [
-      "issue-032"
-    ],
-    [
-      "issue-033"
-    ],
-    [
       "issue-034"
     ],
     [
       "issue-035"
-    ],
-    [
-      "issue-038"
     ],
     [
       "issue-039"
