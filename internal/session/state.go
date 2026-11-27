@@ -11,6 +11,9 @@ func targetStateForEvent(ev agent.AgentEvent) (agent.SessionState, bool) {
 	case agent.EventPermission:
 		return agent.StateWaitingPermission, true
 	case agent.EventError:
+		if ev.Error != nil && isRecoverableFailure(ev.Error.Kind) {
+			return agent.StatePausedResumable, true
+		}
 		return agent.StateFailed, true
 	case agent.EventStatus:
 		if ev.Status != nil && ev.Status.State != "" {

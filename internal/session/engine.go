@@ -23,9 +23,9 @@ const (
 )
 
 var (
-	ErrWorkingTreeBusy   = vcs.ErrWorkingTreeBusy
-	ErrInvalidTransition = errors.New("session: invalid state transition")
-	ErrSessionNotFound   = errors.New("session: not found")
+	ErrWorkingTreeBusy      = vcs.ErrWorkingTreeBusy
+	ErrInvalidTransition    = errors.New("session: invalid state transition")
+	ErrSessionNotFound      = errors.New("session: not found")
 	ErrProviderNotFound     = errors.New("session: provider not found")
 	errEngineClosed         = errors.New("session: engine closed")
 	errSessionAlreadyExists = errors.New("session: already exists")
@@ -60,11 +60,13 @@ type LiveEvent struct {
 }
 
 type managedSession struct {
-	id          string
-	projectPath string
-	useWorktree bool
-	provider    agent.AgentProvider
-	handle      *agent.SessionHandle
+	id             string
+	projectPath    string
+	workDir        string
+	useWorktree    bool
+	provider       agent.AgentProvider
+	handle         *agent.SessionHandle
+	checkpointStep int
 
 	mu         sync.Mutex
 	state      agent.SessionState
@@ -205,6 +207,7 @@ func (e *SessionEngine) Create(ctx context.Context, req CreateRequest) (store.Se
 	ms := &managedSession{
 		id:          sessionID,
 		projectPath: proj.Path,
+		workDir:     workDir,
 		useWorktree: useWorktree,
 		provider:    provider,
 		handle:      handle,
@@ -440,6 +443,10 @@ func (e *SessionEngine) handleAgentEvent(ms *managedSession, ev agent.AgentEvent
 		PayloadJSON: payloadJSON,
 		CreatedAt:   now,
 	})
+
+	if ev.Type == agent.EventError && ev.Error != nil && isRecoverableFailure(ev.Error.Kind) {
+		_ = e.saveFailureCheckpoint(ctx, ms, ev.Error.Kind, ev.Error.Message)
+	}
 
 	if hasTransition {
 		_ = e.transitionState(ctx, ms, targetState)
