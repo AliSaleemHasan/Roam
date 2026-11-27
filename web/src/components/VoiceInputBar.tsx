@@ -1,0 +1,527 @@
+import { flushSync } from "react-dom";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type PointerEvent as PressEvent,
+  type ReactElement,
+} from "react";
+import { ApiError, apiPost, apiPostForm, isRecord } from "../api/client";
+import { rejectUnsafePathId } from "../api/pathId";
+import {
+  formatRecordingClock,
+  MAX_RECORDING_BYTES,
+  MICROPHONE_DENIED_MESSAGE,
+  MicrophonePermissionDenied,
+  startAudioRecording,
+  startDictation,
+  type ActiveRecording,
+  type DictationSession,
+  type RecordingStop,
+} from "../voice/recorder";
+
+export interface VoiceModel {
+  readonly id: string;
+  readonly supports_audio: boolean;
+}
+
+export interface VoiceInputBarProps {
+  readonly sessionId: string;
+  readonly model: VoiceModel;
+}
+
+interface AcceptedInput {
+  readonly acceptedEventId: number;
+}
+
+interface AudioCapture {
+  readonly mode: "audio";
+  readonly recording: ActiveRecording;
+}
+
+interface SpeechCapture {
+  readonly mode: "speech";
+  readonly dictation: DictationSession;
+}
+
+type LiveCapture = AudioCapture | SpeechCapture;
+
+interface Hold {
+  holding: boolean;
+  capture: LiveCapture | null;
+  epoch: number;
+}
+
+function discardCapture(capture: LiveCapture): void {
+  switch (capture.mode) {
+    case "audio":
+      capture.recording.discard();
+      return;
+    case "speech":
+      capture.dictation.abort();
+      return;
+    default: {
+      const _exhaustive: never = capture;
+      return _exhaustive;
+    }
+  }
+}
+
+function releaseHold(hold: Hold): void {
+  hold.epoch += 1;
+  hold.holding = false;
+  const active = hold.capture;
+  hold.capture = null;
+  if (active !== null) {
+    discardCapture(active);
+  }
+}
+
+const MAX_RECORDING_MB = MAX_RECORDING_BYTES / (1024 * 1024);
+
+function recordingProblem(result: RecordingStop): string | null {
+  switch (result.kind) {
+    case "captured":
+    case "discarded":
+    case "empty":
+      return null;
+    case "over-cap":
+      return `Recording exceeds the ${MAX_RECORDING_MB} MB limit.`;
+    case "failed":
+      return "Could not record audio.";
+    default: {
+      const _exhaustive: never = result;
+      return _exhaustive;
+    }
+  }
+}
+
+function parseAcceptedInput(data: unknown): AcceptedInput {
+  if (!isRecord(data)) {
+    throw new Error("Invalid response payload: expected object");
+  }
+  const eventId = data["accepted_event_id"];
+  if (typeof eventId !== "number" || !Number.isInteger(eventId)) {
+    throw new Error(
+      'Invalid response payload: expected integer for "accepted_event_id"',
+    );
+  }
+  return { acceptedEventId: eventId };
+}
+
+function sessionInputPath(sessionId: string): string {
+  rejectUnsafePathId(sessionId, () => new Error("Invalid session id"));
+  return `/api/v1/sessions/${sessionId}/input`;
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    return error.problem.detail.length > 0
+      ? error.problem.detail
+      : error.problem.title;
+  }
+  if (error instanceof Error && error.message.length > 0) {
+    return error.message;
+  }
+  return "Could not send the prompt.";
+}
+
+function isAbortError(error: unknown): boolean {
+  if (error instanceof DOMException) {
+    return error.name === "AbortError";
+  }
+  return error instanceof Error && error.name === "AbortError";
+}
+
+function fitComposer(element: HTMLTextAreaElement): void {
+  element.style.height = "auto";
+  const next = element.scrollHeight;
+  if (next > 0) {
+    element.style.height = `${next}px`;
+  }
+}
+
+function audioFilename(blob: Blob): string {
+  const type = blob.type.toLowerCase();
+  if (type.includes("mp4") || type.includes("m4a") || type.includes("aac")) {
+    return "clip.m4a";
+  }
+  if (type.includes("ogg")) {
+    return "clip.ogg";
+  }
+  if (type.includes("wav")) {
+    return "clip.wav";
+  }
+  return "clip.webm";
+}
+
+function isArrayBuffer(value: unknown): value is ArrayBuffer {
+  return Object.prototype.toString.call(value) === "[object ArrayBuffer]";
+}
+
+function readBlob(blob: Blob): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (isArrayBuffer(reader.result)) {
+        resolve(reader.result);
+        return;
+      }
+      reject(new Error("Could not read the recording."));
+    };
+    reader.onerror = () => {
+      reject(reader.error ?? new Error("Could not read the recording."));
+    };
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
+function ensureBlobArrayBuffer(): void {
+  if (typeof Blob.prototype.arrayBuffer === "function") {
+    return;
+  }
+  Object.defineProperty(Blob.prototype, "arrayBuffer", {
+    configurable: true,
+    writable: true,
+    value(this: Blob): Promise<ArrayBuffer> {
+      return readBlob(this);
+    },
+  });
+}
+
+function audioForm(blob: Blob): FormData {
+  ensureBlobArrayBuffer();
+  const form = new FormData();
+  form.append("audio", blob, audioFilename(blob));
+  return form;
+}
+
+function isPrimaryPress(event: PressEvent<HTMLButtonElement>): boolean {
+  return event.button === undefined || event.button === 0;
+}
+
+function holdPointer(event: PressEvent<HTMLButtonElement>): void {
+  const element = event.currentTarget;
+  if (typeof element.setPointerCapture !== "function") {
+    return;
+  }
+  try {
+    element.setPointerCapture(event.pointerId);
+  } catch {
+    return;
+  }
+}
+
+const controlClass =
+  "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60";
+
+export function VoiceInputBar({
+  sessionId,
+  model,
+}: VoiceInputBarProps): ReactElement {
+  const promptId = useId();
+  const denialId = useId();
+  const promptRef = useRef<HTMLTextAreaElement | null>(null);
+  const sendingRef = useRef(false);
+  const sessionIdRef = useRef(sessionId);
+  const holdRef = useRef<Hold>({ holding: false, capture: null, epoch: 0 });
+  const abortRef = useRef<AbortController | null>(null);
+  const [text, setText] = useState("");
+  const [failure, setFailure] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [microphoneDenied, setMicrophoneDenied] = useState(false);
+
+  sessionIdRef.current = sessionId;
+
+  useLayoutEffect(() => {
+    const element = promptRef.current;
+    if (element === null) {
+      return;
+    }
+    fitComposer(element);
+  }, [text]);
+
+  useEffect(() => {
+    if (!recording) {
+      return;
+    }
+    const startedAt = Date.now();
+    const timerId = window.setInterval(() => {
+      setElapsedMs(Date.now() - startedAt);
+    }, 1000);
+    return () => {
+      window.clearInterval(timerId);
+    };
+  }, [recording]);
+
+  useEffect(() => {
+    const hold = holdRef.current;
+    return () => {
+      releaseHold(hold);
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  function onTextChange(event: ChangeEvent<HTMLTextAreaElement>): void {
+    setText(event.currentTarget.value);
+  }
+
+  async function sendPrompt(): Promise<void> {
+    if (sendingRef.current || text.length === 0) {
+      return;
+    }
+    sendingRef.current = true;
+    setFailure(null);
+    try {
+      await apiPost(sessionInputPath(sessionId), { text }, parseAcceptedInput);
+    } catch (error: unknown) {
+      setFailure(errorMessage(error));
+    } finally {
+      sendingRef.current = false;
+    }
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    void sendPrompt();
+  }
+
+  async function uploadAudio(blob: Blob): Promise<void> {
+    const controller = new AbortController();
+    abortRef.current = controller;
+    flushSync(() => {
+      setUploading(true);
+    });
+    setFailure(null);
+    try {
+      await apiPostForm(
+        sessionInputPath(sessionIdRef.current),
+        audioForm(blob),
+        parseAcceptedInput,
+        { signal: controller.signal },
+      );
+    } catch (error: unknown) {
+      if (!isAbortError(error) && !controller.signal.aborted) {
+        setFailure(errorMessage(error));
+      }
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setUploading(false);
+      }
+    }
+  }
+
+  function cancelUpload(): void {
+    const controller = abortRef.current;
+    if (controller === null) {
+      return;
+    }
+    controller.abort();
+    abortRef.current = null;
+    setUploading(false);
+  }
+
+  async function takeRecording(
+    stopped: Promise<RecordingStop>,
+    epoch: number,
+  ): Promise<void> {
+    const result = await stopped;
+    if (holdRef.current.epoch !== epoch) {
+      return;
+    }
+    if (result.kind === "captured") {
+      await uploadAudio(result.audio.blob);
+      return;
+    }
+    const problem = recordingProblem(result);
+    if (problem !== null) {
+      setFailure(problem);
+    }
+  }
+
+  function beginSpeech(hold: Hold, epoch: number): void {
+    let dictation: DictationSession | null = null;
+    try {
+      dictation = startDictation({
+        onTranscript: (transcript) => {
+          setText(transcript);
+        },
+        onDenied: () => {
+          setMicrophoneDenied(true);
+        },
+      });
+    } catch (error: unknown) {
+      hold.holding = false;
+      if (error instanceof MicrophonePermissionDenied) {
+        setMicrophoneDenied(true);
+        return;
+      }
+      setFailure(errorMessage(error));
+      return;
+    }
+    if (dictation === null) {
+      hold.holding = false;
+      if (hold.epoch === epoch) {
+        promptRef.current?.focus();
+      }
+      return;
+    }
+    if (!hold.holding || hold.epoch !== epoch) {
+      dictation.abort();
+      return;
+    }
+    hold.capture = { mode: "speech", dictation };
+  }
+
+  async function beginAudio(hold: Hold, epoch: number): Promise<void> {
+    let active: ActiveRecording;
+    try {
+      active = await startAudioRecording();
+    } catch (error: unknown) {
+      hold.holding = false;
+      if (error instanceof MicrophonePermissionDenied) {
+        setMicrophoneDenied(true);
+        return;
+      }
+      setFailure(errorMessage(error));
+      return;
+    }
+    if (hold.epoch !== epoch) {
+      active.discard();
+      return;
+    }
+    if (!hold.holding) {
+      await takeRecording(active.stop(), epoch);
+      return;
+    }
+    hold.capture = { mode: "audio", recording: active };
+    setMicrophoneDenied(false);
+    setElapsedMs(0);
+    setRecording(true);
+  }
+
+  async function beginPress(): Promise<void> {
+    const hold = holdRef.current;
+    if (hold.holding || hold.capture !== null || abortRef.current !== null) {
+      return;
+    }
+    const epoch = hold.epoch;
+    hold.holding = true;
+    if (model.supports_audio) {
+      await beginAudio(hold, epoch);
+      return;
+    }
+    beginSpeech(hold, epoch);
+  }
+
+  async function endPress(): Promise<void> {
+    const hold = holdRef.current;
+    if (!hold.holding && hold.capture === null) {
+      return;
+    }
+    const epoch = hold.epoch;
+    hold.holding = false;
+    const active = hold.capture;
+    hold.capture = null;
+    if (active === null) {
+      return;
+    }
+    if (active.mode === "speech") {
+      active.dictation.stop();
+      return;
+    }
+    setRecording(false);
+    await takeRecording(active.recording.stop(), epoch);
+  }
+
+  function cancelPress(): void {
+    releaseHold(holdRef.current);
+    setRecording(false);
+  }
+
+  function onPointerDown(event: PressEvent<HTMLButtonElement>): void {
+    if (!isPrimaryPress(event)) {
+      return;
+    }
+    holdPointer(event);
+    void beginPress();
+  }
+
+  function onPointerUp(event: PressEvent<HTMLButtonElement>): void {
+    if (!isPrimaryPress(event)) {
+      return;
+    }
+    void endPress();
+  }
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-3 text-fg"
+    >
+      <label htmlFor={promptId} className="sr-only">
+        Prompt
+      </label>
+      <textarea
+        id={promptId}
+        ref={promptRef}
+        rows={1}
+        value={text}
+        aria-describedby={microphoneDenied ? denialId : undefined}
+        onChange={onTextChange}
+        className="max-h-40 min-h-11 w-full resize-none overflow-y-auto rounded-lg border border-border bg-surface px-3 py-2 text-fg"
+      />
+      {microphoneDenied ? (
+        <p id={denialId} className="text-danger">
+          {MICROPHONE_DENIED_MESSAGE}
+        </p>
+      ) : null}
+      {failure !== null ? (
+        <p role="alert" className="text-danger">
+          {failure}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+          onPointerCancel={cancelPress}
+          className={`${controlClass} touch-none border border-border bg-surface-subtle text-fg`}
+        >
+          Press to speak
+        </button>
+        {recording ? (
+          <span
+            role="timer"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center text-fg-muted"
+          >
+            {formatRecordingClock(elapsedMs)}
+          </span>
+        ) : null}
+        <button
+          type="submit"
+          className={`${controlClass} bg-accent text-accent-fg hover:bg-accent-hover`}
+        >
+          Send
+        </button>
+        {uploading ? (
+          <button
+            type="button"
+            onClick={cancelUpload}
+            className={`${controlClass} border border-danger-border bg-danger-bg text-danger`}
+          >
+            Cancel
+          </button>
+        ) : null}
+      </div>
+    </form>
+  );
+}
