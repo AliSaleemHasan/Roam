@@ -46,12 +46,13 @@ type WSHub struct {
 }
 
 type wsClient struct {
-	conn     *websocket.Conn
-	send     chan []byte
-	replay   [][]byte
-	stop     chan struct{}
-	overflow atomic.Bool
-	once     sync.Once
+	conn            *websocket.Conn
+	send            chan []byte
+	replay          [][]byte
+	stop            chan struct{}
+	overflow        atomic.Bool
+	replayTruncated bool
+	once            sync.Once
 }
 
 type clientMessage struct {
@@ -132,8 +133,12 @@ func (h *WSHub) serveAuthorized(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return
 		}
+		c.replayTruncated = len(events) == ringCapacity
 	}
 	c.replay = framesFor(events)
+	if len(c.replay) == 0 {
+		c.replayTruncated = false
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -278,6 +283,10 @@ func (c *wsClient) writeLoop() {
 		if err := c.conn.Write(context.Background(), websocket.MessageText, frame); err != nil {
 			return
 		}
+	}
+	if c.replayTruncated {
+		c.writeResync()
+		return
 	}
 	for {
 		if c.overflow.Load() {
