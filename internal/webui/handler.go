@@ -1,6 +1,8 @@
 package webui
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io/fs"
 	"mime"
@@ -8,9 +10,14 @@ import (
 	"path"
 	"strconv"
 	"strings"
+
+	"github.com/AliSaleemHasan/roam/internal/server"
 )
 
-const assetCacheControl = "public, max-age=31536000, immutable"
+const (
+	assetCacheControl = "public, max-age=31536000, immutable"
+	indexCacheControl = "no-cache"
+)
 
 // Config selects the PWA filesystem and the optional Vite dev proxy.
 type Config struct {
@@ -31,6 +38,17 @@ func NewHandler(cfg Config) http.Handler {
 }
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if isAPI(r.URL.Path) {
+		server.WriteProblem(
+			w,
+			http.StatusNotFound,
+			"NOT_FOUND",
+			http.StatusText(http.StatusNotFound),
+			"the requested resource was not found",
+			requestID(r),
+		)
+		return
+	}
 	if h.files == nil {
 		http.NotFound(w, r)
 		return
@@ -40,21 +58,30 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
 		return
 	}
+
 	rel, ok := relativePath(r.URL.Path)
-	if !ok || !isAssetPath(rel) {
-		http.Error(w, http.StatusText(http.StatusNotImplemented), http.StatusNotImplemented)
+	if !ok {
+		http.NotFound(w, r)
 		return
 	}
-	h.serveAsset(w, r, rel)
+	data, encoding, err := h.openRepresentation(rel, r.Header.Get("Accept-Encoding"))
+	if err == nil {
+		writeStatic(w, r, rel, data, encoding)
+		return
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
+	if isAssetPath(rel) || looksLikeFile(rel) {
+		http.NotFound(w, r)
+		return
+	}
+	h.serveIndex(w, r)
 }
 
-func (h *handler) serveAsset(w http.ResponseWriter, r *http.Request, rel string) {
-	encoding := chooseEncoding(r.Header.Get("Accept-Encoding"), h.files, rel)
-	name := rel
-	if encoding != "" {
-		name = rel + "." + encodingSuffix(encoding)
-	}
-	data, err := readRegular(h.files, name)
+func (h *handler) serveIndex(w http.ResponseWriter, r *http.Request) {
+	data, encoding, err := h.openRepresentation("index.html", r.Header.Get("Accept-Encoding"))
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			http.NotFound(w, r)
@@ -63,13 +90,36 @@ func (h *handler) serveAsset(w http.ResponseWriter, r *http.Request, rel string)
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
+	writeStatic(w, r, "index.html", data, encoding)
+}
 
+func (h *handler) openRepresentation(rel, accept string) ([]byte, string, error) {
+	encoding := chooseEncoding(accept, h.files, rel)
+	name := rel
+	if encoding != "" {
+		name = rel + "." + encodingSuffix(encoding)
+	}
+	data, err := readRegular(h.files, name)
+	return data, encoding, err
+}
+
+func writeStatic(w http.ResponseWriter, r *http.Request, name string, data []byte, encoding string) {
+	etag := etagFor(data)
 	hdr := w.Header()
-	hdr.Set("Cache-Control", assetCacheControl)
-	hdr.Set("Content-Type", contentType(rel))
-	hdr.Set("Vary", "Accept-Encoding")
+	hdr.Set("ETag", etag)
+	hdr.Set("Content-Type", contentType(name))
 	if encoding != "" {
 		hdr.Set("Content-Encoding", encoding)
+	}
+	if isAssetPath(name) {
+		hdr.Set("Cache-Control", assetCacheControl)
+		hdr.Set("Vary", "Accept-Encoding")
+	} else if name == "index.html" {
+		hdr.Set("Cache-Control", indexCacheControl)
+	}
+	if ifNoneMatch(r.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
 	}
 	hdr.Set("Content-Length", strconv.Itoa(len(data)))
 	w.WriteHeader(http.StatusOK)
@@ -78,8 +128,17 @@ func (h *handler) serveAsset(w http.ResponseWriter, r *http.Request, rel string)
 	}
 }
 
+func isAPI(urlPath string) bool {
+	cleaned := path.Clean("/" + strings.TrimPrefix(urlPath, "/"))
+	return cleaned == "/api" || strings.HasPrefix(cleaned, "/api/")
+}
+
 func isAssetPath(rel string) bool {
 	return rel == "assets" || strings.HasPrefix(rel, "assets/")
+}
+
+func looksLikeFile(rel string) bool {
+	return strings.Contains(path.Base(rel), ".")
 }
 
 func relativePath(urlPath string) (string, bool) {
@@ -117,6 +176,43 @@ func contentType(name string) string {
 		return "application/octet-stream"
 	}
 	return ctype
+}
+
+func etagFor(data []byte) string {
+	sum := sha256.Sum256(data)
+	return `"` + hex.EncodeToString(sum[:]) + `"`
+}
+
+func ifNoneMatch(header, etag string) bool {
+	header = strings.TrimSpace(header)
+	if header == "" {
+		return false
+	}
+	if header == "*" {
+		return true
+	}
+	want := trimWeak(etag)
+	for _, part := range strings.Split(header, ",") {
+		if trimWeak(part) == want {
+			return true
+		}
+	}
+	return false
+}
+
+func trimWeak(tag string) string {
+	tag = strings.TrimSpace(tag)
+	if len(tag) >= 2 && (tag[0] == 'W' || tag[0] == 'w') && tag[1] == '/' {
+		tag = strings.TrimSpace(tag[2:])
+	}
+	return tag
+}
+
+func requestID(r *http.Request) string {
+	if r == nil {
+		return ""
+	}
+	return strings.TrimSpace(r.Header.Get("X-Request-Id"))
 }
 
 func encodingSuffix(encoding string) string {
