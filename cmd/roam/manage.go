@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -193,6 +194,9 @@ type agentsDocument struct {
 
 func probeProviderModels(ctx context.Context, baseURL, apiKeyEnv string) ([]string, error) {
 	endpoint := strings.TrimRight(baseURL, "/") + "/models"
+	if err := validateProbeURL(endpoint); err != nil {
+		return nil, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, err
@@ -240,6 +244,9 @@ func probeProviderModels(ctx context.Context, baseURL, apiKeyEnv string) ([]stri
 }
 
 func probeEndpoint(ctx context.Context, rawURL string) error {
+	if err := validateProbeURL(rawURL); err != nil {
+		return err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return err
@@ -256,8 +263,21 @@ func probeEndpoint(ctx context.Context, rawURL string) error {
 	return nil
 }
 
+func validateProbeURL(raw string) error {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u == nil || u.User != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return errors.New("connectivity check URL must be http or https without userinfo")
+	}
+	return nil
+}
+
 func doProbe(req *http.Request) (*http.Response, error) {
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := &http.Client{
+		Timeout: 10 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("connectivity check %s: %w", req.URL.Redacted(), err)
