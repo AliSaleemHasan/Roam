@@ -1,0 +1,245 @@
+import { useEffect, useState, type ReactElement } from "react";
+import { ApiError } from "../api/client";
+import type { ProjectOption } from "../components/ProjectSwitcher";
+import {
+  SessionList,
+  type SessionStatus,
+  type SessionThread,
+} from "../components/SessionList";
+import { SessionStream } from "../components/SessionStream";
+import { VoiceInputBar, type VoiceModel } from "../components/VoiceInputBar";
+import {
+  RoamWSClient,
+  type AppliedServerEvent,
+} from "../realtime/wsClient";
+import type {
+  CapabilitiesResponse,
+  CreateSessionRequest,
+  ProjectRecord,
+  SessionRecord,
+  StopSessionResponse,
+} from "../types/workspace";
+import { NewSessionForm } from "./NewSessionForm";
+
+export interface SessionsPanelProps {
+  readonly capabilities: CapabilitiesResponse | null;
+  readonly projects: readonly ProjectRecord[];
+  readonly sessions: readonly SessionRecord[];
+  readonly loading: boolean;
+  readonly error: string | null;
+  readonly onStartSession: (
+    request: CreateSessionRequest,
+  ) => Promise<SessionRecord>;
+  readonly onEndSession: (sessionId: string) => Promise<StopSessionResponse>;
+}
+
+function toSessionStatus(status: string): SessionStatus {
+  switch (status) {
+    case "running":
+    case "waiting_permission":
+    case "paused_resumable":
+    case "completed":
+    case "failed":
+      return status;
+    default:
+      return "paused_resumable";
+  }
+}
+
+function formatStopError(error: unknown): string {
+  if (error instanceof ApiError) {
+    return error.problem.detail.length > 0
+      ? error.problem.detail
+      : error.problem.title;
+  }
+  if (error instanceof Error && error.message.length > 0) {
+    return error.message;
+  }
+  return "Could not stop session.";
+}
+
+function resolveVoiceModel(
+  session: SessionRecord,
+  capabilities: CapabilitiesResponse | null,
+): VoiceModel {
+  const matchedAgent = capabilities?.agents.find(
+    (agent) => agent.id === session.agent_id,
+  );
+  return {
+    id: session.model_id,
+    supports_audio: matchedAgent?.supports_audio ?? false,
+  };
+}
+
+export function SessionsPanel({
+  capabilities,
+  projects,
+  sessions,
+  loading,
+  error,
+  onStartSession,
+  onEndSession,
+}: SessionsPanelProps): ReactElement {
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [events, setEvents] = useState<readonly AppliedServerEvent[]>([]);
+  const [stopping, setStopping] = useState(false);
+  const [stopError, setStopError] = useState<string | null>(null);
+
+  const activeSession =
+    activeSessionId === null
+      ? null
+      : (sessions.find((session) => session.id === activeSessionId) ?? null);
+
+  useEffect(() => {
+    if (activeSessionId === null) {
+      setEvents([]);
+      return;
+    }
+
+    setEvents([]);
+    const client = new RoamWSClient({
+      sessionId: activeSessionId,
+      onEvent: (event) => {
+        setEvents((current) => [...current, event]);
+      },
+    });
+    client.connect();
+
+    return () => {
+      client.disconnect();
+    };
+  }, [activeSessionId]);
+
+  async function handleStartSession(
+    request: CreateSessionRequest,
+  ): Promise<SessionRecord> {
+    const created = await onStartSession(request);
+    setStopError(null);
+    setActiveSessionId(created.id);
+    return created;
+  }
+
+  async function handleStopSession(sessionId: string): Promise<void> {
+    setStopping(true);
+    setStopError(null);
+    try {
+      await onEndSession(sessionId);
+    } catch (err: unknown) {
+      setStopError(formatStopError(err));
+    } finally {
+      setStopping(false);
+    }
+  }
+
+  const projectOptions: readonly ProjectOption[] = projects.map((project) => ({
+    id: project.id,
+    name: project.name,
+  }));
+
+  const sessionThreads: readonly SessionThread[] = sessions.map((session) => ({
+    id: session.id,
+    projectId: session.project_id,
+    title:
+      session.branch !== undefined && session.branch.length > 0
+        ? `${session.agent_id} (${session.branch})`
+        : `${session.agent_id} · ${session.model_id}`,
+    status: toSessionStatus(session.status),
+  }));
+
+  return (
+    <div className="space-y-6">
+      {error !== null ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-danger-border bg-danger-bg p-4 text-sm text-danger"
+        >
+          {error}
+        </div>
+      ) : null}
+
+      {loading && projects.length === 0 ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-2xl border border-border bg-surface p-5 text-sm text-fg-muted"
+        >
+          Loading workspace…
+        </div>
+      ) : projects.length === 0 ? (
+        <div className="rounded-2xl border border-border bg-surface p-6 text-center">
+          <p className="text-base font-medium text-fg">No projects yet</p>
+          <p className="mt-1 text-sm text-fg-muted">
+            Add a project in the Projects tab before starting a coding agent
+            session.
+          </p>
+        </div>
+      ) : (
+        <NewSessionForm
+          projects={projects}
+          capabilities={capabilities}
+          onStartSession={handleStartSession}
+        />
+      )}
+
+      {projects.length > 0 && sessions.length > 0 ? (
+        <div className="rounded-2xl border border-border bg-surface p-5">
+          <h2 className="mb-3 text-base font-semibold text-fg">
+            Active and recent sessions
+          </h2>
+          <SessionList
+            projects={projectOptions}
+            sessions={sessionThreads}
+            activeSessionId={activeSessionId}
+            onSelectSession={(sessionId) => {
+              setStopError(null);
+              setActiveSessionId(sessionId);
+            }}
+          />
+        </div>
+      ) : null}
+
+      {activeSession !== null ? (
+        <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="truncate text-base font-semibold text-fg">
+                {activeSession.agent_id} · {activeSession.model_id}
+              </h2>
+              <p className="font-mono text-xs text-fg-muted">
+                {activeSession.id} · {activeSession.status}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={stopping}
+              onClick={() => {
+                void handleStopSession(activeSession.id);
+              }}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-danger-border bg-danger-bg px-4 py-2 text-sm font-medium text-danger transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+            >
+              {stopping ? "Stopping…" : "Stop"}
+            </button>
+          </div>
+
+          {stopError !== null ? (
+            <p
+              role="alert"
+              className="rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-sm text-danger"
+            >
+              {stopError}
+            </p>
+          ) : null}
+
+          <div className="rounded-xl border border-border bg-surface-subtle">
+            <SessionStream events={events} className="h-96" />
+          </div>
+
+          <VoiceInputBar
+            sessionId={activeSession.id}
+            model={resolveVoiceModel(activeSession, capabilities)}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}

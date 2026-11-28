@@ -18,6 +18,8 @@ export interface SessionThread {
 export interface SessionListProps {
   readonly projects: readonly ProjectOption[];
   readonly sessions: readonly SessionThread[];
+  readonly activeSessionId?: string | null;
+  readonly onSelectSession?: (sessionId: string) => void;
 }
 
 function statusClass(status: SessionStatus): string {
@@ -41,6 +43,8 @@ function statusClass(status: SessionStatus): string {
 export function SessionList({
   projects,
   sessions,
+  activeSessionId,
+  onSelectSession,
 }: SessionListProps): ReactElement {
   const [activeProjectId, setActiveProjectId] = useState<string | null>(
     () => projects[0]?.id ?? null,
@@ -49,31 +53,44 @@ export function SessionList({
     Readonly<Record<string, string>>
   >({});
 
+  const effectiveProjectId =
+    activeProjectId !== null &&
+    projects.some((project) => project.id === activeProjectId)
+      ? activeProjectId
+      : (projects[0]?.id ?? null);
+
   const visibleSessions = sessions.filter(
-    (session) => session.projectId === activeProjectId,
+    (session) => session.projectId === effectiveProjectId,
   );
   const remembered =
-    activeProjectId === null ? undefined : selectedByProject[activeProjectId];
+    effectiveProjectId === null
+      ? undefined
+      : selectedByProject[effectiveProjectId];
+  const controlled =
+    activeSessionId !== undefined && activeSessionId !== null
+      ? visibleSessions.find((session) => session.id === activeSessionId)?.id
+      : undefined;
   const currentSessionId =
+    controlled ??
     visibleSessions.find((session) => session.id === remembered)?.id ??
     visibleSessions[0]?.id ??
     null;
 
   function selectSession(sessionId: string): void {
-    if (activeProjectId === null) {
-      return;
+    if (effectiveProjectId !== null) {
+      setSelectedByProject((current) => ({
+        ...current,
+        [effectiveProjectId]: sessionId,
+      }));
     }
-    setSelectedByProject((current) => ({
-      ...current,
-      [activeProjectId]: sessionId,
-    }));
+    onSelectSession?.(sessionId);
   }
 
   return (
     <div className="flex flex-col gap-3">
       <ProjectSwitcher
         projects={projects}
-        activeProjectId={activeProjectId}
+        activeProjectId={effectiveProjectId}
         onSelectProject={setActiveProjectId}
       />
       <ul aria-label="Sessions" className="flex list-none flex-col gap-2 p-0">

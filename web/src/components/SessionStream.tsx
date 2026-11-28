@@ -7,6 +7,7 @@ export type { DiffDrawerProps } from "./DiffDrawer";
 
 export interface SessionStreamProps {
   readonly events: readonly AppliedServerEvent[];
+  readonly className?: string;
 }
 
 const ESTIMATED_ROW_PX = 48;
@@ -22,7 +23,10 @@ function eventKey(
   return String(event.id);
 }
 
-export function SessionStream({ events }: SessionStreamProps): ReactElement {
+export function SessionStream({
+  events,
+  className = "h-dvh",
+}: SessionStreamProps): ReactElement {
   const parentRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
     count: events.length,
@@ -36,7 +40,7 @@ export function SessionStream({ events }: SessionStreamProps): ReactElement {
   const items = virtualizer.getVirtualItems();
 
   return (
-    <div ref={parentRef} className="h-dvh overflow-y-auto">
+    <div ref={parentRef} className={`${className} overflow-y-auto`}>
       <div
         className="relative w-full"
         style={{ height: `${virtualizer.getTotalSize()}px` }}
