@@ -50,36 +50,49 @@ function phoneOutline(width: number, height: number, radius: number): THREE.Shap
 
 function drawSession(ctx: CanvasRenderingContext2D, width: number, height: number): void {
   ctx.clearRect(0, 0, width, height);
-  const radius = width * 0.14;
+  const radius = width * 0.11;
   ctx.beginPath();
   ctx.roundRect(0, 0, width, height, radius);
   ctx.clip();
-  ctx.fillStyle = '#f4f4f4';
+  ctx.fillStyle = '#f7f7f5';
   ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = '#1a1a1a';
+
+  ctx.fillStyle = '#1c1c1e';
   ctx.beginPath();
-  ctx.roundRect(width * 0.36, height * 0.028, width * 0.28, height * 0.012, 24);
+  ctx.roundRect(width * 0.34, height * 0.022, width * 0.32, height * 0.016, 40);
   ctx.fill();
-  ctx.font = `600 ${Math.round(width * 0.072)}px sans-serif`;
-  ctx.fillText('Session', width * 0.1, height * 0.16);
-  ctx.fillStyle = '#5c5c5c';
-  ctx.font = `${Math.round(width * 0.04)}px sans-serif`;
-  ctx.fillText('On this machine', width * 0.1, height * 0.205);
-  ctx.fillStyle = '#1a1a1a';
-  ctx.font = `${Math.round(width * 0.046)}px ui-monospace, monospace`;
-  ctx.fillText('checkpoint', width * 0.1, height * 0.34);
-  ctx.fillText('engine.go', width * 0.1, height * 0.4);
-  const buttonWidth = width * 0.78;
-  const buttonHeight = height * 0.068;
+
+  ctx.fillStyle = '#1c1c1e';
+  ctx.font = `600 ${Math.round(width * 0.055)}px sans-serif`;
+  ctx.fillText('9:41', width * 0.08, height * 0.075);
+
+  ctx.font = `600 ${Math.round(width * 0.062)}px sans-serif`;
+  ctx.fillText('Session', width * 0.08, height * 0.16);
+  ctx.fillStyle = '#6b6b6b';
+  ctx.font = `${Math.round(width * 0.034)}px sans-serif`;
+  ctx.fillText('On this machine', width * 0.08, height * 0.195);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.roundRect(width * 0.08, height * 0.24, width * 0.84, height * 0.22, 28);
+  ctx.fill();
+  ctx.fillStyle = '#1c1c1e';
+  ctx.font = `${Math.round(width * 0.036)}px ui-monospace, monospace`;
+  ctx.fillText('checkpoint', width * 0.14, height * 0.31);
+  ctx.fillStyle = '#3a3a3a';
+  ctx.fillText('engine.go', width * 0.14, height * 0.37);
+
+  const buttonWidth = width * 0.84;
+  const buttonHeight = height * 0.055;
   const buttonX = (width - buttonWidth) / 2;
-  const buttonY = height * 0.78;
-  ctx.fillStyle = '#1a1a1a';
+  const buttonY = height * 0.82;
+  ctx.fillStyle = '#1c1c1e';
   ctx.beginPath();
-  ctx.roundRect(buttonX, buttonY, buttonWidth, buttonHeight, 18);
+  ctx.roundRect(buttonX, buttonY, buttonWidth, buttonHeight, 22);
   ctx.fill();
-  ctx.fillStyle = '#f4f4f4';
-  ctx.font = `600 ${Math.round(width * 0.048)}px sans-serif`;
-  ctx.fillText('Allow', buttonX + buttonWidth * 0.1, buttonY + buttonHeight * 0.64);
+  ctx.fillStyle = '#f7f7f5';
+  ctx.font = `600 ${Math.round(width * 0.04)}px sans-serif`;
+  ctx.fillText('Allow', buttonX + buttonWidth * 0.08, buttonY + buttonHeight * 0.66);
 }
 
 export function mountHeroScene(doc: Document): void {
@@ -143,43 +156,66 @@ function mount(canvas: HTMLCanvasElement, view: Window, doc: Document): void {
   screenTexture.colorSpace = THREE.SRGBColorSpace;
   screenTexture.anisotropy = 8;
 
-  const phoneWidth = 0.78;
-  const phoneHeight = 1.64;
-  const bodyGeo = new THREE.ExtrudeGeometry(phoneOutline(phoneWidth, phoneHeight, 0.14), {
-    depth: 0.05,
+  const phoneWidth = 0.71;
+  const phoneHeight = 1.48;
+  const phoneDepth = 0.072;
+  const bodyGeo = new THREE.ExtrudeGeometry(phoneOutline(phoneWidth, phoneHeight, 0.1), {
+    depth: phoneDepth,
     bevelEnabled: true,
-    bevelThickness: 0.008,
-    bevelSize: 0.008,
-    bevelSegments: 3,
-    curveSegments: 12,
+    bevelThickness: 0.004,
+    bevelSize: 0.004,
+    bevelSegments: 2,
+    curveSegments: 16,
   });
   bodyGeo.center();
-  const body = new THREE.Mesh(
-    bodyGeo,
-    new THREE.MeshPhysicalMaterial({
-      color: 0x161616,
-      metalness: 0.86,
-      roughness: 0.26,
-      clearcoat: 0.4,
-      clearcoatRoughness: 0.35,
-    }),
-  );
+  const frameMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0x3a3a3c,
+    metalness: 0.78,
+    roughness: 0.32,
+    clearcoat: 0.25,
+    clearcoatRoughness: 0.4,
+  });
+  const body = new THREE.Mesh(bodyGeo, frameMaterial);
   body.castShadow = true;
   rig.add(body);
 
   const screen = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.7, 1.52),
+    new THREE.PlaneGeometry(phoneWidth - 0.012, phoneHeight - 0.012),
     new THREE.MeshBasicMaterial({ map: screenTexture, transparent: true, toneMapped: false }),
   );
-  screen.position.z = 0.04;
+  screen.position.z = phoneDepth / 2 + 0.006;
   rig.add(screen);
 
+  const glass = new THREE.Mesh(
+    new THREE.PlaneGeometry(phoneWidth - 0.01, phoneHeight - 0.01),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      metalness: 0,
+      roughness: 0.08,
+      transparent: true,
+      opacity: 0.14,
+    }),
+  );
+  glass.position.z = screen.position.z + 0.004;
+  rig.add(glass);
+
+  const buttonMaterial = new THREE.MeshStandardMaterial({ color: 0x6a6a6e, metalness: 0.7, roughness: 0.28 });
+  const sideButton = (x: number, y: number, length: number): void => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.012, length, 0.02), buttonMaterial);
+    mesh.position.set(x, y, 0);
+    mesh.castShadow = true;
+    rig.add(mesh);
+  };
+  sideButton(phoneWidth / 2 + 0.004, 0.18, 0.16);
+  sideButton(-phoneWidth / 2 - 0.004, 0.28, 0.1);
+  sideButton(-phoneWidth / 2 - 0.004, 0.14, 0.1);
+
   const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(6, 6),
-    new THREE.ShadowMaterial({ opacity: 0.16 }),
+    new THREE.PlaneGeometry(4, 4),
+    new THREE.ShadowMaterial({ opacity: 0.12 }),
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = -0.9;
+  shadow.position.y = -phoneHeight / 2 - 0.02;
   shadow.receiveShadow = true;
   anchor.add(shadow);
 
@@ -189,23 +225,24 @@ function mount(canvas: HTMLCanvasElement, view: Window, doc: Document): void {
   if (!(shadowMat instanceof THREE.ShadowMaterial)) return;
 
   const applyPalette = (dark: boolean): void => {
-    bodyMat.color.setHex(dark ? 0xe7e7e7 : 0x161616);
-    bodyMat.metalness = dark ? 0.35 : 0.86;
-    bodyMat.roughness = dark ? 0.42 : 0.26;
-    shadowMat.opacity = dark ? 0.35 : 0.14;
+    bodyMat.color.setHex(dark ? 0xd5d5d8 : 0x3a3a3c);
+    bodyMat.metalness = dark ? 0.4 : 0.78;
+    bodyMat.roughness = dark ? 0.38 : 0.32;
+    buttonMaterial.color.setHex(dark ? 0xbdbdc2 : 0x6a6a6e);
+    shadowMat.opacity = dark ? 0.28 : 0.1;
   };
 
   const frameCamera = (width: number, height: number): void => {
     const aspect = width / Math.max(height, 1);
     camera.aspect = aspect;
     if (aspect < 0.92) {
-      anchor.position.set(0, 0.45, 0);
-      camera.position.set(0, 0, 7.2);
-      camera.lookAt(0, 0, 0);
+      anchor.position.set(0, 0.28, 0);
+      camera.position.set(0, 0.05, 9.6);
+      camera.lookAt(0, 0.2, 0);
     } else {
-      anchor.position.set(0.85, 0, 0);
-      camera.position.set(0, 0.04, 4.35);
-      camera.lookAt(0.28, 0, 0);
+      anchor.position.set(0.95, -0.05, 0);
+      camera.position.set(0, 0.02, 7.1);
+      camera.lookAt(0.35, -0.05, 0);
     }
     camera.updateProjectionMatrix();
   };
