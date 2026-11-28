@@ -202,7 +202,10 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 		}
 	}()
 
-	pairing, err := auth.NewPairingService(auth.PairingConfig{Store: st})
+	pairing, err := auth.NewPairingService(auth.PairingConfig{
+		Store:          st,
+		InsecureCookie: opts.lan,
+	})
 	if err != nil {
 		return err
 	}
