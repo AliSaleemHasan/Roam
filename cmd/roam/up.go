@@ -34,6 +34,8 @@ const dbFileName = "roam.db"
 
 type upOptions struct {
 	lan       bool
+	bindLAN   bool
+	addr      string
 	noPair    bool
 	owner     string
 	configDir string
@@ -79,13 +81,15 @@ func parseUpArgs(args []string, stderr io.Writer) (upOptions, error) {
 	fs.SetOutput(stderr)
 	var opts upOptions
 	fs.BoolVar(&opts.lan, "lan", false, "dev-only loopback listener without Tailscale")
+	fs.BoolVar(&opts.bindLAN, "bind-lan", false, "with --lan, listen on all interfaces so a phone on the LAN can connect")
+	fs.StringVar(&opts.addr, "addr", "", "with --lan, listen address host:port")
 	fs.BoolVar(&opts.noPair, "no-pair", false, "do not print a pairing code and reject /api/v1/pair")
 	fs.StringVar(&opts.owner, "owner", "", "owner login override")
 	fs.StringVar(&opts.configDir, "config-dir", "", "configuration directory")
 	fs.BoolVar(&opts.worktree, "worktree", true, "create a git worktree per session")
 	fs.StringVar(&opts.devProxy, "dev-web-proxy", "", "reverse-proxy non-API routes to this Vite origin")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: roam up [--lan] [--no-pair] [--owner login] [--config-dir dir] [--worktree=false] [--dev-web-proxy url]")
+		fmt.Fprintln(stderr, "Usage: roam up [--lan] [--bind-lan] [--addr host:port] [--no-pair] [--owner login] [--config-dir dir] [--worktree=false] [--dev-web-proxy url]")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -94,6 +98,14 @@ func parseUpArgs(args []string, stderr io.Writer) (upOptions, error) {
 	if len(fs.Args()) > 0 {
 		fmt.Fprintf(stderr, "roam up: unexpected argument %q\n", fs.Arg(0))
 		return upOptions{}, errors.New("unexpected argument")
+	}
+	if opts.bindLAN && !opts.lan {
+		fmt.Fprintln(stderr, "roam up: --bind-lan requires --lan")
+		return upOptions{}, errors.New("--bind-lan requires --lan")
+	}
+	if strings.TrimSpace(opts.addr) != "" && !opts.lan {
+		fmt.Fprintln(stderr, "roam up: --addr requires --lan")
+		return upOptions{}, errors.New("--addr requires --lan")
 	}
 	return opts, nil
 }
@@ -169,7 +181,7 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 	}()
 
 	logger := logging.NewLogger(stderr, slog.LevelInfo, nil)
-	ln, who, ownerLogin, scheme, closeTransport, err := listenUp(sigCtx, opts, cfgDir, st, logger)
+	ln, who, ownerLogin, scheme, closeTransport, lanIP, err := listenUp(sigCtx, opts, cfgDir, st, logger)
 	if err != nil {
 		return err
 	}
@@ -204,13 +216,17 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 	})
 
 	hostport := ln.Addr().String()
-	allowedOrigin := originHost(hostport)
+	allowedOrigin, allowedOrigins, err := listenOrigins(hostport, opts.bindLAN, lanIP)
+	if err != nil {
+		return err
+	}
 	router, err := server.NewRouter(server.RouterConfig{
-		Store:             st,
-		WhoIs:             who,
-		OwnerLogin:        ownerLogin,
-		Pairing:           pairing,
-		AllowedOriginHost: allowedOrigin,
+		Store:              st,
+		WhoIs:              who,
+		OwnerLogin:         ownerLogin,
+		Pairing:            pairing,
+		AllowedOriginHost:  allowedOrigin,
+		AllowedOriginHosts: allowedOrigins,
 		MountAPI: func(r chi.Router) {
 			server.MountHandlers(r, server.APIDeps{
 				Store:          st,
@@ -228,12 +244,13 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 
 	web := webui.NewHandler(webui.Config{FS: webui.Dist, DevProxy: opts.devProxy})
 	hub := server.NewWSHub(server.WSHubConfig{
-		Store:             st,
-		Engine:            eng,
-		WhoIs:             who,
-		OwnerLogin:        ownerLogin,
-		Pairing:           pairing,
-		AllowedOriginHost: allowedOrigin,
+		Store:              st,
+		Engine:             eng,
+		WhoIs:              who,
+		OwnerLogin:         ownerLogin,
+		Pairing:            pairing,
+		AllowedOriginHost:  allowedOrigin,
+		AllowedOriginHosts: allowedOrigins,
 	})
 	handler := rejectPairing(!opts.noPair, routePublic(router, web, hub))
 	srv = &http.Server{
@@ -253,11 +270,17 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 		}
 	}()
 
-	base, err := absoluteBase(scheme, hostport)
-	if err != nil {
-		fmt.Fprintf(stderr, "roam up: %v\n", err)
-	} else if err := announceUp(sigCtx, pairing, stdout, stderr, base, opts.noPair); err != nil {
-		return err
+	if opts.bindLAN {
+		if err := announceBindLAN(sigCtx, pairing, stdout, stderr, hostport, lanIP, opts.noPair); err != nil {
+			return err
+		}
+	} else {
+		base, err := absoluteBase(scheme, hostport)
+		if err != nil {
+			fmt.Fprintf(stderr, "roam up: %v\n", err)
+		} else if err := announceUp(sigCtx, pairing, stdout, stderr, base, opts.noPair); err != nil {
+			return err
+		}
 	}
 
 	discDone = startDiscovery(sigCtx, stderr, cfgDir, bundle.Config.WorkspaceRoots)
@@ -273,22 +296,26 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 	}
 }
 
-func listenUp(ctx context.Context, opts upOptions, cfgDir string, st *store.SQLiteStore, logger *slog.Logger) (net.Listener, transport.WhoIsClient, string, string, func() error, error) {
+func listenUp(ctx context.Context, opts upOptions, cfgDir string, st *store.SQLiteStore, logger *slog.Logger) (net.Listener, transport.WhoIsClient, string, string, func() error, string, error) {
 	if opts.lan {
 		owner, err := lanOwner(ctx, st, opts.owner)
 		if err != nil {
-			return nil, nil, "", "", nil, err
+			return nil, nil, "", "", nil, "", err
 		}
-		lan, err := transport.NewLANTransport(transport.LANConfig{Logger: logger})
+		lan, err := transport.NewLANTransport(transport.LANConfig{
+			Addr:    opts.addr,
+			BindLAN: opts.bindLAN,
+			Logger:  logger,
+		})
 		if err != nil {
-			return nil, nil, "", "", nil, err
+			return nil, nil, "", "", nil, "", err
 		}
 		ln, err := lan.Listen(ctx)
 		if err != nil {
 			_ = lan.Close()
-			return nil, nil, "", "", nil, err
+			return nil, nil, "", "", nil, "", err
 		}
-		return ln, staticWhoIs{login: owner}, owner, "http", lan.Close, nil
+		return ln, staticWhoIs{login: owner}, owner, "http", lan.Close, lan.LANIPv4(), nil
 	}
 
 	ts, err := transport.NewTSNetTransport(transport.TSNetConfig{
@@ -296,24 +323,24 @@ func listenUp(ctx context.Context, opts upOptions, cfgDir string, st *store.SQLi
 		Logger:   logger,
 	})
 	if err != nil {
-		return nil, nil, "", "", nil, err
+		return nil, nil, "", "", nil, "", err
 	}
 	ln, err := ts.ListenTLS(ctx)
 	if err != nil {
 		_ = ts.Close()
-		return nil, nil, "", "", nil, err
+		return nil, nil, "", "", nil, "", err
 	}
 	who, err := ts.WhoIsClient(ctx)
 	if err != nil {
 		_ = ts.Close()
-		return nil, nil, "", "", nil, err
+		return nil, nil, "", "", nil, "", err
 	}
 	owner, err := lockOwner(ctx, st, who, opts.owner)
 	if err != nil {
 		_ = ts.Close()
-		return nil, nil, "", "", nil, err
+		return nil, nil, "", "", nil, "", err
 	}
-	return ln, who, owner, "https", ts.Close, nil
+	return ln, who, owner, "https", ts.Close, "", nil
 }
 
 func lanOwner(ctx context.Context, st *store.SQLiteStore, override string) (string, error) {
@@ -342,6 +369,51 @@ func lockOwner(ctx context.Context, st *store.SQLiteStore, who transport.WhoIsCl
 		return "", transport.ErrEmptyOwner
 	}
 	return owner, nil
+}
+
+func listenOrigins(hostport string, bindLAN bool, lanIP string) (string, []string, error) {
+	if !bindLAN {
+		return originHost(hostport), nil, nil
+	}
+	_, port, err := net.SplitHostPort(hostport)
+	if err != nil {
+		return "", nil, fmt.Errorf("listen address %q: %w", hostport, err)
+	}
+	lanIP = strings.TrimSpace(lanIP)
+	if lanIP == "" {
+		return "", nil, errors.New("roam up --bind-lan found no private LAN IPv4 address")
+	}
+	return "", []string{
+		net.JoinHostPort("127.0.0.1", port),
+		net.JoinHostPort("localhost", port),
+		net.JoinHostPort(lanIP, port),
+	}, nil
+}
+
+func announceBindLAN(ctx context.Context, pairing *auth.PairingService, stdout, stderr io.Writer, hostport, lanIP string, noPair bool) error {
+	_, port, err := net.SplitHostPort(hostport)
+	if err != nil {
+		return fmt.Errorf("listen address %q: %w", hostport, err)
+	}
+	lanIP = strings.TrimSpace(lanIP)
+	if lanIP == "" {
+		return errors.New("roam up --bind-lan found no private LAN IPv4 address")
+	}
+	laptopURL := "http://" + net.JoinHostPort("127.0.0.1", port)
+	phoneURL := "http://" + net.JoinHostPort(lanIP, port)
+	fmt.Fprintf(stdout, "Laptop: %s\n", laptopURL)
+	fmt.Fprintf(stdout, "Phone: %s\n", phoneURL)
+	if !noPair {
+		token, _, err := pairing.GenerateToken(ctx)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(stdout, phoneURL+"/pair?code="+token)
+	}
+	if err := renderPairingQR(stdout, phoneURL); err != nil {
+		fmt.Fprintf(stderr, "roam up: qr: %v\n", err)
+	}
+	return nil
 }
 
 func announceUp(ctx context.Context, pairing *auth.PairingService, stdout, stderr io.Writer, base string, noPair bool) error {
