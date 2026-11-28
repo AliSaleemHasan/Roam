@@ -53,6 +53,13 @@ function phoneOutline(width: number, height: number, radius: number): THREE.Shap
   return shape;
 }
 
+function drawLock(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+  ctx.beginPath();
+  ctx.arc(x, y, size * 0.28, Math.PI, 0);
+  ctx.stroke();
+  ctx.fillRect(x - size * 0.34, y, size * 0.68, size * 0.52);
+}
+
 function drawSession(ctx: CanvasRenderingContext2D, width: number, height: number): void {
   ctx.clearRect(0, 0, width, height);
   const radius = width * 0.11;
@@ -65,67 +72,81 @@ function drawSession(ctx: CanvasRenderingContext2D, width: number, height: numbe
   const pad = width * 0.08;
   ctx.fillStyle = '#1c1c1e';
   ctx.beginPath();
-  ctx.roundRect(width * 0.34, height * 0.02, width * 0.32, height * 0.015, 40);
+  ctx.roundRect(width * 0.34, height * 0.018, width * 0.32, height * 0.014, 40);
   ctx.fill();
 
-  ctx.font = `600 ${Math.round(width * 0.048)}px sans-serif`;
-  ctx.fillText('9:41', pad, height * 0.072);
-  ctx.font = `600 ${Math.round(width * 0.04)}px sans-serif`;
+  ctx.font = `600 ${Math.round(width * 0.046)}px sans-serif`;
+  ctx.fillText('9:41', pad, height * 0.068);
   ctx.textAlign = 'right';
-  ctx.fillText('roam', width - pad, height * 0.072);
+  ctx.fillText('roam', width - pad, height * 0.068);
   ctx.textAlign = 'left';
 
-  ctx.font = `600 ${Math.round(width * 0.058)}px sans-serif`;
-  ctx.fillText('claude', pad, height * 0.145);
-  ctx.fillStyle = '#5e5e5e';
-  ctx.font = `${Math.round(width * 0.032)}px sans-serif`;
-  ctx.fillText('checkpoint saved', pad, height * 0.178);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.roundRect(pad, height * 0.21, width - pad * 2, height * 0.28, 28);
-  ctx.fill();
-  ctx.fillStyle = '#6b6b6b';
-  ctx.font = `${Math.round(width * 0.03)}px sans-serif`;
-  ctx.fillText('diff', pad * 1.6, height * 0.25);
-  ctx.fillStyle = '#1c1c1e';
-  ctx.font = `${Math.round(width * 0.034)}px ui-monospace, monospace`;
-  ctx.fillText('engine.go', pad * 1.6, height * 0.295);
-  ctx.fillStyle = '#1f6b45';
-  ctx.fillText('+ resume session', pad * 1.6, height * 0.35);
-  ctx.fillStyle = '#8a3030';
-  ctx.fillText('− token limit', pad * 1.6, height * 0.4);
-  ctx.fillStyle = '#5e5e5e';
-  ctx.fillText('  waiting', pad * 1.6, height * 0.45);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.roundRect(pad, height * 0.53, width - pad * 2, height * 0.34, 28);
-  ctx.fill();
-  ctx.fillStyle = '#1c1c1e';
-  ctx.font = `600 ${Math.round(width * 0.042)}px sans-serif`;
-  ctx.fillText('Allow this command?', pad * 1.6, height * 0.59);
-  ctx.fillStyle = '#5e5e5e';
-  ctx.font = `${Math.round(width * 0.034)}px ui-monospace, monospace`;
-  ctx.fillText('git commit', pad * 1.6, height * 0.64);
-
-  const buttonY = height * 0.7;
-  const buttonH = height * 0.055;
-  const allowW = (width - pad * 2) * 0.56;
+  const bannerY = height * 0.09;
+  const bannerH = height * 0.1;
   ctx.fillStyle = '#1c1c1e';
   ctx.beginPath();
-  ctx.roundRect(pad * 1.5, buttonY, allowW, buttonH, 18);
+  ctx.roundRect(pad, bannerY, width - pad * 2, bannerH, 22);
   ctx.fill();
+  ctx.strokeStyle = '#f4f4f2';
+  ctx.lineWidth = Math.max(3, width * 0.012);
   ctx.fillStyle = '#f4f4f2';
-  ctx.font = `600 ${Math.round(width * 0.038)}px sans-serif`;
-  ctx.fillText('Allow', pad * 2.1, buttonY + buttonH * 0.66);
+  drawLock(ctx, pad + width * 0.09, bannerY + bannerH * 0.38, width * 0.07);
+  ctx.fillStyle = '#f4f4f2';
+  ctx.font = `600 ${Math.round(width * 0.042)}px sans-serif`;
+  ctx.fillText('Tailscale', pad + width * 0.18, bannerY + bannerH * 0.42);
+  ctx.font = `${Math.round(width * 0.03)}px sans-serif`;
+  ctx.fillText('tsnet · private link', pad + width * 0.18, bannerY + bannerH * 0.72);
 
-  ctx.fillStyle = '#e7e7e4';
-  ctx.beginPath();
-  ctx.roundRect(pad * 1.5 + allowW + width * 0.03, buttonY, width * 0.24, buttonH, 18);
-  ctx.fill();
   ctx.fillStyle = '#1c1c1e';
-  ctx.fillText('Deny', pad * 1.5 + allowW + width * 0.07, buttonY + buttonH * 0.66);
+  ctx.font = `600 ${Math.round(width * 0.05)}px sans-serif`;
+  ctx.fillText('Voice to the model', pad, height * 0.25);
+  ctx.fillStyle = '#5e5e5e';
+  ctx.font = `${Math.round(width * 0.03)}px sans-serif`;
+  ctx.fillText('Hold the mic. The agent hears you.', pad, height * 0.282);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.roundRect(pad, height * 0.31, width - pad * 2, height * 0.28, 28);
+  ctx.fill();
+  const bars = [0.35, 0.7, 0.45, 0.9, 0.55, 0.8, 0.4, 0.65, 0.5];
+  const barZone = height * 0.08;
+  const barW = width * 0.028;
+  const barGap = width * 0.018;
+  const barsWidth = bars.length * barW + (bars.length - 1) * barGap;
+  let barX = (width - barsWidth) / 2;
+  const barBase = height * 0.42;
+  ctx.fillStyle = '#1c1c1e';
+  for (const level of bars) {
+    const barH = barZone * level;
+    ctx.beginPath();
+    ctx.roundRect(barX, barBase - barH, barW, barH, barW / 2);
+    ctx.fill();
+    barX += barW + barGap;
+  }
+  ctx.font = `600 ${Math.round(width * 0.036)}px sans-serif`;
+  ctx.fillText('“Resume the checkpoint”', pad * 1.5, height * 0.5);
+  ctx.fillStyle = '#5e5e5e';
+  ctx.font = `${Math.round(width * 0.028)}px sans-serif`;
+  ctx.fillText('Voice message · sent', pad * 1.5, height * 0.545);
+
+  ctx.fillStyle = '#1c1c1e';
+  ctx.beginPath();
+  ctx.roundRect(pad, height * 0.64, width - pad * 2, height * 0.22, 28);
+  ctx.fill();
+  const mic = width * 0.055;
+  ctx.fillStyle = '#f4f4f2';
+  ctx.beginPath();
+  ctx.roundRect(pad * 1.7, height * 0.7, mic * 0.7, mic, mic);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(pad * 1.7 + mic * 0.35, height * 0.7 + mic * 1.15, mic * 0.48, 0, Math.PI);
+  ctx.strokeStyle = '#f4f4f2';
+  ctx.lineWidth = Math.max(3, width * 0.01);
+  ctx.stroke();
+  ctx.font = `600 ${Math.round(width * 0.04)}px sans-serif`;
+  ctx.fillText('Hold to speak', pad * 1.7 + mic * 1.5, height * 0.725);
+  ctx.font = `${Math.round(width * 0.028)}px sans-serif`;
+  ctx.fillText('Only over your tailnet', pad * 1.7 + mic * 1.5, height * 0.775);
 }
 
 export function mountHeroScene(doc: Document): void {
