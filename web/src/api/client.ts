@@ -192,6 +192,29 @@ function parsePairResponse(data: unknown): PairResponse {
   };
 }
 
+const UNIX_SECONDS_ABS_LIMIT = 1e11;
+
+function readTimestampIso(
+  record: Record<string, unknown>,
+  field: string,
+): string {
+  const value = record[field];
+  if (typeof value === "string" && value.length > 0) {
+    return value;
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const millis =
+      Math.abs(value) < UNIX_SECONDS_ABS_LIMIT ? value * 1000 : value;
+    const date = new Date(millis);
+    if (!Number.isNaN(date.getTime())) {
+      return date.toISOString();
+    }
+  }
+  throw new Error(
+    `Invalid response payload: expected non-empty string or finite timestamp for "${field}"`,
+  );
+}
+
 function parseMeResponse(data: unknown): MeResponse {
   if (!isRecord(data)) {
     throw new Error("Invalid response payload: expected object");
@@ -199,7 +222,7 @@ function parseMeResponse(data: unknown): MeResponse {
   return {
     device_id: readRequiredString(data, "device_id"),
     tailscale_user: readRequiredString(data, "tailscale_user"),
-    paired_at: readRequiredString(data, "paired_at"),
+    paired_at: readTimestampIso(data, "paired_at"),
   };
 }
 
