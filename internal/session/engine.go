@@ -43,11 +43,12 @@ type CreateRequest struct {
 }
 
 type EngineConfig struct {
-	Store         store.Store
-	Worktrees     *vcs.WorktreeManager
-	Leases        *vcs.WriterLease
-	Providers     map[string]agent.AgentProvider
-	FlushInterval time.Duration
+	Store              store.Store
+	Worktrees          *vcs.WorktreeManager
+	Leases             *vcs.WriterLease
+	Providers          map[string]agent.AgentProvider
+	FlushInterval      time.Duration
+	DefaultUseWorktree *bool
 }
 
 type LiveEvent struct {
@@ -183,6 +184,9 @@ func (e *SessionEngine) Create(ctx context.Context, req CreateRequest) (store.Se
 	}()
 
 	useWorktree := true
+	if e.cfg.DefaultUseWorktree != nil {
+		useWorktree = *e.cfg.DefaultUseWorktree
+	}
 	if req.UseWorktree != nil {
 		useWorktree = *req.UseWorktree
 	}
