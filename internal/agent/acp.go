@@ -471,7 +471,14 @@ func (s *acpSession) handleResponse(env *rpcEnvelope) {
 	}
 
 	if env.Error != nil {
-		ch <- rpcResponse{err: mapRPCError(env.Error)}
+		agentErr := mapRPCError(env.Error)
+		s.emit(AgentEvent{
+			Type:            EventError,
+			SessionID:       s.sessionID,
+			NativeSessionID: s.getNativeSessionID(),
+			Error:           agentErr,
+		})
+		ch <- rpcResponse{err: agentErr}
 		return
 	}
 	ch <- rpcResponse{result: env.Result}

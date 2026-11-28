@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/AliSaleemHasan/roam/internal/agent"
 	"github.com/AliSaleemHasan/roam/internal/store"
@@ -34,20 +35,38 @@ func (e *SessionEngine) HandlePermissionRequest(ctx context.Context, sessionID s
 		return ErrSessionNotFound
 	}
 
+	if err := e.persistPermissionPrompt(ctx, sessionID, req); err != nil {
+		return err
+	}
+	return e.transitionState(ctx, ms, agent.StateWaitingPermission)
+}
+
+func (e *SessionEngine) persistPermissionPrompt(ctx context.Context, sessionID string, req agent.PermissionRequest) error {
+	if e.cfg.Store == nil {
+		return errors.New("session: store is required")
+	}
 	payload, err := json.Marshal(req)
 	if err != nil {
 		return fmt.Errorf("session: encode permission request: %w", err)
 	}
-	if err := e.cfg.Store.CreatePermissionPrompt(ctx, store.PermissionPrompt{
+	return e.cfg.Store.CreatePermissionPrompt(ctx, store.PermissionPrompt{
 		ID:          req.ID,
 		SessionID:   sessionID,
 		ToolName:    req.Title,
 		PayloadJSON: string(payload),
 		Status:      permissionPromptPending,
-	}); err != nil {
-		return err
+	})
+}
+
+func (e *SessionEngine) permissionRowExists(ctx context.Context, sessionID, permID string) bool {
+	if e.cfg.Store == nil || strings.TrimSpace(permID) == "" {
+		return false
 	}
-	return e.transitionState(ctx, ms, agent.StateWaitingPermission)
+	prompt, err := e.cfg.Store.GetPermissionPrompt(ctx, permID)
+	if err != nil {
+		return false
+	}
+	return prompt.SessionID == sessionID
 }
 
 // ResolvePermission delivers decision to the waiting agent once.
