@@ -71,8 +71,8 @@ export function SessionList({
       ? visibleSessions.find((session) => session.id === activeSessionId)?.id
       : undefined;
   const currentSessionId =
-    visibleSessions.find((session) => session.id === remembered)?.id ??
     controlled ??
+    visibleSessions.find((session) => session.id === remembered)?.id ??
     visibleSessions[0]?.id ??
     null;
 

@@ -230,8 +230,8 @@ export function SessionsPanel({
             </p>
           ) : null}
 
-          <div className="max-h-96 overflow-hidden rounded-xl border border-border bg-surface-subtle">
-            <SessionStream events={events} />
+          <div className="rounded-xl border border-border bg-surface-subtle">
+            <SessionStream events={events} className="h-96" />
           </div>
 
           <VoiceInputBar
