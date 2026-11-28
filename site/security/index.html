@@ -3,223 +3,147 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Security Architecture — Roam</title>
+    <meta name="color-scheme" content="light dark" />
+    <title>Security — Roam</title>
     <meta
       name="description"
-      content="Roam's 3-layer zero-trust Tailscale security model: private tsnet transport with Funnel disabled, WhoIs owner lock, 5-minute single-use QR pairing, local-only YAML, and OS keychain secrets."
+      content="Roam's private tsnet transport, WhoIs owner lock, 5-minute single-use QR, local-only YAML, and OS keychain."
     />
   </head>
   <body>
     <a href="#main" class="skip-link">Skip to main content</a>
 
-    <header class="surface-header sticky top-0 z-40">
-      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-        <a href="../" class="inline-flex min-h-11 items-center gap-2 text-lg font-bold tracking-tight">
-          <span class="surface-badge inline-flex h-7 w-7 items-center justify-center rounded-md font-mono text-sm" aria-hidden="true">R</span>
-          <span>Roam</span>
-        </a>
-        <nav aria-label="Primary" class="flex flex-wrap items-center gap-1 sm:gap-3">
-          <a href="../" class="nav-link text-sm font-medium">Overview</a>
-          <a href="./" class="nav-link text-sm font-medium" aria-current="page">Security</a>
-          <a href="../providers/" class="nav-link text-sm font-medium">Providers &amp; Agents</a>
+    <header class="surface-header">
+      <div class="bar">
+        <a href="../" class="wordmark">Roam</a>
+        <nav aria-label="Primary" class="nav-row">
+          <a href="../" class="nav-link">Overview</a>
+          <a href="./" class="nav-link" aria-current="page">Security</a>
+          <a href="../providers/" class="nav-link">Providers</a>
         </nav>
       </div>
     </header>
 
-    <main id="main" class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
-      <section aria-labelledby="security-title" class="max-w-3xl">
-        <p class="surface-badge mb-4 inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold tracking-wide uppercase">
-          Zero-Trust Architecture · Local-First
-        </p>
-        <h1 id="security-title" class="text-3xl font-bold tracking-tight sm:text-5xl">
-          Three-layer zero-trust security boundary
-        </h1>
-        <p class="mt-5 text-base text-secondary sm:text-lg">
-          Roam runs entirely on your workstation with zero cloud relay and zero public ingress.
-          Every mobile request must pass private Tailscale <code class="font-mono text-accent">tsnet</code>
-          transport, <code class="font-mono text-accent">WhoIs</code> owner identity lock, and
-          single-use paired session cookies before touching any agent or repository.
-        </p>
-      </section>
-
-      <section id="boundary-layers" aria-labelledby="layers-heading" class="mt-14 scroll-mt-24">
-        <h2 id="layers-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
-          Defense-in-depth layers
-        </h2>
-        <p class="mt-3 max-w-3xl text-secondary">
-          All three boundaries are enforced locally by the Go daemon on every HTTP request and
-          WebSocket upgrade.
+    <main id="main">
+      <div class="page">
+        <h1 class="doc-title">Three checks, then the request is trusted.</h1>
+        <p class="lede">
+          The phone reaches a private Tailscale tsnet listener. Funnel is disabled. A WhoIs owner
+          lock and a 5-minute single-use QR sit in front of every agent.
         </p>
 
-        <div class="mt-8 grid gap-6 lg:grid-cols-3">
-          <article class="surface-card flex flex-col justify-between rounded-xl p-6">
-            <div>
-              <p class="font-mono text-xs font-semibold text-accent">LAYER 1 / TRANSPORT</p>
-              <h3 class="mt-2 text-xl font-semibold">Private tsnet, Funnel off</h3>
-              <p class="mt-3 text-sm text-secondary">
-                Roam embeds Tailscale <code class="font-mono">tsnet</code> directly in the Go
-                binary and serves TLS on port <code class="font-mono">443</code> inside your private
-                Tailnet (for example <code class="font-mono">https://&lt;your-host&gt;.&lt;your-tailnet&gt;.ts.net</code>).
+        <section class="prose-block" aria-labelledby="checks-heading">
+          <h2 id="checks-heading" class="section-title">The checks</h2>
+          <ol class="layers">
+            <li>
+              <h3>Private tsnet</h3>
+              <p>
+                Roam embeds Tailscale tsnet in the Go binary and serves TLS on port 443 inside your
+                tailnet, for example <code>https://&lt;your-host&gt;.&lt;your-tailnet&gt;.ts.net</code>.
+                Funnel is disabled and is never turned toward the public internet. WireGuard
+                encrypts the path. There is no open router port and no third-party relay.
               </p>
-              <ul class="mt-4 list-disc space-y-2 pl-5 text-sm text-secondary">
-                <li>Tailscale Funnel is explicitly disabled and never exposed to the public internet.</li>
-                <li>WireGuard encrypts every packet peer-to-peer with automatic Tailnet TLS certificates.</li>
-                <li>No open router ports, reverse proxies, or third-party tunnel relays.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="surface-card flex flex-col justify-between rounded-xl p-6">
-            <div>
-              <p class="font-mono text-xs font-semibold text-accent">LAYER 2 / IDENTITY &amp; PAIRING</p>
-              <h3 class="mt-2 text-xl font-semibold">WhoIs owner lock &amp; 5-min QR</h3>
-              <p class="mt-3 text-sm text-secondary">
-                First run queries Tailscale <code class="font-mono">WhoIs</code> and permanently
-                locks <code class="font-mono">owner_login</code> in local SQLite.
+            </li>
+            <li>
+              <h3>WhoIs owner lock</h3>
+              <p>
+                First run stores <code>owner_login</code> from WhoIs. A shared node, a tagged node,
+                or any other login gets 403. Pairing is a 5-minute single-use QR printed only in
+                your terminal. Redeeming it sets an <code>HttpOnly; Secure; SameSite=Strict</code>
+                cookie and checks <code>Origin</code>.
               </p>
-              <ul class="mt-4 list-disc space-y-2 pl-5 text-sm text-secondary">
-                <li>Every connection verifies <code class="font-mono">WhoIs</code> owner lock; shared, tagged, or other-user nodes receive <code class="font-mono">403 Forbidden</code>.</li>
-                <li>Pairing uses a 5-minute TTL, single-use 32-byte QR token printed only in your local terminal.</li>
-                <li>Redeeming the QR mints an <code class="font-mono">HttpOnly; Secure; SameSite=Strict</code> session cookie paired with strict <code class="font-mono">Origin</code> checks.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="surface-card flex flex-col justify-between rounded-xl p-6">
-            <div>
-              <p class="font-mono text-xs font-semibold text-accent">LAYER 3 / HOST &amp; SECRETS</p>
-              <h3 class="mt-2 text-xl font-semibold">Local-only YAML &amp; OS keychain</h3>
-              <p class="mt-3 text-sm text-secondary">
-                Configuration and credentials stay bound to your local workstation filesystem and
-                system secret store.
+            </li>
+            <li>
+              <h3>Local-only YAML and the keychain</h3>
+              <p>
+                Configuration is local-only YAML (<code>~/.roam/agents.yaml</code> and
+                <code>~/.roam/providers.yaml</code>). Remote clients cannot edit local YAML or
+                inject commands. API keys stay in the OS keychain or in a host environment
+                variable. They are not written to SQLite and they are not sent to the browser.
+                Workspace paths resolve inside <code>workspace_roots</code>.
               </p>
-              <ul class="mt-4 list-disc space-y-2 pl-5 text-sm text-secondary">
-                <li>Local-only YAML (<code class="font-mono">~/.roam/agents.yaml</code> and <code class="font-mono">~/.roam/providers.yaml</code>): remote clients cannot edit local YAML or inject commands.</li>
-                <li>API keys live in the OS keychain or host environment variables (e.g. <code class="font-mono">OPENAI_API_KEY</code>) and are never stored in SQLite or sent to browsers.</li>
-                <li>Workspace containment resolves symlinks inside configured <code class="font-mono">workspace_roots</code>, and logs redact secret prefixes.</li>
-              </ul>
-            </div>
-          </article>
-        </div>
-      </section>
+            </li>
+          </ol>
+        </section>
 
-      <section id="device-management" aria-labelledby="devices-heading" class="mt-16 scroll-mt-24">
-        <div class="max-w-3xl">
-          <h2 id="devices-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
-            Device pairing &amp; revocation commands
-          </h2>
-          <p class="mt-3 text-secondary">
-            Inspect active mobile sessions or immediately invalidate a lost phone from your
-            workstation CLI. Revoked cookies are rejected on the next request.
-          </p>
-        </div>
-
-        <div class="mt-6 grid gap-6 lg:grid-cols-2">
-          <div class="surface-code rounded-xl p-5">
-            <div class="mb-3 flex items-center justify-between gap-3">
-              <p class="font-mono text-xs text-code-muted">List paired devices</p>
-              <button
-                type="button"
-                class="copy-button shrink-0"
-                data-copy="roam devices list"
-                aria-label="Copy roam devices list command"
-              >
+        <section class="prose-block" aria-labelledby="devices-heading">
+          <h2 id="devices-heading" class="section-title">Paired devices</h2>
+          <p class="lede">List a session, or drop a lost phone. A revoked cookie fails on the next request.</p>
+          <div class="layers">
+            <div class="command-row">
+              <div>
+                <h3>List</h3>
+                <pre class="surface-code"><code>roam devices list</code></pre>
+              </div>
+              <button type="button" class="copy-button" data-copy="roam devices list" aria-label="Copy roam devices list command">
                 <span data-copy-label>Copy</span>
               </button>
             </div>
-            <pre class="m-0 overflow-x-auto text-xs leading-relaxed sm:text-sm"><code>roam devices list</code></pre>
-          </div>
-
-          <div class="surface-code rounded-xl p-5">
-            <div class="mb-3 flex items-center justify-between gap-3">
-              <p class="font-mono text-xs text-code-muted">Revoke a paired device</p>
+            <div class="command-row">
+              <div>
+                <h3>Revoke</h3>
+                <pre class="surface-code"><code>roam devices revoke &lt;device-id&gt;</code></pre>
+              </div>
               <button
                 type="button"
-                class="copy-button shrink-0"
+                class="copy-button"
                 data-copy="roam devices revoke &lt;device-id&gt;"
                 aria-label="Copy roam devices revoke command"
               >
                 <span data-copy-label>Copy</span>
               </button>
             </div>
-            <pre class="m-0 overflow-x-auto text-xs leading-relaxed sm:text-sm"><code>roam devices revoke &lt;device-id&gt;</code></pre>
           </div>
-        </div>
+          <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
+        </section>
 
-        <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
-      </section>
+        <section class="prose-block" aria-labelledby="scope-heading">
+          <h2 id="scope-heading" class="section-title">Out-of-scope threats</h2>
+          <p class="lede">Roam does not replace the operating system or your Tailscale account.</p>
+          <ul class="note-list">
+            <li>
+              <h3>Compromised host or workstation</h3>
+              <p>
+                Someone with a local shell on the machine running Roam can read the repositories,
+                the YAML, and the keychain without passing these checks.
+              </p>
+            </li>
+            <li>
+              <h3>Compromised Tailscale account or an unlocked phone</h3>
+              <p>
+                Someone who holds the owner identity, or an already paired phone, stays in until
+                you revoke the device or rotate the tailnet login.
+              </p>
+            </li>
+            <li>
+              <h3>A tool you approved</h3>
+              <p>
+                The agent runs as your user in the session worktree. An approved command runs with
+                that user's permissions.
+              </p>
+            </li>
+            <li>
+              <h3>A hosted model</h3>
+              <p>
+                Prompts you send to a cloud provider leave the machine under that provider's
+                policy. Use a local endpoint when the code must stay put.
+              </p>
+            </li>
+          </ul>
+        </section>
 
-      <section id="out-of-scope" aria-labelledby="out-of-scope-heading" class="mt-16 scroll-mt-24">
-        <div class="max-w-3xl">
-          <h2 id="out-of-scope-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
-            Explicit out-of-scope threats
-          </h2>
-          <p class="mt-3 text-secondary">
-            Roam isolates network access and prevents remote configuration tampering, but it does
-            not replace operating-system or account-level security controls. The following threats
-            are explicitly out of scope:
-          </p>
-        </div>
-
-        <div class="mt-6 grid gap-4 md:grid-cols-2">
-          <article class="surface-card rounded-xl p-6">
-            <h3 class="text-base font-semibold">Compromised host or workstation</h3>
-            <p class="mt-2 text-sm text-secondary">
-              If an attacker already has local shell or root access on the workstation running
-              <code class="font-mono">roam</code>, they can read your repositories, local YAML
-              files, and OS keychain directly without going through Roam.
-            </p>
-          </article>
-
-          <article class="surface-card rounded-xl p-6">
-            <h3 class="text-base font-semibold">Compromised Tailscale account or unlocked phone</h3>
-            <p class="mt-2 text-sm text-secondary">
-              An attacker who controls your Tailscale owner identity or possesses an unlocked,
-              already-paired phone can authenticate until you revoke the device or rotate Tailnet
-              credentials.
-            </p>
-          </article>
-
-          <article class="surface-card rounded-xl p-6">
-            <h3 class="text-base font-semibold">Approved agent tool execution</h3>
-            <p class="mt-2 text-sm text-secondary">
-              Coding agents run as your local OS user inside the session worktree. Approving a
-              destructive shell command or untrusted dependency install executes with your local
-              user permissions.
-            </p>
-          </article>
-
-          <article class="surface-card rounded-xl p-6">
-            <h3 class="text-base font-semibold">Upstream LLM provider retention</h3>
-            <p class="mt-2 text-sm text-secondary">
-              When you route prompts to hosted cloud providers, those providers handle prompt
-              payloads under their own policies. Use local Ollama or self-hosted endpoints when
-              code must never leave your machine.
-            </p>
-          </article>
-        </div>
-      </section>
-
-      <section aria-label="Next steps" class="surface-card mt-16 flex flex-col justify-between gap-4 rounded-xl p-6 sm:flex-row sm:items-center">
-        <div>
-          <h2 class="text-lg font-semibold">Ready to configure local agents and providers?</h2>
-          <p class="mt-1 text-sm text-secondary">
-            Copy validated YAML templates for ACP, CLI/PTY agents, OpenAI-compatible providers, and
-            local skills.
-          </p>
-        </div>
-        <a href="../providers/" class="btn-primary shrink-0">Providers &amp; Agents Docs</a>
-      </section>
+        <p class="lede"><a href="../providers/">Providers</a> has the YAML for agents, models, and local skills.</p>
+      </div>
     </main>
 
-    <footer class="mt-16 border-t border-[var(--border-subtle)]">
-      <div class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-        <p>Roam — Static air-gapped documentation site. Zero trackers, zero runtime backend calls.</p>
-        <nav aria-label="Footer" class="flex flex-wrap gap-4">
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <p>Roam. No trackers, no runtime calls.</p>
+        <nav aria-label="Footer" class="nav-row">
           <a href="#main" class="nav-link">Top</a>
           <a href="../" class="nav-link">Overview</a>
           <a href="./" class="nav-link" aria-current="page">Security</a>
-          <a href="../providers/" class="nav-link">Providers &amp; Agents</a>
+          <a href="../providers/" class="nav-link">Providers</a>
         </nav>
       </div>
     </footer>

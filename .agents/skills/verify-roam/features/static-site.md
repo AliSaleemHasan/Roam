@@ -1,12 +1,12 @@
 # Static landing page, Security docs, and Providers/Agents YAML docs (`site/`)
 
-The `site/` workspace builds a multi-page, air-gapped static Vite + Tailwind CSS + TypeScript site for Roam (`dist/index.html`, `dist/security/index.html`, `dist/providers/index.html`) featuring sticky cross-page navigation, a 3-step quickstart with copy-to-clipboard buttons and live-region feedback, 4 architecture differentiators, a 3-layer zero-trust Security overview, and Custom Providers/Agents YAML documentation with copyable schema-valid examples.
+The `site/` workspace builds a multi-page, air-gapped static Vite + Tailwind CSS + TypeScript site for Roam (`dist/index.html`, `dist/security/index.html`, `dist/providers/index.html`). The landing opens with a short hero and a canvas scene of a phone and host, then three copyable commands (download, `roam up`, QR). Longer differentiator copy sits in disclosures. Security documents the 3-layer zero-trust boundary. Providers documents custom agents, models, and local skills with copyable schema-valid YAML.
 
 ## Sub-features
 
 - `site-build` runs TypeScript type-checking (`tsc --noEmit`) and multi-page `vite build` with relative asset paths (`base: './'`) emitting `site/dist/index.html`, `site/dist/security/index.html`, and `site/dist/providers/index.html`.
 - `site-airgap` proves all built HTML routes and bundled assets contain zero external scripts, stylesheets, iframes, trackers, broken internal links, or runtime network/API calls.
-- `site-a11y-layout` proves semantic landmarks (`header`, `nav`, `main`, `footer`), single `<h1>`, skip link, `:focus-visible`, responsive CSS rules, 4 differentiators, and 3-step quickstart copy.
+- `site-a11y-layout` proves semantic landmarks (`header`, `nav`, `main`, `footer`), single `<h1>`, skip link, `:focus-visible`, responsive CSS rules, the differentiator phrases, and the download / `roam up` / QR quickstart copy.
 - `site-copy-buttons` executes the real built JS bundle from `site/dist/` against all `[data-copy]` quickstart buttons (`install.sh`, `roam up`, `roam devices list`), verifying clipboard payload, `"Copied"` label + `[aria-live]` announcement, and 2000ms reset.
 - `site-security-docs` proves `site/dist/security/index.html` documents the 3-layer zero-trust boundary and out-of-scope threats with zero real secrets or internal hostnames.
 - `site-providers-docs` proves `site/dist/providers/index.html` documents custom agents, providers, and local skills with copyable `agents.yaml` and `providers.yaml` examples that validate strictly against the `internal/config` schema.
