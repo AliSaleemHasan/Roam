@@ -1,13 +1,18 @@
 import * as THREE from 'three';
 
 export const YAW_PER_PIXEL = -0.008;
+export const YAW_LIMIT = 0.62;
 
 const PITCH_PER_PIXEL = 0.004;
-const PITCH_LIMIT = 0.45;
+const PITCH_LIMIT = 0.32;
 const IDLE_YAW = 0.18;
 
+export function clampYaw(yaw: number): number {
+  return Math.min(YAW_LIMIT, Math.max(-YAW_LIMIT, yaw));
+}
+
 export function yawAfterHorizontalDrag(yaw: number, deltaX: number): number {
-  return yaw + deltaX * YAW_PER_PIXEL;
+  return clampYaw(yaw + deltaX * YAW_PER_PIXEL);
 }
 
 function clampPitch(pitch: number): number {
@@ -54,45 +59,73 @@ function drawSession(ctx: CanvasRenderingContext2D, width: number, height: numbe
   ctx.beginPath();
   ctx.roundRect(0, 0, width, height, radius);
   ctx.clip();
-  ctx.fillStyle = '#f7f7f5';
+  ctx.fillStyle = '#f4f4f2';
   ctx.fillRect(0, 0, width, height);
 
+  const pad = width * 0.08;
   ctx.fillStyle = '#1c1c1e';
   ctx.beginPath();
-  ctx.roundRect(width * 0.34, height * 0.022, width * 0.32, height * 0.016, 40);
+  ctx.roundRect(width * 0.34, height * 0.02, width * 0.32, height * 0.015, 40);
   ctx.fill();
 
-  ctx.fillStyle = '#1c1c1e';
-  ctx.font = `600 ${Math.round(width * 0.055)}px sans-serif`;
-  ctx.fillText('9:41', width * 0.08, height * 0.075);
+  ctx.font = `600 ${Math.round(width * 0.048)}px sans-serif`;
+  ctx.fillText('9:41', pad, height * 0.072);
+  ctx.font = `600 ${Math.round(width * 0.04)}px sans-serif`;
+  ctx.textAlign = 'right';
+  ctx.fillText('roam', width - pad, height * 0.072);
+  ctx.textAlign = 'left';
 
-  ctx.font = `600 ${Math.round(width * 0.062)}px sans-serif`;
-  ctx.fillText('Session', width * 0.08, height * 0.16);
-  ctx.fillStyle = '#6b6b6b';
-  ctx.font = `${Math.round(width * 0.034)}px sans-serif`;
-  ctx.fillText('On this machine', width * 0.08, height * 0.195);
+  ctx.font = `600 ${Math.round(width * 0.058)}px sans-serif`;
+  ctx.fillText('claude', pad, height * 0.145);
+  ctx.fillStyle = '#5e5e5e';
+  ctx.font = `${Math.round(width * 0.032)}px sans-serif`;
+  ctx.fillText('checkpoint saved', pad, height * 0.178);
 
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.roundRect(width * 0.08, height * 0.24, width * 0.84, height * 0.22, 28);
+  ctx.roundRect(pad, height * 0.21, width - pad * 2, height * 0.28, 28);
+  ctx.fill();
+  ctx.fillStyle = '#6b6b6b';
+  ctx.font = `${Math.round(width * 0.03)}px sans-serif`;
+  ctx.fillText('diff', pad * 1.6, height * 0.25);
+  ctx.fillStyle = '#1c1c1e';
+  ctx.font = `${Math.round(width * 0.034)}px ui-monospace, monospace`;
+  ctx.fillText('engine.go', pad * 1.6, height * 0.295);
+  ctx.fillStyle = '#1f6b45';
+  ctx.fillText('+ resume session', pad * 1.6, height * 0.35);
+  ctx.fillStyle = '#8a3030';
+  ctx.fillText('− token limit', pad * 1.6, height * 0.4);
+  ctx.fillStyle = '#5e5e5e';
+  ctx.fillText('  waiting', pad * 1.6, height * 0.45);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.roundRect(pad, height * 0.53, width - pad * 2, height * 0.34, 28);
   ctx.fill();
   ctx.fillStyle = '#1c1c1e';
-  ctx.font = `${Math.round(width * 0.036)}px ui-monospace, monospace`;
-  ctx.fillText('checkpoint', width * 0.14, height * 0.31);
-  ctx.fillStyle = '#3a3a3a';
-  ctx.fillText('engine.go', width * 0.14, height * 0.37);
+  ctx.font = `600 ${Math.round(width * 0.042)}px sans-serif`;
+  ctx.fillText('Allow this command?', pad * 1.6, height * 0.59);
+  ctx.fillStyle = '#5e5e5e';
+  ctx.font = `${Math.round(width * 0.034)}px ui-monospace, monospace`;
+  ctx.fillText('git commit', pad * 1.6, height * 0.64);
 
-  const buttonWidth = width * 0.84;
-  const buttonHeight = height * 0.055;
-  const buttonX = (width - buttonWidth) / 2;
-  const buttonY = height * 0.82;
+  const buttonY = height * 0.7;
+  const buttonH = height * 0.055;
+  const allowW = (width - pad * 2) * 0.56;
   ctx.fillStyle = '#1c1c1e';
   ctx.beginPath();
-  ctx.roundRect(buttonX, buttonY, buttonWidth, buttonHeight, 22);
+  ctx.roundRect(pad * 1.5, buttonY, allowW, buttonH, 18);
   ctx.fill();
-  ctx.fillStyle = '#f7f7f5';
-  ctx.font = `600 ${Math.round(width * 0.04)}px sans-serif`;
-  ctx.fillText('Allow', buttonX + buttonWidth * 0.08, buttonY + buttonHeight * 0.66);
+  ctx.fillStyle = '#f4f4f2';
+  ctx.font = `600 ${Math.round(width * 0.038)}px sans-serif`;
+  ctx.fillText('Allow', pad * 2.1, buttonY + buttonH * 0.66);
+
+  ctx.fillStyle = '#e7e7e4';
+  ctx.beginPath();
+  ctx.roundRect(pad * 1.5 + allowW + width * 0.03, buttonY, width * 0.24, buttonH, 18);
+  ctx.fill();
+  ctx.fillStyle = '#1c1c1e';
+  ctx.fillText('Deny', pad * 1.5 + allowW + width * 0.07, buttonY + buttonH * 0.66);
 }
 
 export function mountHeroScene(doc: Document): void {
@@ -247,7 +280,8 @@ function mount(canvas: HTMLCanvasElement, view: Window, doc: Document): void {
     camera.updateProjectionMatrix();
   };
 
-  let yaw = -0.38;
+  let yaw = -0.28;
+  let idleSign = 1;
   let pitch = -0.06;
   let yawVelocity = 0;
   let pitchVelocity = 0;
@@ -297,7 +331,10 @@ function mount(canvas: HTMLCanvasElement, view: Window, doc: Document): void {
         yawVelocity *= damp;
         pitchVelocity *= damp;
       } else {
-        yaw += dt * IDLE_YAW;
+        const nextYaw = yaw + dt * IDLE_YAW * idleSign;
+        const limited = clampYaw(nextYaw);
+        if (limited !== nextYaw) idleSign *= -1;
+        yaw = limited;
         yawVelocity = 0;
         pitchVelocity = 0;
       }
