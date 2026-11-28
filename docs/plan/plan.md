@@ -1,93 +1,98 @@
-# Roam up error guidance — implementation plan
+# Pairing code survives the scan — implementation plan
 
 ## 1. Executive summary and problem statement
 
-A person running `roam up` on their own machine hits failures that name an internal condition and stop. They cannot tell whether to open the Tailscale DNS page, pass `--owner` with their Tailscale login, or switch to `roam up --lan --bind-lan`. This slice changes every user-visible `roam up` error so the same line states the failure and the next action. Research is in `docs/research/roam-up-error-guidance.md`.
+A person who scans the `roam up` QR, or opens the printed pair link, lands on the phone and sees "Missing pairing code" even though the terminal showed a code. The pair page reads only the `code` query parameter. The printed QR is 90 columns wide, so an 80-column terminal wraps it and the phone does not open the encoded URL. This slice makes the token part of the path, teaches the page to read that path and the old query, and draws a QR that fits in 80 columns.
 
-Non-goals:
-- Changing who may connect, Funnel, or the owner lock.
-- Printing account emails, auth keys, or pairing tokens.
-- Rewriting the v0.1 product. That plan stays at `docs/plan/plan-v0.1.md`.
-- Guessing a MagicDNS hostname when the node status is not known.
+- Do not change who may pair, how long a token lasts, or the single-use rule.
+- Do not invent a tailnet hostname in an error string.
+- Do not edit the owner-mismatch guide test that locks an example hostname.
+- Do not merge to `main`. Land on `merge/progress-till-now`.
+- Do not change the marketing site.
 
 ## 2. MVP scope vs later
 
-| Capability | MVP | Later | Reason |
+| capability | MVP | Later | Reason |
 |---|---|---|---|
-| `roam up` stderr | Every returned and wrapped error includes one next action | Localized messages | The user is blocked today |
-| Tailscale HTTPS failure | Wrapper names MagicDNS and HTTPS Certificates | Parse every future tsnet sentence | The current sentence is the one people see |
-| Empty WhoIs address | Tell the user to pass `--owner` with the Tailscale login | Look up the node IP automatically | The lookup has no address today |
-| `:443` with no host | Say the listener is inside the tailnet and give the LAN command | Print a discovered MagicDNS URL | Inventing the name can be wrong |
-| LAN flag errors | Keep the existing phrase and add the full command | None | An existing test matches `--bind-lan requires --lan` |
+| Read token from `/pair/<token>` and from `?code=` | yes | — | The page currently ignores the path, so a visible token still looks missing |
+| Print and encode `/pair/<token>` | yes | — | The query form is what wraps, and scanners that drop the query keep the path |
+| Half-block QR at most 80 columns | yes | — | The current symbol is 90 columns and wraps |
+| PNG or browser QR | no | yes | The terminal is where `roam up` already prints the code |
+| Shorter tokens | no | no | 32 bytes stays; the path form of the measured example already fits one line |
 
 ## 3. System architecture
 
-`roam up` is one local process. Without `--lan` it listens with `tsnet` `ListenTLS` on `:443` and then locks an owner. With `--lan` it listens on loopback or, with `--bind-lan`, on a private IPv4 address. Errors are printed as `roam up: %v` on stderr. This change stays inside that process. It does not add a service, a database table, or a browser page.
+`roam up` generates one token, prints `base + "/pair/" + token`, and renders that URL as a QR on stdout. The phone opens that URL. The static handler serves the PWA shell and leaves the path and query untouched. The shell treats `/pair` and `/pair/<token>` as the pair route, reads the token from the path segment or from `?code=`, and posts it once to `/api/v1/pair`.
 
 ```mermaid
 flowchart LR
-  User["Person at the terminal"] --> Up["roam up"]
-  Up --> Tsnet["tsnet ListenTLS :443"]
-  Up --> Lan["LAN listener"]
-  Tsnet --> Err["stderr: failure plus next action"]
-  Lan --> Err
+  up[roam up]
+  term[terminal URL and QR]
+  phone[phone browser]
+  pwa[pair page]
+  api["POST /api/v1/pair"]
+  up --> term --> phone --> pwa --> api
 ```
 
-Trust boundary: stderr is the operator's terminal. The tailnet stays private. Funnel stays off.
+Trust boundary: the token is a bearer secret for five minutes. It is already printed in the terminal. Moving it from the query to the path does not expose it to a new party. The tailnet or the LAN is still the network boundary. The browser origin check is unchanged.
 
 ## 4. Tech stack and trade-offs
 
-| Layer | Choice | Alternatives considered | Why this one |
+| layer | choice | alternatives considered | why this one |
 |---|---|---|---|
-| Language | Go, existing `cmd/roam` | A separate help binary | The error is already returned there |
-| Copy | One sentence after the failure | A URL-only link | A link did not tell the user which switch to flip |
-| Tests | New `cmd/roam` test file | Editing `up_lan_test.go` | Existing tests stay frozen |
+| Token placement | path segment `/pair/<token>` | query only; hash fragment | The page's search string is the only thing it reads today, and a hash is not sent in a way the current reader sees. The path survives a dropped query |
+| QR drawing | half-blocks, one column per module, quiet zone 4, level M | keep `██`; drop the quiet zone; drop to level L | Tailscale fixed the same `██` overflow with half-blocks. The quiet zone is required by the QR spec. Level M stays |
+| Reader | path first, then `code` query | path only | Old links and tests that open `?code=` still pair |
 
 ## 5. Data models
 
-No new stored data. `daemon_meta.owner_login` is unchanged. No new index, cache, or migration.
+No new stored entity. The token remains a 32-byte random value, stored only as a SHA-256 hash, single-use, five-minute TTL. The path segment is that same raw-URL base64 string. It is not a row id.
 
 ```mermaid
 erDiagram
-  DAEMON_META {
-    string owner_login
+  PAIRING_TOKEN {
+    string hash
+    datetime expires_at
   }
 ```
 
+No new index. No migration. No client cache of the token.
+
 ## 6. API and event contracts
 
-No new HTTP route. The contract is stderr text from `roam up`.
+`POST /api/v1/pair` is unchanged.
 
-| Condition | stderr must include |
-|---|---|
-| Owner lookup with no address | `remote address required` and `--owner` and that the value is the Tailscale login, not the machine name |
-| Listen address with an empty host, including `:443` | `has no reachable host` and `roam up --lan --bind-lan` and that the listener is inside the tailnet |
-| Upstream text `you must enable HTTPS in the admin panel` | `MagicDNS` and `HTTPS Certificates` |
-| `--bind-lan` without `--lan` | `--bind-lan requires --lan` and `roam up --lan --bind-lan` |
-| `--addr` without `--lan` | `--addr requires --lan` |
-| `--lan` without an owner | `--owner` |
-| No private IPv4 | `no private LAN IPv4` and what to check |
+- Body: `code` string, `device_name` string.
+- Auth: Tailscale WhoIs or the LAN owner check already on that route. The body carries the token.
+- Success: device id and tailscale user, and the device cookie.
+- Empty code: 401, the existing no-code sentence.
+- Used or expired code: 401, the existing five-minute sentence.
+- Idempotency: the token is single-use. A second post gets the used-code 401.
 
-Auth is unchanged. Messages are not idempotent operations. No problem+json document; this is a CLI.
+The new URL is `GET {base}/pair/{token}`. `{token}` is one segment, `[A-Za-z0-9_-]+`. `GET {base}/pair?code={token}` still pairs.
 
 ## 7. Errors and resilience
 
-No retries and no new timeout. A Let's Encrypt duplicate-certificate error, when recognized, tells the user to wait rather than request again. Unknown errors still print, with a short next step only when the failure is one of the cases above. QR and discovery failures name the subsystem and say the server can still be running when the print fails.
+No new retry loop. The page posts once. A 429 or a 5xx can retry, as it does now. A missing token still shows "Missing pairing code" and does not call the API. A wrapped QR is avoided by the width limit rather than by a second error channel. The user still has to open the new link once. Refresh spends the token. No guessed hostname is added to any message.
 
 ## 8. Testing
 
-New tests in one file under `cmd/roam/` call the public command or the exported helper and assert the substrings in section 6. No live tailnet and no live Let's Encrypt. Existing tests are not edited. Not tested: a real admin-console click, or a real certificate rate limit.
+- Web: a new test renders the pair screen at `/pair/<token>` with an empty query, expects one post of that token, and expects the missing-code alert not to show. The existing `?code=` test stays green.
+- CLI: a new test renders a level-M payload of at least 81 bytes and expects every QR line to be at most 80 columns, and expects the half-block cells to match the encoder's modules.
+- The process tests that lock `{phone}/pair?code=` in the printed URL and the QR are updated because this plan changes that URL. The owner-mismatch guide test is not part of this slice.
+- Not in this slice: a live phone camera, a live tailnet, or a screenshot of the marketing site.
 
 ## 9. Task breakdown
 
 | id | title | deps | notes |
 |---|---|---|---|
-| task-001 | Make every roam up error name the next action | — | One issue. Messages only, plus the owner-address hint. |
+| task-001 | Read the pairing token from the path | — | `/pair/<token>` and `?code=` both post the token. `/pair/<token>` is the pair route. |
+| task-002 | Print a path pair URL and a QR that fits | task-001 | Payload is `{base}/pair/{token}`. Half-block QR is at most 80 columns. |
 
 ## 10. Security and compliance
 
-In scope: not leaking auth keys, pairing tokens, or the account email. The tailnet is not opened. Out of scope: changing WhoIs policy, Funnel, or the certificate ledger.
+The token is still a bearer secret, still hashed at rest, still single-use, still five minutes. It will appear in the terminal and in the phone's address bar, which it already did in the query. Server logs that record the path will now include the token the same way query logs did. Do not add the token, an account email, or an auth key to an error hint. Out of scope: Funnel, public exposure, and changing the owner lock.
 
 ## 11. Rollout and operations
 
-No migration and no flag. Rollback is reverting the message change. The binary the user already built does not pick this up until they rebuild.
+No migration and no flag. After the commits land, rebuild with `make build-pwa` and start `roam up` again. An older binary still has the 90-column QR and the query-only page. Rollback is reverting the two tasks. There is no feature flag. The signal that it worked is a pair URL whose path contains the token, a QR no wider than 80 columns, and a phone that posts that token instead of showing the missing-code alert.

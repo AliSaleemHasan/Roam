@@ -1,14 +1,14 @@
 # Issue index
 
 Project: Roam
-Issues: 44  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044
+Issues: 46  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045
 
 ## Layers
 
 | layer | issues |
 |---|---|
-| 0 | issue-001, issue-041, issue-042, issue-044 |
-| 1 | issue-002, issue-043 |
+| 0 | issue-001, issue-041, issue-042, issue-044, issue-045 |
+| 1 | issue-002, issue-043, issue-046 |
 | 2 | issue-003, issue-006, issue-008, issue-011, issue-036 |
 | 3 | issue-004, issue-007, issue-009, issue-012, issue-037 |
 | 4 | issue-005, issue-010, issue-013 |
@@ -91,6 +91,7 @@ flowchart TB
   issue-039 --> issue-040
   issue-041 --> issue-043
   issue-042 --> issue-043
+  issue-045 --> issue-046
 ```
 
 ## Issues
@@ -140,3 +141,6 @@ flowchart TB
 | issue-041 | — | `issue/issue-041` | Surface interactive tsnet login URL, QR code, and startup hints | api | — | [issue-041.md](./issue-041.md) |
 | issue-042 | — | `issue/issue-042` | Add phone-reachable LAN testing mode with auto IP and multi-origin | api | — | [issue-042.md](./issue-042.md) |
 | issue-043 | — | `issue/issue-043` | Add Makefile dev-phone shortcut and startup UX verification tests | infra | issue-041, issue-042 | [issue-043.md](./issue-043.md) |
+| issue-044 | — | `issue/issue-044` | Make roam up errors name the next action | api | — | [issue-044.md](./issue-044.md) |
+| issue-045 | — | `issue/issue-045` | Read a pairing token from the pair path | ui | — | [issue-045.md](./issue-045.md) |
+| issue-046 | — | `issue/issue-046` | Print a path pair URL and a narrow QR | api | issue-045 | [issue-046.md](./issue-046.md) |
