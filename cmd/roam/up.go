@@ -371,6 +371,13 @@ func listenUp(ctx context.Context, opts upOptions, cfgDir string, st *store.SQLi
 		_ = ts.Close()
 		return nil, nil, "", "", nil, "", err
 	}
+	if renamed := tailnetListenAddr(ln.Addr().String(), ts.CertDomains()); renamed != ln.Addr().String() {
+		network := "tcp"
+		if ln.Addr() != nil && ln.Addr().Network() != "" {
+			network = ln.Addr().Network()
+		}
+		ln = addrListener{Listener: ln, addr: stringAddr{network: network, address: renamed}}
+	}
 	return ln, who, owner, "https", ts.Close, "", nil
 }
 
@@ -475,13 +482,57 @@ func absoluteBase(scheme, hostport string) (string, error) {
 	if strings.Contains(host, ":") && !strings.HasPrefix(host, "[") {
 		host = "[" + host + "]"
 	}
+	if (scheme == "https" && port == "443") || (scheme == "http" && port == "80") {
+		return scheme + "://" + host, nil
+	}
 	return scheme + "://" + host + ":" + port, nil
 }
 
+func tailnetListenAddr(hostport string, domains []string) string {
+	host, port, err := net.SplitHostPort(hostport)
+	if err != nil || !unspecifiedHost(host) {
+		return hostport
+	}
+	name := ""
+	for _, domain := range domains {
+		domain = strings.TrimSuffix(strings.TrimSpace(domain), ".")
+		if domain == "" || strings.Contains(domain, " ") || strings.HasPrefix(domain, "*.") {
+			continue
+		}
+		name = domain
+		break
+	}
+	if name == "" {
+		return hostport
+	}
+	if port == "" {
+		port = "443"
+	}
+	return net.JoinHostPort(name, port)
+}
+
+type stringAddr struct {
+	network string
+	address string
+}
+
+func (s stringAddr) Network() string { return s.network }
+func (s stringAddr) String() string  { return s.address }
+
+type addrListener struct {
+	net.Listener
+	addr net.Addr
+}
+
+func (a addrListener) Addr() net.Addr { return a.addr }
+
 func originHost(hostport string) string {
-	host, _, err := net.SplitHostPort(hostport)
+	host, port, err := net.SplitHostPort(hostport)
 	if err != nil || unspecifiedHost(host) {
 		return ""
+	}
+	if port == "443" || port == "80" {
+		return host
 	}
 	return hostport
 }

@@ -26,7 +26,7 @@ func upNextAction(msg string) string {
 	case strings.Contains(msg, "remote address required"):
 		return "Pass --owner with the Tailscale login from the admin console, not the machine name. The browser address is later https://roam.<tailnet>.ts.net."
 	case strings.Contains(msg, "has no reachable host"):
-		return "The listener is inside the tailnet, so :443 has no browser host. Leave roam up running and open https://roam.<tailnet>.ts.net (the tailnet name is on the Tailscale DNS page). Do not pass that name to --owner. Run roam up --lan --bind-lan only when the phone is on the same Wi-Fi."
+		return "The listener is inside the tailnet, so :443 has no browser host. Leave roam up running and open the https://roam.<tailnet>.ts.net/pair?code= line printed above, or scan its QR. Opening the site without that code shows Missing pairing code. Do not pass that name to --owner. Run roam up --lan --bind-lan only when the phone is on the same Wi-Fi."
 	case strings.Contains(msg, "you must enable HTTPS in the admin panel"):
 		return "Enable MagicDNS and HTTPS Certificates on the tailnet DNS page."
 	case strings.Contains(msg, "--bind-lan requires --lan"):

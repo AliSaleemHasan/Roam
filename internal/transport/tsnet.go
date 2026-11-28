@@ -119,6 +119,16 @@ func (t *TSNetTransport) ListenAddr() string {
 	return t.listenAddr
 }
 
+func (t *TSNetTransport) CertDomains() []string {
+	t.mu.Lock()
+	srv := t.server
+	t.mu.Unlock()
+	if srv == nil {
+		return nil
+	}
+	return srv.CertDomains()
+}
+
 func (t *TSNetTransport) FunnelEnabled() bool {
 	return false
 }
