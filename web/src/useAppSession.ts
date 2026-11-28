@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { getMe } from "./api/client";
+import { ApiError, getMe } from "./api/client";
 import type { ShellSection } from "./pages/HomePage";
 import { readPairPath } from "./pages/pairPath";
 import type { MeResponse, PairResponse } from "./types/device";
@@ -125,11 +125,14 @@ export function useAppSession(): UseAppSessionResult {
           pairedAt: me.paired_at,
         });
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!active) {
           return;
         }
-        setSession({ kind: "pair" });
+        if (error instanceof ApiError && error.status === 401) {
+          clearMeCache();
+          setSession({ kind: "pair" });
+        }
       });
 
     return () => {

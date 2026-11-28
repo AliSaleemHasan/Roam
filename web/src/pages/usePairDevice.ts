@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, pairDevice } from "../api/client";
 import type { PairResponse } from "../types/device";
-import { readPairPath } from "./pairPath";
+import { extractPairCode, readPairPath } from "./pairPath";
 
 export interface PairErrorDisplay {
   readonly title: string;
@@ -25,6 +25,7 @@ export interface UsePairDeviceParams {
 export interface UsePairDeviceResult {
   readonly state: PairState;
   readonly retry: () => void;
+  readonly submitCode: (rawInput: string) => boolean;
 }
 
 function readCodeFromLocation(): string {
@@ -89,7 +90,8 @@ export function usePairDevice({
   code,
   onPaired,
 }: UsePairDeviceParams): UsePairDeviceResult {
-  const effectiveCode = (code ?? readCodeFromLocation()).trim();
+  const [manualCode, setManualCode] = useState("");
+  const effectiveCode = manualCode || (code ?? readCodeFromLocation()).trim();
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<PairState>(() =>
     effectiveCode ? { kind: "pairing" } : { kind: "missing-code" },
@@ -108,6 +110,17 @@ export function usePairDevice({
     setState({ kind: "pairing" });
     setAttempt((current) => current + 1);
   }, [effectiveCode]);
+
+  const submitCode = useCallback((rawInput: string): boolean => {
+    const extracted = extractPairCode(rawInput);
+    if (!extracted) {
+      return false;
+    }
+    setManualCode(extracted);
+    setState({ kind: "pairing" });
+    setAttempt((current) => current + 1);
+    return true;
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -148,5 +161,5 @@ export function usePairDevice({
       });
   }, [effectiveCode, attempt]);
 
-  return { state, retry };
+  return { state, retry, submitCode };
 }
