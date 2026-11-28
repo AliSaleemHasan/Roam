@@ -108,7 +108,7 @@ func addProvider(ctx context.Context, configDir string, args []string, stdout, s
 		return 1
 	}
 	providers := upsertProvider(bundle.Providers, spec)
-	if err := writeYAML(filepath.Join(cfgDir, "providers.yaml"), providersDocument{Providers: providers}); err != nil {
+	if err := writeValidatedYAML(cfgDir, "providers.yaml", providersDocument{Providers: providers}); err != nil {
 		fmt.Fprintf(stderr, "roam provider add: %v\n", err)
 		return 1
 	}
@@ -176,7 +176,7 @@ func addAgent(ctx context.Context, configDir string, args []string, stdout, stde
 		return 1
 	}
 	agents := upsertAgent(bundle.Agents, spec)
-	if err := writeYAML(filepath.Join(cfgDir, "agents.yaml"), agentsDocument{Agents: agents}); err != nil {
+	if err := writeValidatedYAML(cfgDir, "agents.yaml", agentsDocument{Agents: agents}); err != nil {
 		fmt.Fprintf(stderr, "roam agent add: %v\n", err)
 		return 1
 	}
@@ -305,11 +305,31 @@ func upsertAgent(list []config.AgentSpec, spec config.AgentSpec) []config.AgentS
 	return append(list, spec)
 }
 
-func writeYAML(path string, document any) error {
+func writeValidatedYAML(configDir, filename string, document any) error {
 	data, err := yaml.Marshal(document)
 	if err != nil {
 		return err
 	}
+	if err := validateYAMLBytes(configDir, filename, data); err != nil {
+		return err
+	}
+	return writeYAMLBytes(filepath.Join(configDir, filename), data)
+}
+
+func validateYAMLBytes(configDir, filename string, data []byte) error {
+	dir, err := os.MkdirTemp(configDir, ".check-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	if err := os.WriteFile(filepath.Join(dir, filename), data, 0o600); err != nil {
+		return err
+	}
+	_, err = config.LoadDir(dir)
+	return err
+}
+
+func writeYAMLBytes(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
