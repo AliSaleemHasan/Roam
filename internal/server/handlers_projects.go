@@ -144,16 +144,20 @@ func (h *apiHandlers) getCapabilities(w http.ResponseWriter, r *http.Request) {
 			Authenticated: forge.Authenticated,
 		})
 	}
+	workspaceRoots := make([]string, len(h.deps.WorkspaceRoots))
+	copy(workspaceRoots, h.deps.WorkspaceRoots)
 	writeJSON(w, http.StatusOK, struct {
-		Agents    []capabilityAgent    `json:"agents"`
-		Providers []capabilityProvider `json:"providers"`
-		Skills    []skill.Skill        `json:"skills"`
-		Forges    []capabilityForge    `json:"forges"`
+		Agents         []capabilityAgent    `json:"agents"`
+		Providers      []capabilityProvider `json:"providers"`
+		Skills         []skill.Skill        `json:"skills"`
+		Forges         []capabilityForge    `json:"forges"`
+		WorkspaceRoots []string             `json:"workspace_roots"`
 	}{
-		Agents:    agents,
-		Providers: providers,
-		Skills:    skills,
-		Forges:    forges,
+		Agents:         agents,
+		Providers:      providers,
+		Skills:         skills,
+		Forges:         forges,
+		WorkspaceRoots: workspaceRoots,
 	})
 }
 
