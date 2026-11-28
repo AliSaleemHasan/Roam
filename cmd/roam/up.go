@@ -447,7 +447,7 @@ func announceBindLAN(ctx context.Context, pairing *auth.PairingService, stdout, 
 		if err != nil {
 			return err
 		}
-		qrPayload = phoneURL + "/pair?code=" + token
+		qrPayload = phoneURL + "/pair/" + token
 		fmt.Fprintln(stdout, qrPayload)
 	}
 	if err := renderPairingQR(stdout, qrPayload); err != nil {
@@ -465,7 +465,7 @@ func announceUp(ctx context.Context, pairing *auth.PairingService, stdout, stder
 	if err != nil {
 		return err
 	}
-	pairURL := base + "/pair?code=" + token
+	pairURL := base + "/pair/" + token
 	if hint := tailnetReachHint(base); hint != "" {
 		fmt.Fprintln(stdout, hint)
 	}
