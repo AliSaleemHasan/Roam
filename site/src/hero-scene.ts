@@ -33,10 +33,6 @@ function prefersMotion(view: Window): boolean {
   return view.matchMedia('(prefers-reduced-motion: no-preference)').matches;
 }
 
-function contentVisibilitySupported(): boolean {
-  return typeof CSS !== 'undefined' && CSS.supports('content-visibility', 'auto');
-}
-
 function phoneOutline(width: number, height: number, radius: number): THREE.Shape {
   const shape = new THREE.Shape();
   const x = -width / 2;
@@ -474,14 +470,7 @@ function mount(canvas: HTMLCanvasElement, view: Window, doc: Document): void {
   raiseHeader();
 
   const stage = canvas.closest('[data-hero-stage]');
-  if (stage && contentVisibilitySupported()) {
-    stage.addEventListener('contentvisibilityautostatechange', (event) => {
-      if (!('skipped' in event) || typeof event.skipped !== 'boolean') return;
-      offscreen = event.skipped;
-      if (offscreen) stop();
-      else start();
-    });
-  } else if (stage && typeof IntersectionObserver === 'function') {
+  if (stage && typeof IntersectionObserver === 'function') {
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];

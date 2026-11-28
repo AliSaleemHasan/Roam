@@ -1,4 +1,3 @@
-import './styles/landing.css';
 import { mountCopyButtons } from './clipboard';
 import { mountHeroScene } from './hero-scene';
 
