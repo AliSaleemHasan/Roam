@@ -160,6 +160,7 @@ export class RoamWSClient {
   private readonly appliedIds = new Set<number>();
   private reconnectAttempt = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private disconnected = false;
 
   constructor(options: RoamWSClientOptions) {
     this.sessionId = options.sessionId;
@@ -167,11 +168,22 @@ export class RoamWSClient {
   }
 
   connect(): void {
+    this.disconnected = false;
     this.clearReconnectTimer();
     if (this.socket !== null && this.socket.readyState !== WebSocket.CLOSED) {
       return;
     }
     this.openSocket();
+  }
+
+  disconnect(): void {
+    this.disconnected = true;
+    this.clearReconnectTimer();
+    const current = this.socket;
+    this.socket = null;
+    if (current !== null && current.readyState !== WebSocket.CLOSED) {
+      current.close();
+    }
   }
 
   private openSocket(): void {
@@ -235,6 +247,9 @@ export class RoamWSClient {
       return;
     }
     this.socket = null;
+    if (this.disconnected) {
+      return;
+    }
     this.scheduleReconnect();
   }
 
@@ -248,7 +263,7 @@ export class RoamWSClient {
   }
 
   private scheduleReconnect(): void {
-    if (this.reconnectTimer !== null) {
+    if (this.disconnected || this.reconnectTimer !== null) {
       return;
     }
     const shift = Math.min(this.reconnectAttempt, RECONNECT_MAX_SHIFT);
@@ -256,6 +271,9 @@ export class RoamWSClient {
     this.reconnectAttempt += 1;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
+      if (this.disconnected) {
+        return;
+      }
       this.openSocket();
     }, delayMs);
   }

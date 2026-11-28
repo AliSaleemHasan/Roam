@@ -1,8 +1,40 @@
 import type { MeResponse, PairResponse } from "../types/device";
 import type { ProblemDetails } from "../types/problem";
+import type {
+  CapabilitiesResponse,
+  CapabilityAgent,
+  CapabilityProvider,
+  CreateSessionRequest,
+  CreateSessionResponse,
+  PendingPermission,
+  ProjectListResponse,
+  ProjectRecord,
+  SessionCheckpoint,
+  SessionDetailResponse,
+  SessionListResponse,
+  SessionRecord,
+  StopSessionResponse,
+} from "../types/workspace";
 import { rejectUnsafePathId } from "./pathId";
 
-export type { MeResponse, PairResponse, ProblemDetails };
+export type {
+  CapabilitiesResponse,
+  CapabilityAgent,
+  CapabilityProvider,
+  CreateSessionRequest,
+  CreateSessionResponse,
+  MeResponse,
+  PairResponse,
+  PendingPermission,
+  ProblemDetails,
+  ProjectListResponse,
+  ProjectRecord,
+  SessionCheckpoint,
+  SessionDetailResponse,
+  SessionListResponse,
+  SessionRecord,
+  StopSessionResponse,
+};
 
 export class ApiError extends Error {
   readonly problem: ProblemDetails;
@@ -27,19 +59,15 @@ export interface PairRequest {
 
 export interface CreateProjectRequest {
   readonly name: string;
-  readonly root_id: string;
-  readonly init_git: boolean;
+  readonly path?: string;
+  readonly root_id?: string;
+  readonly init_git?: boolean;
 }
 
-export interface ProjectSummary {
-  readonly id: string;
-  readonly name: string;
-  readonly path: string;
-  readonly root_id: string;
-}
+export type ProjectSummary = ProjectRecord;
 
 export interface CreateProjectResponse {
-  readonly project: ProjectSummary;
+  readonly project: ProjectRecord;
 }
 
 export interface AcceptedInput {
@@ -90,6 +118,63 @@ function readOptionalNumber(
   return typeof value === "number" && Number.isFinite(value)
     ? value
     : undefined;
+}
+
+function readOptionalBoolean(
+  record: Record<string, unknown>,
+  field: string,
+): boolean | undefined {
+  const value = record[field];
+  return typeof value === "boolean" ? value : undefined;
+}
+
+function readOptionalStringArray(
+  record: Record<string, unknown>,
+  field: string,
+): readonly string[] {
+  const value = record[field];
+  if (value === undefined || value === null) {
+    return [];
+  }
+  if (!Array.isArray(value)) {
+    throw new Error(
+      `Invalid response payload: expected string array for "${field}"`,
+    );
+  }
+  const items: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "string") {
+      throw new Error(
+        `Invalid response payload: expected string element in "${field}"`,
+      );
+    }
+    items.push(entry);
+  }
+  return items;
+}
+
+function readRequiredArray(
+  record: Record<string, unknown>,
+  field: string,
+): readonly unknown[] {
+  const value = record[field];
+  if (!Array.isArray(value)) {
+    throw new Error(`Invalid response payload: expected array for "${field}"`);
+  }
+  return value;
+}
+
+function readRequiredInteger(
+  record: Record<string, unknown>,
+  field: string,
+): number {
+  const value = record[field];
+  if (typeof value !== "number" || !Number.isInteger(value)) {
+    throw new Error(
+      `Invalid response payload: expected integer for "${field}"`,
+    );
+  }
+  return value;
 }
 
 function generateUuidV4(): string {
@@ -244,21 +329,194 @@ export function sessionInputPath(sessionId: string): string {
   return `/api/v1/sessions/${sessionId}/input`;
 }
 
+function parseCapabilityAgent(data: unknown): CapabilityAgent {
+  if (!isRecord(data)) {
+    throw new Error("Invalid response payload: expected agent object");
+  }
+  const protocol = readOptionalString(data, "protocol");
+  const command = readOptionalString(data, "command");
+  return {
+    id: readRequiredString(data, "id"),
+    ...(protocol !== undefined ? { protocol } : {}),
+    ...(command !== undefined ? { command } : {}),
+    supports_audio: readOptionalBoolean(data, "supports_audio") ?? false,
+  };
+}
+
+function parseCapabilityProvider(data: unknown): CapabilityProvider {
+  if (!isRecord(data)) {
+    throw new Error("Invalid response payload: expected provider object");
+  }
+  const baseUrl = readOptionalString(data, "base_url");
+  return {
+    id: readRequiredString(data, "id"),
+    ...(baseUrl !== undefined ? { base_url: baseUrl } : {}),
+    models: readOptionalStringArray(data, "models"),
+  };
+}
+
+function parseCapabilitiesResponse(data: unknown): CapabilitiesResponse {
+  if (!isRecord(data)) {
+    throw new Error("Invalid response payload: expected object");
+  }
+  return {
+    agents: readRequiredArray(data, "agents").map(parseCapabilityAgent),
+    providers: readRequiredArray(data, "providers").map(
+      parseCapabilityProvider,
+    ),
+    workspace_roots: readOptionalStringArray(data, "workspace_roots"),
+  };
+}
+
+function parseProjectRecord(data: unknown): ProjectRecord {
+  if (!isRecord(data)) {
+    throw new Error("Invalid response payload: expected project object");
+  }
+  const rootId = readOptionalString(data, "root_id");
+  const vcsType = readOptionalString(data, "vcs_type");
+  const forgeType = readOptionalString(data, "forge_type");
+  const forgeRemote = readOptionalString(data, "forge_remote");
+  const updatedAt = readOptionalNumber(data, "updated_at");
+  return {
+    id: readRequiredString(data, "id"),
+    name: readRequiredString(data, "name"),
+    path: readRequiredString(data, "path"),
+    ...(rootId !== undefined ? { root_id: rootId } : {}),
+    ...(vcsType !== undefined ? { vcs_type: vcsType } : {}),
+    ...(forgeType !== undefined ? { forge_type: forgeType } : {}),
+    ...(forgeRemote !== undefined ? { forge_remote: forgeRemote } : {}),
+    ...(updatedAt !== undefined ? { updated_at: updatedAt } : {}),
+  };
+}
+
+function parseProjectListResponse(data: unknown): ProjectListResponse {
+  if (!isRecord(data)) {
+    throw new Error("Invalid response payload: expected object");
+  }
+  return {
+    items: readRequiredArray(data, "items").map(parseProjectRecord),
+    next_cursor: readOptionalString(data, "next_cursor") ?? "",
+  };
+}
+
 function parseCreateProjectResponse(data: unknown): CreateProjectResponse {
   if (!isRecord(data)) {
     throw new Error("Invalid response payload: expected object");
   }
-  const project = data["project"];
-  if (!isRecord(project)) {
-    throw new Error('Invalid response payload: expected object for "project"');
+  return {
+    project: parseProjectRecord(data["project"]),
+  };
+}
+
+function parseSessionRecord(data: unknown): SessionRecord {
+  if (!isRecord(data)) {
+    throw new Error("Invalid response payload: expected session object");
+  }
+  const worktreePath = readOptionalString(data, "worktree_path");
+  const branch = readOptionalString(data, "branch");
+  const nativeSessionId = readOptionalString(data, "native_session_id");
+  const updatedAt = readOptionalNumber(data, "updated_at");
+  return {
+    id: readRequiredString(data, "id"),
+    project_id: readRequiredString(data, "project_id"),
+    agent_id: readRequiredString(data, "agent_id"),
+    model_id: readRequiredString(data, "model_id"),
+    status: readRequiredString(data, "status"),
+    ...(worktreePath !== undefined ? { worktree_path: worktreePath } : {}),
+    ...(branch !== undefined ? { branch } : {}),
+    ...(nativeSessionId !== undefined
+      ? { native_session_id: nativeSessionId }
+      : {}),
+    ...(updatedAt !== undefined ? { updated_at: updatedAt } : {}),
+  };
+}
+
+function parseSessionListResponse(data: unknown): SessionListResponse {
+  if (!isRecord(data)) {
+    throw new Error("Invalid response payload: expected object");
   }
   return {
-    project: {
-      id: readRequiredString(project, "id"),
-      name: readRequiredString(project, "name"),
-      path: readRequiredString(project, "path"),
-      root_id: readRequiredString(project, "root_id"),
-    },
+    items: readRequiredArray(data, "items").map(parseSessionRecord),
+    next_cursor: readOptionalString(data, "next_cursor") ?? "",
+  };
+}
+
+function parseCreateSessionResponse(data: unknown): CreateSessionResponse {
+  if (!isRecord(data)) {
+    throw new Error("Invalid response payload: expected object");
+  }
+  return {
+    session: parseSessionRecord(data["session"]),
+  };
+}
+
+function parseSessionCheckpoint(data: unknown): SessionCheckpoint {
+  if (!isRecord(data)) {
+    throw new Error("Invalid response payload: expected checkpoint object");
+  }
+  const sessionId = readOptionalString(data, "session_id");
+  const nativeSessionId = readOptionalString(data, "native_session_id");
+  const summaryBrief = readOptionalString(data, "summary_brief");
+  const gitHeadSha = readOptionalString(data, "git_head_sha");
+  const failureReason = readOptionalString(data, "failure_reason");
+  const createdAt = readOptionalNumber(data, "created_at");
+  return {
+    id: readRequiredString(data, "id"),
+    step_index: readRequiredInteger(data, "step_index"),
+    ...(sessionId !== undefined ? { session_id: sessionId } : {}),
+    ...(nativeSessionId !== undefined
+      ? { native_session_id: nativeSessionId }
+      : {}),
+    ...(summaryBrief !== undefined ? { summary_brief: summaryBrief } : {}),
+    ...(gitHeadSha !== undefined ? { git_head_sha: gitHeadSha } : {}),
+    ...(failureReason !== undefined ? { failure_reason: failureReason } : {}),
+    ...(createdAt !== undefined ? { created_at: createdAt } : {}),
+  };
+}
+
+function parsePendingPermission(data: unknown): PendingPermission {
+  if (!isRecord(data)) {
+    throw new Error("Invalid response payload: expected permission object");
+  }
+  const toolName = readOptionalString(data, "tool_name");
+  return {
+    id: readRequiredString(data, "id"),
+    ...(toolName !== undefined ? { tool_name: toolName } : {}),
+    status: readRequiredString(data, "status"),
+  };
+}
+
+function parseSessionDetailResponse(data: unknown): SessionDetailResponse {
+  if (!isRecord(data)) {
+    throw new Error("Invalid response payload: expected object");
+  }
+  const rawCheckpoint = data["latest_checkpoint"];
+  const latestCheckpoint =
+    rawCheckpoint === null || rawCheckpoint === undefined
+      ? null
+      : parseSessionCheckpoint(rawCheckpoint);
+  const rawPermissions = data["pending_permissions"];
+  const pendingPermissions =
+    rawPermissions === null || rawPermissions === undefined
+      ? []
+      : readRequiredArray(data, "pending_permissions").map(
+          parsePendingPermission,
+        );
+  return {
+    session: parseSessionRecord(data["session"]),
+    latest_checkpoint: latestCheckpoint,
+    pending_permissions: pendingPermissions,
+  };
+}
+
+function parseStopSessionResponse(data: unknown): StopSessionResponse {
+  if (!isRecord(data)) {
+    throw new Error("Invalid response payload: expected object");
+  }
+  return {
+    session_id: readRequiredString(data, "session_id"),
+    status: readRequiredString(data, "status"),
+    checkpoint_id: readRequiredString(data, "checkpoint_id"),
   };
 }
 
@@ -339,8 +597,42 @@ export async function getMe(): Promise<MeResponse> {
   return apiGet("/api/v1/me", parseMeResponse);
 }
 
+export async function getCapabilities(): Promise<CapabilitiesResponse> {
+  return apiGet("/api/v1/capabilities", parseCapabilitiesResponse);
+}
+
+export async function listProjects(): Promise<ProjectListResponse> {
+  return apiGet("/api/v1/projects", parseProjectListResponse);
+}
+
 export async function createProject(
   request: CreateProjectRequest,
 ): Promise<CreateProjectResponse> {
   return apiPost("/api/v1/projects", request, parseCreateProjectResponse);
+}
+
+export async function listSessions(
+  projectId?: string,
+): Promise<SessionListResponse> {
+  const path =
+    projectId !== undefined && projectId.length > 0
+      ? `/api/v1/sessions?project_id=${encodeURIComponent(projectId)}`
+      : "/api/v1/sessions";
+  return apiGet(path, parseSessionListResponse);
+}
+
+export async function createSession(
+  request: CreateSessionRequest,
+): Promise<CreateSessionResponse> {
+  return apiPost("/api/v1/sessions", request, parseCreateSessionResponse);
+}
+
+export async function getSession(id: string): Promise<SessionDetailResponse> {
+  rejectUnsafePathId(id, () => new Error("Invalid session id"));
+  return apiGet(`/api/v1/sessions/${id}`, parseSessionDetailResponse);
+}
+
+export async function stopSession(id: string): Promise<StopSessionResponse> {
+  rejectUnsafePathId(id, () => new Error("Invalid session id"));
+  return apiPost(`/api/v1/sessions/${id}/stop`, {}, parseStopSessionResponse);
 }
