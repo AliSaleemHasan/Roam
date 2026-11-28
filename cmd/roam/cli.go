@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 )
@@ -10,7 +11,7 @@ var version = "0.1.0-dev"
 type command struct {
 	name    string
 	summary string
-	run     func(args []string, stdout, stderr io.Writer) int
+	run     func(ctx context.Context, args []string, stdout, stderr io.Writer) int
 }
 
 func commands() []command {
@@ -18,22 +19,22 @@ func commands() []command {
 		{
 			name:    "up",
 			summary: "Start the local Roam daemon",
-			run:     stubCommand("up"),
+			run:     runUp,
 		},
 		{
 			name:    "devices",
 			summary: "List or revoke paired devices",
-			run:     stubCommand("devices"),
+			run:     runDevices,
 		},
 		{
 			name:    "provider",
 			summary: "Manage LLM providers",
-			run:     stubCommand("provider"),
+			run:     runProvider,
 		},
 		{
 			name:    "agent",
 			summary: "Manage local coding agents",
-			run:     stubCommand("agent"),
+			run:     runAgent,
 		},
 		{
 			name:    "status",
@@ -43,7 +44,7 @@ func commands() []command {
 		{
 			name:    "version",
 			summary: "Print the Roam version",
-			run: func(_ []string, stdout, _ io.Writer) int {
+			run: func(_ context.Context, _ []string, stdout, _ io.Writer) int {
 				fmt.Fprintf(stdout, "roam %s\n", version)
 				return 0
 			},
@@ -51,15 +52,19 @@ func commands() []command {
 	}
 }
 
-func stubCommand(name string) func(args []string, stdout, stderr io.Writer) int {
-	return func(args []string, stdout, stderr io.Writer) int {
-		if len(args) > 0 && isHelpFlag(args[0]) {
-			fmt.Fprintf(stdout, "Usage: roam %s [flags]\n", name)
-			return 0
-		}
-		fmt.Fprintf(stderr, "roam %s: not implemented yet\n", name)
-		return 1
+func stubCommand(name string) func(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	return func(_ context.Context, args []string, stdout, stderr io.Writer) int {
+		return notImplemented(name, args, stdout, stderr)
 	}
+}
+
+func notImplemented(name string, args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && isHelpFlag(args[0]) {
+		fmt.Fprintf(stdout, "Usage: roam %s [flags]\n", name)
+		return 0
+	}
+	fmt.Fprintf(stderr, "roam %s: not implemented yet\n", name)
+	return 1
 }
 
 func isHelpFlag(arg string) bool {
@@ -75,7 +80,10 @@ func printUsage(w io.Writer, cmds []command) {
 	}
 }
 
-func run(args []string, stdout, stderr io.Writer) int {
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	cmds := commands()
 	if len(args) == 0 || isHelpFlag(args[0]) {
 		printUsage(stdout, cmds)
@@ -85,7 +93,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	name := args[0]
 	for _, c := range cmds {
 		if c.name == name {
-			return c.run(args[1:], stdout, stderr)
+			return c.run(ctx, args[1:], stdout, stderr)
 		}
 	}
 
