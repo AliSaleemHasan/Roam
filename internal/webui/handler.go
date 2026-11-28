@@ -69,7 +69,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.files == nil {
-		http.NotFound(w, r)
+		http.Error(w, "This Roam binary has no web UI. From the repo, run: make build-pwa\nThen start roam up again and open this same URL.\n", http.StatusNotFound)
 		return
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
