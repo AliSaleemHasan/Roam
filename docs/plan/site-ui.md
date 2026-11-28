@@ -24,7 +24,7 @@ Type is the system sans for everything, including the headline. No downloaded fo
 
 ## Layout
 
-Left aligned, one column, about 40rem wide. The hero is the headline. Under that, three commands in one list (download, `roam up`, scan the QR), each with a copy button. Long copy sits in native `<details>`.
+The hero is `100dvh` and edge to edge. The phone sits on the page color, not in a card. The sentence is on the left on a wide screen and under the phone on a narrow one. Commands and disclosures below use space, not horizontal rules.
 
 ```
 Roam                 Overview   Security   Providers
