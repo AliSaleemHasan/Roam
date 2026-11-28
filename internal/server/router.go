@@ -33,6 +33,7 @@ type RouterConfig struct {
 	OwnerLogin            string
 	Pairing               *auth.PairingService
 	AllowedOriginHost     string
+	AllowedOriginHosts    []string
 	MaxJSONBodyBytes      int64
 	MaxMultipartBodyBytes int64
 	MountAPI              func(r chi.Router)
@@ -114,7 +115,7 @@ func NewRouter(cfg RouterConfig) (chi.Router, error) {
 				"valid device cookie required",
 			))
 			authed.Use(wrapAuthMiddleware(
-				auth.OriginMiddleware(cfg.AllowedOriginHost),
+				originMiddleware(cfg.AllowedOriginHost, cfg.AllowedOriginHosts),
 				"FORBIDDEN",
 				"origin not allowed",
 			))
@@ -129,6 +130,19 @@ func NewRouter(cfg RouterConfig) (chi.Router, error) {
 	})
 
 	return r, nil
+}
+
+func originMiddleware(allowedHost string, allowedHosts []string) func(http.Handler) http.Handler {
+	hosts := make([]string, 0, len(allowedHosts)+1)
+	if host := strings.TrimSpace(allowedHost); host != "" {
+		hosts = append(hosts, host)
+	}
+	for _, host := range allowedHosts {
+		if host = strings.TrimSpace(host); host != "" {
+			hosts = append(hosts, host)
+		}
+	}
+	return auth.OriginMiddleware(hosts...)
 }
 
 func recovererMiddleware(next http.Handler) http.Handler {

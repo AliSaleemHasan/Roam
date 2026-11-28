@@ -29,12 +29,13 @@ var (
 
 // WSHubConfig is the process boundary for GET /ws.
 type WSHubConfig struct {
-	Store             store.Store
-	Engine            *session.SessionEngine
-	WhoIs             transport.WhoIsClient
-	OwnerLogin        string
-	Pairing           *auth.PairingService
-	AllowedOriginHost string
+	Store              store.Store
+	Engine             *session.SessionEngine
+	WhoIs              transport.WhoIsClient
+	OwnerLogin         string
+	Pairing            *auth.PairingService
+	AllowedOriginHost  string
+	AllowedOriginHosts []string
 }
 
 // WSHub is the session websocket fan-out.
@@ -99,7 +100,7 @@ func (h *WSHub) upgradeHandler() http.Handler {
 		})
 	}
 	var next http.Handler = http.HandlerFunc(h.serveAuthorized)
-	next = auth.OriginMiddleware(h.cfg.AllowedOriginHost)(next)
+	next = originMiddleware(h.cfg.AllowedOriginHost, h.cfg.AllowedOriginHosts)(next)
 	next = h.cfg.Pairing.RequireDeviceCookie(next)
 	next = auth.WhoIsMiddleware(h.cfg.WhoIs, h.cfg.OwnerLogin)(next)
 	return next
