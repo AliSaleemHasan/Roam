@@ -464,11 +464,21 @@ func announceUp(ctx context.Context, pairing *auth.PairingService, stdout, stder
 		return err
 	}
 	pairURL := base + "/pair?code=" + token
+	if hint := tailnetReachHint(base); hint != "" {
+		fmt.Fprintln(stdout, hint)
+	}
 	fmt.Fprintln(stdout, pairURL)
 	if err := renderPairingQR(stdout, pairURL); err != nil {
 		writeUpPartError(stderr, "qr", err)
 	}
 	return nil
+}
+
+func tailnetReachHint(base string) string {
+	if !strings.Contains(base, ".ts.net") {
+		return ""
+	}
+	return "On the phone, install Tailscale, sign in as the same user, and turn the VPN on. The name does not resolve until that VPN is connected. Then scan the QR. If the phone is only on the same Wi-Fi, stop and run: roam up --lan --bind-lan"
 }
 
 func absoluteBase(scheme, hostport string) (string, error) {

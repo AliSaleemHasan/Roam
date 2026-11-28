@@ -25,6 +25,18 @@ func TestTailnetListenAddrUsesCertDomain(t *testing.T) {
 	}
 }
 
+func TestTailnetReachHintNamesPhoneVPN(t *testing.T) {
+	hint := tailnetReachHint("https://roam.example.ts.net")
+	for _, part := range []string{"Tailscale", "VPN", "same user", "roam up --lan --bind-lan"} {
+		if !strings.Contains(hint, part) {
+			t.Fatalf("hint %q missing %q", hint, part)
+		}
+	}
+	if tailnetReachHint("http://127.0.0.1:7420") != "" {
+		t.Fatal("LAN base should not get the tailnet hint")
+	}
+}
+
 func TestTailnetListenAddrKeepsExplicitHost(t *testing.T) {
 	got := tailnetListenAddr("127.0.0.1:7420", []string{"roam.example.ts.net"})
 	if got != "127.0.0.1:7420" {
