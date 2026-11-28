@@ -1,5 +1,8 @@
 import { useEffect, useRef, type ReactElement } from "react";
 import type { PairResponse } from "../types/device";
+import { ProjectsPanel } from "./ProjectsPanel";
+import { SessionsPanel } from "./SessionsPanel";
+import { useWorkspaceData } from "./useWorkspaceData";
 
 export type ShellSection = "sessions" | "projects" | "device";
 
@@ -34,6 +37,7 @@ export function HomePage({
 }: HomePageProps): ReactElement {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const meta = SECTION_META[section];
+  const workspace = useWorkspaceData();
 
   useEffect(() => {
     document.title = `${meta.title} — Roam`;
@@ -61,6 +65,12 @@ export function HomePage({
           </span>
         </div>
         <p className="text-sm text-fg-muted">{meta.subtitle}</p>
+        {section !== "device" ? (
+          <p className="text-xs text-fg-muted">
+            Connected as{" "}
+            <span className="font-mono text-fg">{device.tailscale_user}</span>.
+          </p>
+        ) : null}
       </header>
 
       {section === "device" ? (
@@ -92,18 +102,24 @@ export function HomePage({
             )}
           </dl>
         </div>
+      ) : section === "projects" ? (
+        <ProjectsPanel
+          workspaceRoots={workspace.capabilities?.workspace_roots ?? []}
+          projects={workspace.projects}
+          loading={workspace.loading}
+          error={workspace.error}
+          onAddProject={workspace.addProject}
+        />
       ) : (
-        <div className="rounded-2xl border border-border bg-surface p-6 text-center">
-          <p className="text-base font-medium text-fg">
-            {section === "sessions"
-              ? "No active sessions yet"
-              : "No projects loaded yet"}
-          </p>
-          <p className="mt-1 text-sm text-fg-muted">
-            Connected as{" "}
-            <span className="font-mono text-fg">{device.tailscale_user}</span>.
-          </p>
-        </div>
+        <SessionsPanel
+          capabilities={workspace.capabilities}
+          projects={workspace.projects}
+          sessions={workspace.sessions}
+          loading={workspace.loading}
+          error={workspace.error}
+          onStartSession={workspace.startSession}
+          onEndSession={workspace.endSession}
+        />
       )}
     </section>
   );
