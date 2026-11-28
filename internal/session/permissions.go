@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/AliSaleemHasan/roam/internal/agent"
 	"github.com/AliSaleemHasan/roam/internal/store"
@@ -55,6 +56,17 @@ func (e *SessionEngine) persistPermissionPrompt(ctx context.Context, sessionID s
 		PayloadJSON: string(payload),
 		Status:      permissionPromptPending,
 	})
+}
+
+func (e *SessionEngine) permissionRowExists(ctx context.Context, sessionID, permID string) bool {
+	if e.cfg.Store == nil || strings.TrimSpace(permID) == "" {
+		return false
+	}
+	prompt, err := e.cfg.Store.GetPermissionPrompt(ctx, permID)
+	if err != nil {
+		return false
+	}
+	return prompt.SessionID == sessionID
 }
 
 // ResolvePermission delivers decision to the waiting agent once.

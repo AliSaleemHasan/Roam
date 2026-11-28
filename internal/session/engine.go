@@ -461,9 +461,16 @@ func (e *SessionEngine) handleAgentEvent(ms *managedSession, ev agent.AgentEvent
 		}
 	}
 
-	if ev.Type == agent.EventPermission && ev.Permission != nil && ev.Permission.ID != "" {
-		if err := e.persistPermissionPrompt(ctx, ms.id, *ev.Permission); err != nil {
+	if ev.Type == agent.EventPermission {
+		if ev.Permission == nil || strings.TrimSpace(ev.Permission.ID) == "" {
+			e.failUnstoredPermission(ctx, ms, errors.New("session: permission id is required"))
 			return
+		}
+		if err := e.persistPermissionPrompt(ctx, ms.id, *ev.Permission); err != nil {
+			if !e.permissionRowExists(ctx, ms.id, ev.Permission.ID) {
+				e.failUnstoredPermission(ctx, ms, err)
+				return
+			}
 		}
 	}
 
@@ -481,6 +488,24 @@ func (e *SessionEngine) handleAgentEvent(ms *managedSession, ev agent.AgentEvent
 	}
 	err := e.transitionState(ctx, ms, targetState)
 	if err != nil && !errors.Is(err, ErrInvalidTransition) && ev.Type == agent.EventError && ev.Error != nil && isRecoverableFailure(ev.Error.Kind) {
+		ms.noteStopCheckpointErr(err)
+	}
+}
+
+func (e *SessionEngine) failUnstoredPermission(ctx context.Context, ms *managedSession, cause error) {
+	if cause == nil {
+		cause = errors.New("session: permission was not stored")
+	}
+	ev := agent.AgentEvent{
+		Type:      agent.EventError,
+		SessionID: ms.id,
+		Error: &agent.AgentError{
+			Kind:    agent.ErrorProtocol,
+			Message: cause.Error(),
+		},
+	}
+	e.publishLive(ctx, ms, string(agent.EventError), encodeEventPayload(ev), ev)
+	if err := e.transitionState(ctx, ms, agent.StateFailed); err != nil && !errors.Is(err, ErrInvalidTransition) {
 		ms.noteStopCheckpointErr(err)
 	}
 }
