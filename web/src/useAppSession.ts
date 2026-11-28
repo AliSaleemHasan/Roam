@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { getMe } from "./api/client";
 import type { ShellSection } from "./pages/HomePage";
+import { readPairPath } from "./pages/pairPath";
 import type { MeResponse, PairResponse } from "./types/device";
 
 export type AppSessionState =
@@ -53,7 +54,7 @@ function clearMeCache(): void {
 }
 
 function isPairPathname(pathname: string): boolean {
-  return pathname === "/pair" || pathname === "/pair/";
+  return readPairPath(pathname) !== null;
 }
 
 function sectionFromPathname(pathname: string): ShellSection {
