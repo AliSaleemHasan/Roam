@@ -6,7 +6,7 @@ This note does not replace `docs/plan/plan.md`.
 
 ## What changes
 
-The landing opens with a draggable scene: a phone whose screen is a session, cabled to a stack of work on the machine. The headline beside it is one short sentence. People who want the architecture open a disclosure, or follow Security and Providers.
+The first screen is the page itself: a full-viewport phone you can drag, with one short sentence on it. There is no framed illustration and no stack of rules. People who want the architecture open a disclosure, or follow Security and Providers.
 
 Security and Providers keep every documented fact and every YAML sample. They lose the uppercase badges and the repeated card grid.
 

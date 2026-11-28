@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export const YAW_PER_PIXEL = -0.008;
 
@@ -33,40 +32,54 @@ function contentVisibilitySupported(): boolean {
   return typeof CSS !== 'undefined' && CSS.supports('content-visibility', 'auto');
 }
 
+function phoneOutline(width: number, height: number, radius: number): THREE.Shape {
+  const shape = new THREE.Shape();
+  const x = -width / 2;
+  const y = -height / 2;
+  shape.moveTo(x + radius, y);
+  shape.lineTo(x + width - radius, y);
+  shape.absarc(x + width - radius, y + radius, radius, -Math.PI / 2, 0, false);
+  shape.lineTo(x + width, y + height - radius);
+  shape.absarc(x + width - radius, y + height - radius, radius, 0, Math.PI / 2, false);
+  shape.lineTo(x + radius, y + height);
+  shape.absarc(x + radius, y + height - radius, radius, Math.PI / 2, Math.PI, false);
+  shape.lineTo(x, y + radius);
+  shape.absarc(x + radius, y + radius, radius, Math.PI, Math.PI * 1.5, false);
+  return shape;
+}
+
 function drawSession(ctx: CanvasRenderingContext2D, width: number, height: number): void {
-  ctx.fillStyle = '#f6f6f6';
+  ctx.clearRect(0, 0, width, height);
+  const radius = width * 0.14;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, width, height, radius);
+  ctx.clip();
+  ctx.fillStyle = '#f4f4f4';
   ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = '#1a1a1a';
-  ctx.font = '600 54px sans-serif';
-  ctx.fillText('session', 56, 140);
-  ctx.fillStyle = '#5a5a5a';
-  ctx.font = '36px sans-serif';
-  ctx.fillText('12 min', 56, 200);
+  ctx.beginPath();
+  ctx.roundRect(width * 0.36, height * 0.028, width * 0.28, height * 0.012, 24);
+  ctx.fill();
+  ctx.font = `600 ${Math.round(width * 0.072)}px sans-serif`;
+  ctx.fillText('Session', width * 0.1, height * 0.16);
+  ctx.fillStyle = '#5c5c5c';
+  ctx.font = `${Math.round(width * 0.04)}px sans-serif`;
+  ctx.fillText('On this machine', width * 0.1, height * 0.205);
   ctx.fillStyle = '#1a1a1a';
-  ctx.font = '40px ui-monospace, monospace';
-  const lines = ['+ checkpoint', '+ engine.go', '− token limit', '  waiting'];
-  lines.forEach((line, index) => {
-    ctx.fillText(line, 56, 320 + index * 72);
-  });
+  ctx.font = `${Math.round(width * 0.046)}px ui-monospace, monospace`;
+  ctx.fillText('checkpoint', width * 0.1, height * 0.34);
+  ctx.fillText('engine.go', width * 0.1, height * 0.4);
+  const buttonWidth = width * 0.78;
+  const buttonHeight = height * 0.068;
+  const buttonX = (width - buttonWidth) / 2;
+  const buttonY = height * 0.78;
   ctx.fillStyle = '#1a1a1a';
   ctx.beginPath();
-  ctx.roundRect(56, height - 220, width - 112, 110, 18);
+  ctx.roundRect(buttonX, buttonY, buttonWidth, buttonHeight, 18);
   ctx.fill();
-  ctx.fillStyle = '#f6f6f6';
-  ctx.font = '600 46px sans-serif';
-  ctx.fillText('Allow', 78, height - 150);
-}
-
-interface Palette {
-  body: number;
-  plate: number;
-  cable: number;
-  shadow: number;
-}
-
-function paletteFor(dark: boolean): Palette {
-  if (dark) return { body: 0xe6e6e6, plate: 0xcfcfcf, cable: 0xf4f4f4, shadow: 0.4 };
-  return { body: 0x1c1c1c, plate: 0x3a3a3a, cable: 0x1a1a1a, shadow: 0.18 };
+  ctx.fillStyle = '#f4f4f4';
+  ctx.font = `600 ${Math.round(width * 0.048)}px sans-serif`;
+  ctx.fillText('Allow', buttonX + buttonWidth * 0.1, buttonY + buttonHeight * 0.64);
 }
 
 export function mountHeroScene(doc: Document): void {
@@ -93,12 +106,12 @@ function mount(canvas: HTMLCanvasElement, view: Window, doc: Document): void {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
-  camera.position.set(0, 0.28, 4.05);
-  camera.lookAt(0.06, 0.02, 0);
+  const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 30);
+  camera.position.set(0, 0.05, 4.7);
+  camera.lookAt(0.25, 0, 0);
 
-  const key = new THREE.DirectionalLight(0xffffff, 2.4);
-  key.position.set(1.1, 6.4, 3.6);
+  const key = new THREE.DirectionalLight(0xffffff, 2.6);
+  key.position.set(0.8, 7.2, 4.2);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.camera.near = 0.5;
@@ -116,111 +129,89 @@ function mount(canvas: HTMLCanvasElement, view: Window, doc: Document): void {
   rim.position.set(0.2, 2.2, -3.4);
   scene.add(rim);
 
+  const anchor = new THREE.Group();
+  scene.add(anchor);
   const rig = new THREE.Group();
-  scene.add(rig);
+  anchor.add(rig);
 
   const screenCanvas = doc.createElement('canvas');
-  screenCanvas.width = 512;
-  screenCanvas.height = 980;
+  screenCanvas.width = 1024;
+  screenCanvas.height = 2100;
   const screenCtx = screenCanvas.getContext('2d');
   if (screenCtx) drawSession(screenCtx, screenCanvas.width, screenCanvas.height);
   const screenTexture = new THREE.CanvasTexture(screenCanvas);
   screenTexture.colorSpace = THREE.SRGBColorSpace;
   screenTexture.anisotropy = 8;
 
-  const phoneW = 0.68;
-  const phoneH = 1.44;
-  const phoneD = 0.078;
-  const phone = new THREE.Group();
-  phone.position.set(-0.64, 0.06, 0);
+  const phoneWidth = 0.78;
+  const phoneHeight = 1.64;
+  const bodyGeo = new THREE.ExtrudeGeometry(phoneOutline(phoneWidth, phoneHeight, 0.14), {
+    depth: 0.05,
+    bevelEnabled: true,
+    bevelThickness: 0.008,
+    bevelSize: 0.008,
+    bevelSegments: 3,
+    curveSegments: 12,
+  });
+  bodyGeo.center();
   const body = new THREE.Mesh(
-    new RoundedBoxGeometry(phoneW, phoneH, phoneD, 4, 0.03),
-    new THREE.MeshStandardMaterial({ color: 0x1c1c1c, metalness: 0.72, roughness: 0.32 }),
+    bodyGeo,
+    new THREE.MeshPhysicalMaterial({
+      color: 0x161616,
+      metalness: 0.86,
+      roughness: 0.26,
+      clearcoat: 0.4,
+      clearcoatRoughness: 0.35,
+    }),
   );
   body.castShadow = true;
-  phone.add(body);
+  rig.add(body);
+
   const screen = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.58, 1.22),
-    new THREE.MeshBasicMaterial({ map: screenTexture, toneMapped: false }),
+    new THREE.PlaneGeometry(0.7, 1.52),
+    new THREE.MeshBasicMaterial({ map: screenTexture, transparent: true, toneMapped: false }),
   );
-  screen.position.z = phoneD / 2 + 0.001;
-  phone.add(screen);
-  const speaker = new THREE.Mesh(
-    new RoundedBoxGeometry(0.14, 0.018, 0.006, 2, 0.006),
-    new THREE.MeshStandardMaterial({ color: 0x2a2a2a, metalness: 0.4, roughness: 0.5 }),
-  );
-  speaker.position.set(0, phoneH / 2 - 0.09, phoneD / 2 + 0.001);
-  phone.add(speaker);
-  rig.add(phone);
-
-  const plateW = 1.02;
-  const plateH = 0.052;
-  const plateD = 0.66;
-  const plateGeo = new RoundedBoxGeometry(plateW, plateH, plateD, 2, 0.012);
-  const plates: import('three').Mesh[] = [];
-  const stackX = 0.78;
-  const stackBase = -0.16;
-  for (let index = 0; index < 5; index += 1) {
-    const plate = new THREE.Mesh(
-      plateGeo,
-      new THREE.MeshStandardMaterial({ color: 0x3a3a3a, metalness: 0.45, roughness: 0.42 }),
-    );
-    plate.position.set(stackX - index * 0.015, stackBase + index * 0.072, index * 0.01);
-    plate.scale.x = 1 - index * 0.035;
-    plate.castShadow = true;
-    plate.receiveShadow = true;
-    plates.push(plate);
-    rig.add(plate);
-  }
-
-  const top = plates[4];
-  const cable = new THREE.Mesh(
-    new THREE.TubeGeometry(
-      new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(phone.position.x + phoneW / 2, phone.position.y, 0.02),
-        new THREE.Vector3(0.08, -0.08, 0.08),
-        new THREE.Vector3(stackX - plateW / 2, top ? top.position.y : 0, 0.02),
-      ),
-      48,
-      0.016,
-      8,
-      false,
-    ),
-    new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.35, roughness: 0.4 }),
-  );
-  cable.castShadow = true;
-  rig.add(cable);
+  screen.position.z = 0.04;
+  rig.add(screen);
 
   const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(8, 8),
-    new THREE.ShadowMaterial({ opacity: 0.18 }),
+    new THREE.PlaneGeometry(6, 6),
+    new THREE.ShadowMaterial({ opacity: 0.16 }),
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = -0.86;
+  shadow.position.y = -0.9;
   shadow.receiveShadow = true;
-  scene.add(shadow);
+  anchor.add(shadow);
 
   const bodyMat = body.material;
-  const cableMat = cable.material;
-  const speakerMat = speaker.material;
-  if (!(bodyMat instanceof THREE.MeshStandardMaterial)) return;
-  if (!(cableMat instanceof THREE.MeshStandardMaterial)) return;
-  if (!(speakerMat instanceof THREE.MeshStandardMaterial)) return;
-  const plateMats = plates.map((plate) => plate.material).filter((material) => material instanceof THREE.MeshStandardMaterial);
   const shadowMat = shadow.material;
+  if (!(bodyMat instanceof THREE.MeshPhysicalMaterial)) return;
   if (!(shadowMat instanceof THREE.ShadowMaterial)) return;
 
   const applyPalette = (dark: boolean): void => {
-    const palette = paletteFor(dark);
-    bodyMat.color.setHex(palette.body);
-    speakerMat.color.setHex(dark ? 0xbdbdbd : 0x2a2a2a);
-    cableMat.color.setHex(palette.cable);
-    for (const material of plateMats) material.color.setHex(palette.plate);
-    shadowMat.opacity = palette.shadow;
+    bodyMat.color.setHex(dark ? 0xe7e7e7 : 0x161616);
+    bodyMat.metalness = dark ? 0.35 : 0.86;
+    bodyMat.roughness = dark ? 0.42 : 0.26;
+    shadowMat.opacity = dark ? 0.35 : 0.14;
   };
 
-  let yaw = -0.58;
-  let pitch = -0.16;
+  const frameCamera = (width: number, height: number): void => {
+    const aspect = width / Math.max(height, 1);
+    camera.aspect = aspect;
+    if (aspect < 0.92) {
+      anchor.position.set(0, 0.45, 0);
+      camera.position.set(0, 0, 7.2);
+      camera.lookAt(0, 0, 0);
+    } else {
+      anchor.position.set(0.85, 0, 0);
+      camera.position.set(0, 0.04, 4.35);
+      camera.lookAt(0.28, 0, 0);
+    }
+    camera.updateProjectionMatrix();
+  };
+
+  let yaw = -0.38;
+  let pitch = -0.06;
   let yawVelocity = 0;
   let pitchVelocity = 0;
   let dragging = false;
@@ -242,8 +233,7 @@ function mount(canvas: HTMLCanvasElement, view: Window, doc: Document): void {
     const height = Math.max(1, rect.height);
     renderer.setPixelRatio(Math.min(view.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+    frameCamera(width, height);
   };
 
   const render = (): void => {
@@ -379,7 +369,16 @@ function mount(canvas: HTMLCanvasElement, view: Window, doc: Document): void {
     observer.observe(canvas);
   }
 
-  const stage = canvas.parentElement;
+  const header = doc.querySelector('.surface-header');
+  const raiseHeader = (): void => {
+    if (!(header instanceof HTMLElement)) return;
+    if (view.scrollY > 8) header.setAttribute('data-raised', 'true');
+    else header.removeAttribute('data-raised');
+  };
+  view.addEventListener('scroll', raiseHeader, { passive: true });
+  raiseHeader();
+
+  const stage = canvas.closest('[data-hero-stage]');
   if (stage && contentVisibilitySupported()) {
     stage.addEventListener('contentvisibilityautostatechange', (event) => {
       if (!('skipped' in event) || typeof event.skipped !== 'boolean') return;
