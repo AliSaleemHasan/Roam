@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -300,6 +301,9 @@ func TestPairingService_PairSuccessSetsSecureCookieAndBurnsToken(t *testing.T) {
 	if reuseRec.Code != http.StatusUnauthorized {
 		t.Fatalf("reused token status = %d, want %d", reuseRec.Code, http.StatusUnauthorized)
 	}
+	if !strings.Contains(reuseRec.Body.String(), "already used") {
+		t.Fatalf("reused token body = %q", reuseRec.Body.String())
+	}
 }
 
 func TestPairingService_RejectsExpiredToken(t *testing.T) {
@@ -326,6 +330,9 @@ func TestPairingService_RejectsExpiredToken(t *testing.T) {
 	svc.HandlePair(rec, newPairRequest(t, token, "Late Phone", "alice@example.com"))
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("expired token status = %d, want %d", rec.Code, http.StatusUnauthorized)
+	}
+	if !strings.Contains(rec.Body.String(), "5 minutes") {
+		t.Fatalf("expired token body = %q", rec.Body.String())
 	}
 }
 

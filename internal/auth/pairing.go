@@ -155,13 +155,13 @@ func (s *PairingService) HandlePair(w http.ResponseWriter, r *http.Request) {
 
 	code := strings.TrimSpace(req.Code)
 	if code == "" {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		http.Error(w, "This link has no pairing code. In the roam up terminal, open the https line that contains /pair?code= or scan that QR.", http.StatusUnauthorized)
 		return
 	}
 
 	if err := s.store.ConsumePairingToken(r.Context(), hashSecret(code)); err != nil {
 		if errors.Is(err, store.ErrTokenInvalid) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			http.Error(w, "This pairing code is expired or already used. It lasts 5 minutes and works once. Run roam up again and open the new link once. Refreshing this page uses it up.", http.StatusUnauthorized)
 			return
 		}
 		http.Error(w, "internal server error", http.StatusInternalServerError)
