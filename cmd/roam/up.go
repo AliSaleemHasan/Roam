@@ -59,10 +59,13 @@ func runUp(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	opts, err := parseUpArgs(args, stderr)
+	opts, err, printed := parseUpArgs(args, stderr)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
+		}
+		if !printed {
+			writeUpError(stderr, err)
 		}
 		return 2
 	}
@@ -70,13 +73,13 @@ func runUp(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		if errors.Is(err, context.Canceled) {
 			return 0
 		}
-		fmt.Fprintf(stderr, "roam up: %v\n", err)
+		writeUpError(stderr, err)
 		return 1
 	}
 	return 0
 }
 
-func parseUpArgs(args []string, stderr io.Writer) (upOptions, error) {
+func parseUpArgs(args []string, stderr io.Writer) (upOptions, error, bool) {
 	fs := flag.NewFlagSet("up", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var opts upOptions
@@ -93,21 +96,18 @@ func parseUpArgs(args []string, stderr io.Writer) (upOptions, error) {
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
-		return upOptions{}, err
+		return upOptions{}, err, true
 	}
 	if len(fs.Args()) > 0 {
-		fmt.Fprintf(stderr, "roam up: unexpected argument %q\n", fs.Arg(0))
-		return upOptions{}, errors.New("unexpected argument")
+		return upOptions{}, fmt.Errorf("unexpected argument %q", fs.Arg(0)), false
 	}
 	if opts.bindLAN && !opts.lan {
-		fmt.Fprintln(stderr, "roam up: --bind-lan requires --lan")
-		return upOptions{}, errors.New("--bind-lan requires --lan")
+		return upOptions{}, errors.New("--bind-lan requires --lan"), false
 	}
 	if strings.TrimSpace(opts.addr) != "" && !opts.lan {
-		fmt.Fprintln(stderr, "roam up: --addr requires --lan")
-		return upOptions{}, errors.New("--addr requires --lan")
+		return upOptions{}, errors.New("--addr requires --lan"), false
 	}
-	return opts, nil
+	return opts, nil, false
 }
 
 func resolveConfigDir(explicit string) (string, error) {
@@ -277,7 +277,7 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 	} else {
 		base, err := absoluteBase(scheme, hostport)
 		if err != nil {
-			fmt.Fprintf(stderr, "roam up: %v\n", err)
+			writeUpError(stderr, err)
 		} else if err := announceUp(sigCtx, pairing, stdout, stderr, base, opts.noPair); err != nil {
 			return err
 		}
@@ -328,7 +328,7 @@ func listenUp(ctx context.Context, opts upOptions, cfgDir string, st *store.SQLi
 			fmt.Fprintln(stdout, "Tailscale login required — open this URL:")
 			fmt.Fprintln(stdout, url)
 			if qrErr := renderPairingQR(stdout, url); qrErr != nil {
-				fmt.Fprintf(stderr, "roam up: qr: %v\n", qrErr)
+				writeUpPartError(stderr, "qr", qrErr)
 			}
 		},
 	})
@@ -442,7 +442,7 @@ func announceBindLAN(ctx context.Context, pairing *auth.PairingService, stdout, 
 		fmt.Fprintln(stdout, phoneURL+"/pair?code="+token)
 	}
 	if err := renderPairingQR(stdout, phoneURL); err != nil {
-		fmt.Fprintf(stderr, "roam up: qr: %v\n", err)
+		writeUpPartError(stderr, "qr", err)
 	}
 	return nil
 }
@@ -459,7 +459,7 @@ func announceUp(ctx context.Context, pairing *auth.PairingService, stdout, stder
 	pairURL := base + "/pair?code=" + token
 	fmt.Fprintln(stdout, pairURL)
 	if err := renderPairingQR(stdout, pairURL); err != nil {
-		fmt.Fprintf(stderr, "roam up: qr: %v\n", err)
+		writeUpPartError(stderr, "qr", err)
 	}
 	return nil
 }
@@ -577,7 +577,7 @@ func startDiscovery(ctx context.Context, stderr io.Writer, cfgDir string, roots 
 		})
 		if err != nil || cache == nil {
 			if err != nil && ctx.Err() == nil {
-				fmt.Fprintf(stderr, "roam up: discovery: %v\n", err)
+				writeUpPartError(stderr, "discovery", err)
 			}
 			return
 		}
