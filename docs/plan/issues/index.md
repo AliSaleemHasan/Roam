@@ -1,15 +1,15 @@
 # Issue index
 
 Project: Roam
-Issues: 49  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048
+Issues: 53  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051
 
 ## Layers
 
 | layer | issues |
 |---|---|
-| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048 |
-| 1 | issue-002, issue-043, issue-046, issue-049 |
-| 2 | issue-003, issue-006, issue-008, issue-011, issue-036 |
+| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051 |
+| 1 | issue-002, issue-043, issue-046, issue-049, issue-052 |
+| 2 | issue-003, issue-006, issue-008, issue-011, issue-036, issue-053 |
 | 3 | issue-004, issue-007, issue-009, issue-012, issue-037 |
 | 4 | issue-005, issue-010, issue-013 |
 | 5 | issue-014, issue-015 |
@@ -94,6 +94,9 @@ flowchart TB
   issue-045 --> issue-046
   issue-047 --> issue-049
   issue-048 --> issue-049
+  issue-051 --> issue-052
+  issue-050 --> issue-053
+  issue-052 --> issue-053
 ```
 
 ## Issues
@@ -149,3 +152,7 @@ flowchart TB
 | issue-047 | — | `issue/issue-047` | Allow non-Secure device cookie in --lan HTTP mode and update pairing copy | api | — | [issue-047.md](./issue-047.md) |
 | issue-048 | — | `issue/issue-048` | Fix /api/v1/me paired_at number parsing, session fallback, and manual code entry | ui | — | [issue-048.md](./issue-048.md) |
 | issue-049 | — | `issue/issue-049` | Rebuild embedded PWA and add full cookie-jar pairing E2E tests | test | issue-047, issue-048 | [issue-049.md](./issue-049.md) |
+| issue-050 | — | `issue/issue-050` | Expose workspace_roots in /api/v1/capabilities | api | — | [issue-050.md](./issue-050.md) |
+| issue-051 | — | `issue/issue-051` | Add typed workspace REST client helpers and RoamWSClient.disconnect() | ui | — | [issue-051.md](./issue-051.md) |
+| issue-052 | — | `issue/issue-052` | Wire Projects and Sessions workspace UI into HomePage | ui | issue-051 | [issue-052.md](./issue-052.md) |
+| issue-053 | — | `issue/issue-053` | Rebuild embedded PWA and add phone session E2E verification | test | issue-050, issue-052 | [issue-053.md](./issue-053.md) |
