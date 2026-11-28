@@ -108,19 +108,16 @@ func TestUpLANBindLANPrintsLaptopAndPhoneURLs(t *testing.T) {
 		}
 	})
 
-	out, err := rc.waitUntil(deadline, func(s string) bool {
-		phone := phoneURLPattern.FindStringSubmatch(s)
-		if phone == nil || !laptopPortPattern.MatchString(s) {
-			return false
-		}
-		return pairingCode(s, phone[1]) != ""
-	})
-	if err != nil {
+	out, err := rc.waitUntil(deadline, lanPairOutputReady)
+	phone := phoneURLPattern.FindStringSubmatch(out)
+	if phone == nil || !laptopPortPattern.MatchString(out) {
 		failMissingPhoneQR(t, rc.output(), err)
+	}
+	if strings.Contains(out, phone[1]+"/pair?code=") {
+		t.Fatalf("startup text has %s/pair?code=, want %s/pair/<token>\n%s", phone[1], phone[1], out)
 	}
 
 	laptopPort := laptopPortPattern.FindStringSubmatch(out)
-	phone := phoneURLPattern.FindStringSubmatch(out)
 	if laptopPort == nil || phone == nil {
 		t.Fatalf("startup text missing Laptop: http://127.0.0.1:<port> and Phone: http://<lan-ip>:<port>\n%s", out)
 	}
@@ -134,9 +131,15 @@ func TestUpLANBindLANPrintsLaptopAndPhoneURLs(t *testing.T) {
 	}
 	code := pairingCode(out, phoneURL)
 	if code == "" {
-		t.Fatalf("startup text missing %s/pair?code=<token>\n%s", phoneURL, out)
+		if err != nil {
+			failMissingPhoneQR(t, rc.output(), err)
+		}
+		t.Fatalf("startup text missing %s/pair/<token>\n%s", phoneURL, out)
 	}
-	pairURL := phoneURL + "/pair?code=" + code
+	if err != nil {
+		t.Fatalf("roam up --lan --bind-lan printed %s/pair/%s but exited before the phone URL stayed reachable: %v\n%s", phoneURL, code, err, out)
+	}
+	pairURL := phoneURL + "/pair/" + code
 	phoneArt, artErr := renderedQR(pairURL)
 	if artErr != nil {
 		t.Fatalf("phone QR: %v", artErr)
@@ -145,7 +148,7 @@ func TestUpLANBindLANPrintsLaptopAndPhoneURLs(t *testing.T) {
 		t.Fatalf("process did not print a QR whose payload is the pairing URL %s\n%s", pairURL, out)
 	}
 	if bareArt, bareErr := renderedQR(phoneURL); bareErr == nil && strings.Contains(out, bareArt) && bareArt != phoneArt {
-		t.Fatalf("QR payload is the site without ?code=, want %s", pairURL)
+		t.Fatalf("QR payload is the bare phone URL %s, want %s", phoneURL, pairURL)
 	}
 	if laptopArt, laptopErr := renderedQR(laptopURL); laptopErr == nil && laptopArt == phoneArt {
 		t.Fatalf("QR payload %s is the laptop URL, want the pairing URL", pairURL)
@@ -284,8 +287,8 @@ func failMissingPhoneQR(t *testing.T, out string, err error) {
 		laptopURL := "http://127.0.0.1:" + laptop[1]
 		phoneArt, phoneErr := renderedQR(phone[1])
 		laptopArt, laptopErr := renderedQR(laptopURL)
-		phonePrinted := phoneErr == nil && strings.Contains(phoneArt, "██") && strings.Contains(out, phoneArt)
-		laptopPrinted := laptopErr == nil && strings.Contains(laptopArt, "██") && strings.Contains(out, laptopArt)
+		phonePrinted := phoneErr == nil && strings.Contains(out, phoneArt)
+		laptopPrinted := laptopErr == nil && strings.Contains(out, laptopArt)
 		if laptopPrinted && !phonePrinted {
 			t.Fatalf("QR payload is the laptop URL %s, want the phone URL %s: %v\n%s", laptopURL, phone[1], err, out)
 		}
@@ -309,39 +312,75 @@ func renderedQR(payload string) (string, error) {
 	return art, nil
 }
 
+func lanPairOutputReady(s string) bool {
+	phone := phoneURLPattern.FindStringSubmatch(s)
+	if phone == nil || !laptopPortPattern.MatchString(s) {
+		return false
+	}
+	if pairingCode(s, phone[1]) != "" {
+		return true
+	}
+	return strings.Contains(s, phone[1]+"/pair?code=")
+}
+
 func qrArtEncodes(art, payload string) error {
 	code, err := qr.Encode(payload, qr.M)
 	if err != nil {
 		return err
 	}
 	const quiet = 4
-	const black = "██"
-	const white = "  "
 	side := code.Size + quiet*2
 	lines := strings.Split(strings.TrimSuffix(art, "\n"), "\n")
-	if len(lines) != side {
-		return fmt.Errorf("qr rows = %d, want %d for %s", len(lines), side, payload)
+	if len(lines) == 0 {
+		return fmt.Errorf("qr for %s has no rows", payload)
 	}
 	for y, line := range lines {
-		runes := []rune(line)
-		if len(runes) != side*2 {
-			return fmt.Errorf("qr row %d runes = %d, want %d", y, len(runes), side*2)
+		columns := len([]rune(line))
+		if columns > 80 {
+			return fmt.Errorf("qr row %d columns = %d, want at most 80", y, columns)
 		}
-		for x := 0; x < side; x++ {
-			cell := string(runes[x*2 : x*2+2])
-			want := white
-			if code.Black(x-quiet, y-quiet) {
-				want = black
+	}
+	wantRows := (side + 1) / 2
+	if len(lines) != wantRows {
+		return fmt.Errorf("qr rows = %d, want %d for %s", len(lines), wantRows, payload)
+	}
+	sawModule := false
+	for y, line := range lines {
+		runes := []rune(line)
+		if len(runes) != side {
+			return fmt.Errorf("qr row %d columns = %d, want %d", y, len(runes), side)
+		}
+		topY := y * 2
+		botY := topY + 1
+		for x, glyph := range runes {
+			top := code.Black(x-quiet, topY-quiet)
+			bottom := botY < side && code.Black(x-quiet, botY-quiet)
+			if top || bottom {
+				sawModule = true
 			}
-			if cell != want {
-				return fmt.Errorf("qr module %d,%d = %q, want %q", x, y, cell, want)
+			want := halfBlockGlyph(top, bottom)
+			if glyph != want {
+				return fmt.Errorf("qr module %d,%d = %q, want %q", x, y, string(glyph), string(want))
 			}
 		}
 	}
-	if !strings.Contains(art, black) {
+	if !sawModule {
 		return fmt.Errorf("qr for %s has no modules", payload)
 	}
 	return nil
+}
+
+func halfBlockGlyph(top, bottom bool) rune {
+	switch {
+	case top && bottom:
+		return '█'
+	case top:
+		return '▀'
+	case bottom:
+		return '▄'
+	default:
+		return ' '
+	}
 }
 
 var (

@@ -44,17 +44,34 @@ func TestUpLANPrintsPairURLAndReturnsOnCancel(t *testing.T) {
 	})
 
 	out, err := rc.waitUntil(deadline, func(s string) bool {
-		return absolutePairURL(s) != ""
+		return absolutePairURL(s) != "" || strings.Contains(s, "/pair?code=")
 	})
+	if strings.Contains(out, "/pair?code=") {
+		t.Fatalf("roam up --lan printed /pair?code=; want {base}/pair/<token>\n%s", out)
+	}
 	pairURL := absolutePairURL(out)
 	if pairURL == "" {
-		t.Fatalf("roam up --lan did not print an absolute URL containing /pair?code=: %v\n%s", err, out)
+		t.Fatalf("roam up --lan did not print an absolute URL containing /pair/<token>: %v\n%s", err, out)
 	}
 	if err != nil {
 		t.Fatalf("roam up --lan printed %s but exited before staying ready: %v\n%s", pairURL, err, out)
 	}
 
-	base := pairURL[:strings.Index(pairURL, "/pair?")]
+	pairSlash := strings.Index(pairURL, "/pair/")
+	if pairSlash <= 0 {
+		t.Fatalf("pair URL %s does not contain /pair/<token>", pairURL)
+	}
+	base := pairURL[:pairSlash]
+	art, artErr := renderedQR(pairURL)
+	if artErr != nil {
+		t.Fatalf("pair QR: %v", artErr)
+	}
+	if !strings.Contains(out, art) {
+		t.Fatalf("process did not print a QR whose payload is %s\n%s", pairURL, out)
+	}
+	if bareArt, bareErr := renderedQR(base); bareErr == nil && strings.Contains(out, bareArt) && bareArt != art {
+		t.Fatalf("QR payload is the bare URL %s, want %s", base, pairURL)
+	}
 	if err := waitHealth(deadline, rc, base); err != nil {
 		t.Fatalf("roam up --lan printed %s but did not become ready: %v", pairURL, err)
 	}
@@ -133,9 +150,9 @@ func TestNoPairOmitsQRAndRejectsPair(t *testing.T) {
 	})
 
 	out, err := rc.waitUntil(deadline, func(s string) bool {
-		return strings.Contains(s, "/pair?code=") || listenBase(s) != ""
+		return absolutePairURL(s) != "" || strings.Contains(s, "/pair?code=") || listenBase(s) != ""
 	})
-	if strings.Contains(out, "/pair?code=") {
+	if absolutePairURL(out) != "" || strings.Contains(out, "/pair?code=") {
 		t.Fatalf("roam up --lan --no-pair printed a pairing URL:\n%s", out)
 	}
 	base := listenBase(out)
@@ -527,7 +544,7 @@ func waitHealth(ctx context.Context, rc *runningCmd, base string) error {
 }
 
 var (
-	absolutePairURLPattern = regexp.MustCompile(`https?://[^\s]+/pair\?code=[A-Za-z0-9_-]+`)
+	absolutePairURLPattern = regexp.MustCompile(`https?://[^\s]+/pair/[A-Za-z0-9_-]+`)
 	listenURLPattern       = regexp.MustCompile(`https?://[^\s/]+`)
 	listenHostPattern      = regexp.MustCompile(`(?:127\.0\.0\.1|localhost|\[::1\]):\d+`)
 )
@@ -537,7 +554,7 @@ func absolutePairURL(output string) string {
 }
 
 func listenBase(output string) string {
-	if strings.Contains(output, "/pair?code=") {
+	if absolutePairURL(output) != "" || strings.Contains(output, "/pair?code=") {
 		return ""
 	}
 	if match := listenURLPattern.FindString(output); match != "" {

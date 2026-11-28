@@ -84,19 +84,16 @@ func TestUpLANBindLANServesPhoneAndRejectsForeignOrigin(t *testing.T) {
 		}
 	})
 
-	out, err := rc.waitUntil(deadline, func(s string) bool {
-		phone := phoneURLPattern.FindStringSubmatch(s)
-		if phone == nil || !laptopPortPattern.MatchString(s) {
-			return false
-		}
-		return pairingCode(s, phone[1]) != ""
-	})
-	if err != nil {
+	out, err := rc.waitUntil(deadline, lanPairOutputReady)
+	phone := phoneURLPattern.FindStringSubmatch(out)
+	if phone == nil || !laptopPortPattern.MatchString(out) {
 		failMissingPhoneQR(t, rc.output(), err)
+	}
+	if strings.Contains(out, phone[1]+"/pair?code=") {
+		t.Fatalf("startup text has %s/pair?code=, want %s/pair/<token>\n%s", phone[1], phone[1], out)
 	}
 
 	laptopPort := laptopPortPattern.FindStringSubmatch(out)
-	phone := phoneURLPattern.FindStringSubmatch(out)
 	if laptopPort == nil || phone == nil {
 		t.Fatalf("startup text missing Laptop: http://127.0.0.1:<port> and Phone: http://<lan-ip>:<port>\n%s", out)
 	}
@@ -110,15 +107,24 @@ func TestUpLANBindLANServesPhoneAndRejectsForeignOrigin(t *testing.T) {
 	}
 	code := pairingCode(out, phoneURL)
 	if code == "" {
-		t.Fatalf("startup text missing %s/pair?code=<token>\n%s", phoneURL, out)
+		if err != nil {
+			failMissingPhoneQR(t, rc.output(), err)
+		}
+		t.Fatalf("startup text missing %s/pair/<token>\n%s", phoneURL, out)
 	}
-	pairURL := phoneURL + "/pair?code=" + code
+	if err != nil {
+		t.Fatalf("roam up --lan --bind-lan printed %s/pair/%s but exited before the phone URL stayed reachable: %v\n%s", phoneURL, code, err, out)
+	}
+	pairURL := phoneURL + "/pair/" + code
 	phoneArt, artErr := renderedQR(pairURL)
 	if artErr != nil {
 		t.Fatalf("phone QR: %v", artErr)
 	}
 	if !strings.Contains(out, phoneArt) {
 		t.Fatalf("process did not print a QR whose payload is the pairing URL %s\n%s", pairURL, out)
+	}
+	if bareArt, bareErr := renderedQR(phoneURL); bareErr == nil && strings.Contains(out, bareArt) && bareArt != phoneArt {
+		t.Fatalf("QR payload is the bare phone URL %s, want %s", phoneURL, pairURL)
 	}
 
 	if err := waitPhoneService(deadline, rc, phoneURL); err != nil {
@@ -362,7 +368,7 @@ func isRoamCommand(field string) bool {
 }
 
 func pairingCode(out, phoneURL string) string {
-	prefix := phoneURL + "/pair?code="
+	prefix := phoneURL + "/pair/"
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, prefix) {
