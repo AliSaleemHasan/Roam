@@ -10,9 +10,11 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/AliSaleemHasan/roam/internal/config"
 	"tailscale.com/client/local"
+	"tailscale.com/ipn"
 	"tailscale.com/tsnet"
 )
 
@@ -28,25 +30,30 @@ var (
 )
 
 type TSNetConfig struct {
-	Hostname     string
-	StateDir     string
-	ListenAddr   string
-	EnableFunnel bool
-	AuthKey      string
-	ControlURL   string
-	Logger       *slog.Logger
+	Hostname       string
+	StateDir       string
+	ListenAddr     string
+	EnableFunnel   bool
+	AuthKey        string
+	ControlURL     string
+	Logger         *slog.Logger
+	Verbose        bool
+	AuthURLHandler func(string)
 }
 
 type TSNetTransport struct {
-	stateDir   string
-	listenAddr string
-	logger     *slog.Logger
+	stateDir       string
+	listenAddr     string
+	logger         *slog.Logger
+	authURLHandler func(string)
+	verbose        bool
 
-	mu      sync.Mutex
-	server  *tsnet.Server
-	ln      net.Listener
-	started bool
-	closed  bool
+	mu          sync.Mutex
+	server      *tsnet.Server
+	ln          net.Listener
+	started     bool
+	closed      bool
+	seenAuthURL map[string]struct{}
 }
 
 func NewTSNetTransport(cfg TSNetConfig) (*TSNetTransport, error) {
@@ -80,19 +87,28 @@ func NewTSNetTransport(cfg TSNetConfig) (*TSNetTransport, error) {
 		logger = slog.Default()
 	}
 
+	tr := &TSNetTransport{
+		stateDir:       stateDir,
+		listenAddr:     listenAddr,
+		logger:         logger,
+		authURLHandler: cfg.AuthURLHandler,
+		verbose:        cfg.Verbose || os.Getenv("ROAM_DEBUG") == "1",
+		seenAuthURL:    make(map[string]struct{}),
+	}
 	srv := &tsnet.Server{
 		Hostname:   hostname,
 		Dir:        stateDir,
 		AuthKey:    cfg.AuthKey,
 		ControlURL: cfg.ControlURL,
+		UserLogf:   tr.UserLogf,
 	}
-
-	return &TSNetTransport{
-		stateDir:   stateDir,
-		listenAddr: listenAddr,
-		logger:     logger,
-		server:     srv,
-	}, nil
+	if tr.verbose {
+		srv.Logf = func(format string, args ...any) {
+			tr.logger.Info(fmt.Sprintf(format, args...))
+		}
+	}
+	tr.server = srv
+	return tr, nil
 }
 
 func (t *TSNetTransport) StateDir() string {
@@ -128,7 +144,14 @@ func (t *TSNetTransport) ListenTLS(ctx context.Context) (net.Listener, error) {
 	}
 	srv := t.server
 	t.started = true
+	handler := t.authURLHandler
 	t.mu.Unlock()
+
+	if handler != nil {
+		watchCtx, stopWatch := context.WithCancel(ctx)
+		defer stopWatch()
+		go t.watchAuthURLs(watchCtx, srv)
+	}
 
 	if _, err := srv.Up(ctx); err != nil {
 		return nil, fmt.Errorf("tsnet up: %w", err)
@@ -216,6 +239,80 @@ func (a *localWhoIsAdapter) WhoIs(ctx context.Context, remoteAddr string) (WhoIs
 		IsShared:  resp.Node.Sharer != 0,
 		IsTagged:  resp.Node.IsTagged(),
 	}, nil
+}
+
+func (t *TSNetTransport) UserLogf(format string, args ...any) {
+	msg := fmt.Sprintf(format, args...)
+	if t.verbose {
+		t.logger.Info(msg)
+	}
+	if url := extractTailscaleLoginURL(msg); url != "" {
+		t.DeliverBrowseToURL(url)
+	}
+}
+
+func (t *TSNetTransport) DeliverBrowseToURL(url string) {
+	url = strings.TrimSpace(url)
+	if url == "" || t.authURLHandler == nil {
+		return
+	}
+	t.mu.Lock()
+	if _, seen := t.seenAuthURL[url]; seen {
+		t.mu.Unlock()
+		return
+	}
+	t.seenAuthURL[url] = struct{}{}
+	handler := t.authURLHandler
+	t.mu.Unlock()
+	handler(url)
+}
+
+func (t *TSNetTransport) watchAuthURLs(ctx context.Context, srv *tsnet.Server) {
+	if srv == nil || ctx.Err() != nil {
+		return
+	}
+	lc, err := srv.LocalClient()
+	if err != nil || ctx.Err() != nil {
+		return
+	}
+	watcher, err := lc.WatchIPNBus(ctx, ipn.NotifyInitialState)
+	if err != nil {
+		return
+	}
+	defer watcher.Close()
+	for {
+		n, err := watcher.Next()
+		if err != nil {
+			return
+		}
+		if n.BrowseToURL != nil {
+			t.DeliverBrowseToURL(*n.BrowseToURL)
+		}
+	}
+}
+
+func FormatAuthStallHint(waited time.Duration, listenTLSFinished bool) string {
+	if listenTLSFinished || waited < 15*time.Second {
+		return ""
+	}
+	return "Tailscale login still waiting after 15s: ListenTLS has not finished. Check internet, VPN, and firewall, or pass TS_AUTHKEY."
+}
+
+func extractTailscaleLoginURL(msg string) string {
+	const prefix = "https://login.tailscale.com/"
+	i := strings.Index(msg, prefix)
+	if i < 0 {
+		return ""
+	}
+	rest := msg[i:]
+	if n := strings.IndexAny(rest, " \t\n\r\"<>"); n >= 0 {
+		rest = rest[:n]
+	}
+	rest = strings.TrimRight(rest, ".,;:)]}")
+	if len(rest) <= len(prefix) {
+		return ""
+	}
+	return rest
 }
 
 func resolveTSNetStateDir(base string) (string, error) {
