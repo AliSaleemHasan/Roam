@@ -23,14 +23,22 @@ func renderPairingQR(w io.Writer, pairURL string) error {
 
 	const quiet = 4
 	side := code.Size + quiet*2
+	rows := (side + 1) / 2
 	var b strings.Builder
-	b.Grow((side*2 + 1) * side)
-	for y := 0; y < side; y++ {
+	b.Grow((side*3 + 1) * rows)
+	for y := 0; y < side; y += 2 {
 		for x := 0; x < side; x++ {
-			if code.Black(x-quiet, y-quiet) {
-				b.WriteString("██")
-			} else {
-				b.WriteString("  ")
+			top := code.Black(x-quiet, y-quiet)
+			bottom := y+1 < side && code.Black(x-quiet, y+1-quiet)
+			switch {
+			case top && bottom:
+				b.WriteRune('█')
+			case top:
+				b.WriteRune('▀')
+			case bottom:
+				b.WriteRune('▄')
+			default:
+				b.WriteByte(' ')
 			}
 		}
 		b.WriteByte('\n')

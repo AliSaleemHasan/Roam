@@ -428,6 +428,10 @@ func listenOrigins(hostport string, bindLAN bool, lanIP string) (string, []strin
 	}, nil
 }
 
+func pairTokenURL(base, token string) string {
+	return base + "/pair/" + token
+}
+
 func announceBindLAN(ctx context.Context, pairing *auth.PairingService, stdout, stderr io.Writer, hostport, lanIP string, noPair bool) error {
 	_, port, err := net.SplitHostPort(hostport)
 	if err != nil {
@@ -447,7 +451,7 @@ func announceBindLAN(ctx context.Context, pairing *auth.PairingService, stdout, 
 		if err != nil {
 			return err
 		}
-		qrPayload = phoneURL + "/pair?code=" + token
+		qrPayload = pairTokenURL(phoneURL, token)
 		fmt.Fprintln(stdout, qrPayload)
 	}
 	if err := renderPairingQR(stdout, qrPayload); err != nil {
@@ -465,7 +469,7 @@ func announceUp(ctx context.Context, pairing *auth.PairingService, stdout, stder
 	if err != nil {
 		return err
 	}
-	pairURL := base + "/pair?code=" + token
+	pairURL := pairTokenURL(base, token)
 	if hint := tailnetReachHint(base); hint != "" {
 		fmt.Fprintln(stdout, hint)
 	}
