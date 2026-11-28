@@ -39,7 +39,12 @@ func commands() []command {
 		{
 			name:    "status",
 			summary: "Show daemon and session status",
-			run:     stubCommand("status"),
+			run:     runStatus,
+		},
+		{
+			name:    "project",
+			summary: "Move a project onto a new path",
+			run:     runProject,
 		},
 		{
 			name:    "version",
@@ -49,12 +54,6 @@ func commands() []command {
 				return 0
 			},
 		},
-	}
-}
-
-func stubCommand(name string) func(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	return func(_ context.Context, args []string, stdout, stderr io.Writer) int {
-		return notImplemented(name, args, stdout, stderr)
 	}
 }
 
