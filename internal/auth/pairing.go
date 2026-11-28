@@ -48,11 +48,12 @@ type PairingStore interface {
 
 // PairingConfig configures PairingService.
 type PairingConfig struct {
-	Store      PairingStore
-	Now        func() time.Time
-	RateLimit  int
-	RateWindow time.Duration
-	CookieName string
+	Store          PairingStore
+	Now            func() time.Time
+	RateLimit      int
+	RateWindow     time.Duration
+	CookieName     string
+	InsecureCookie bool
 }
 
 // PairingService manages single-use QR pairing tokens, device cookie issuance,
@@ -62,10 +63,11 @@ type PairingConfig struct {
 // encoded with base64.RawURLEncoding. Only their lowercase hex-encoded SHA-256
 // digests are persisted in PairingStore.
 type PairingService struct {
-	store      PairingStore
-	now        func() time.Time
-	cookieName string
-	limiter    *slidingWindowLimiter
+	store          PairingStore
+	now            func() time.Time
+	cookieName     string
+	insecureCookie bool
+	limiter        *slidingWindowLimiter
 }
 
 // NewPairingService constructs a PairingService from cfg.
@@ -95,10 +97,11 @@ func NewPairingService(cfg PairingConfig) (*PairingService, error) {
 	}
 
 	return &PairingService{
-		store:      cfg.Store,
-		now:        now,
-		cookieName: cookieName,
-		limiter:    newSlidingWindowLimiter(rateLimit, rateWindow, now),
+		store:          cfg.Store,
+		now:            now,
+		cookieName:     cookieName,
+		insecureCookie: cfg.InsecureCookie,
+		limiter:        newSlidingWindowLimiter(rateLimit, rateWindow, now),
 	}, nil
 }
 
@@ -133,8 +136,8 @@ type pairResponse struct {
 
 // HandlePair serves POST /api/v1/pair: enforces the 5 req/min rate limit,
 // atomically burns the single-use pairing token, persists a paired device,
-// sets an HttpOnly; Secure; SameSite=Strict 30-day cookie, and returns JSON
-// {"device_id": ..., "tailscale_user": ...}.
+// sets an HttpOnly; SameSite=Strict 30-day cookie (Secure unless InsecureCookie
+// is set), and returns JSON {"device_id": ..., "tailscale_user": ...}.
 func (s *PairingService) HandlePair(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -155,7 +158,7 @@ func (s *PairingService) HandlePair(w http.ResponseWriter, r *http.Request) {
 
 	code := strings.TrimSpace(req.Code)
 	if code == "" {
-		http.Error(w, "This link has no pairing code. In the roam up terminal, open the https line that contains /pair?code= or scan that QR.", http.StatusUnauthorized)
+		http.Error(w, "This link has no pairing code. In the roam up terminal, open the line that contains /pair/ or scan that QR.", http.StatusUnauthorized)
 		return
 	}
 
@@ -204,7 +207,7 @@ func (s *PairingService) HandlePair(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		Expires:  expiresAt,
 		MaxAge:   int(DeviceCookieTTL.Seconds()),
-		Secure:   true,
+		Secure:   !s.insecureCookie,
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
 	})
