@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -103,7 +102,7 @@ func TestJourneyHandoffRecoversEditInWorktree(t *testing.T) {
 		"decision": "allow",
 	}, 10*time.Second)
 	if approved.Status != http.StatusOK {
-		t.Fatalf("approve native permission %s: status %d, want 200\n%s", permID, approved.Status, approved.Body)
+		t.Fatalf("approve stored permission %s from pending_permissions: status %d, want 200\n%s", permID, approved.Status, approved.Body)
 	}
 
 	waitTokenLimitEdit(t, d, sessionID, worktree)
@@ -355,10 +354,10 @@ func pairFromQR(t *testing.T, d *daemon) {
 }
 
 func (d *daemon) call(method, path string, payload any, timeout time.Duration) apiResult {
-	return d.callAs(method, path, payload, timeout, d.origin, d.cookie, "")
+	return d.callAs(method, path, payload, timeout, d.origin, d.cookie)
 }
 
-func (d *daemon) callAs(method, path string, payload any, timeout time.Duration, origin string, cookie *http.Cookie, localIP string) apiResult {
+func (d *daemon) callAs(method, path string, payload any, timeout time.Duration, origin string, cookie *http.Cookie) apiResult {
 	var body io.Reader
 	if payload != nil {
 		raw, err := json.Marshal(payload)
@@ -386,9 +385,6 @@ func (d *daemon) callAs(method, path string, payload any, timeout time.Duration,
 	client := &http.Client{Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}}
-	if localIP != "" {
-		client.Transport = &http.Transport{DialContext: boundDial(localIP)}
-	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return apiResult{Status: 0, Body: err.Error()}
@@ -404,11 +400,6 @@ func (d *daemon) callAs(method, path string, payload any, timeout time.Duration,
 		}
 	}
 	return apiResult{Status: resp.StatusCode, Header: resp.Header.Clone(), Body: string(raw)}
-}
-
-func boundDial(localIP string) func(context.Context, string, string) (net.Conn, error) {
-	dialer := &net.Dialer{LocalAddr: &net.TCPAddr{IP: net.ParseIP(localIP)}}
-	return dialer.DialContext
 }
 
 func createProject(t *testing.T, d *daemon, repo string) string {
@@ -461,23 +452,38 @@ func waitPermissionID(t *testing.T, d *daemon, sessionID string) string {
 	deadline := time.Now().Add(12 * time.Second)
 	var last sessionView
 	var frames []wsFrame
+	var offered []string
+	seen := map[string]struct{}{}
 	for time.Now().Before(deadline) {
 		last = getSession(t, d, sessionID)
-		for _, perm := range last.PendingPermissions {
-			if perm.ID != "" && (perm.Status == "" || perm.Status == "pending") {
-				return perm.ID
-			}
+		if id := storedPermissionID(last); id != "" {
+			return id
 		}
 		frames = readFrames(t, d, sessionID, 0, 250*time.Millisecond)
 		for _, fr := range frames {
-			if id := permissionID(fr); id != "" {
-				return id
+			id := permissionID(fr)
+			if id == "" {
+				continue
 			}
+			if _, ok := seen[id]; ok {
+				continue
+			}
+			seen[id] = struct{}{}
+			offered = append(offered, id)
 		}
 		time.Sleep(40 * time.Millisecond)
 	}
-	t.Fatalf("native permission was not offered for approval; status=%s pending=%v frames=%v\nsession stderr:\n%s",
-		last.Session.Status, last.PendingPermissions, frameIDs(frames), tail(d.stderrText(), 2000))
+	t.Fatalf("permission prompt was never stored; event stream offered %v but pending_permissions=%v status=%s frames=%v\nstderr:\n%s",
+		offered, last.PendingPermissions, last.Session.Status, frameIDs(frames), tail(d.stderrText(), 2000))
+	return ""
+}
+
+func storedPermissionID(view sessionView) string {
+	for _, perm := range view.PendingPermissions {
+		if perm.ID != "" && (perm.Status == "" || perm.Status == "pending") {
+			return perm.ID
+		}
+	}
 	return ""
 }
 

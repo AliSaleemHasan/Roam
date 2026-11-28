@@ -6,10 +6,16 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/AliSaleemHasan/roam/internal/auth"
+	"github.com/AliSaleemHasan/roam/internal/server"
+	"github.com/AliSaleemHasan/roam/internal/store"
+	"github.com/AliSaleemHasan/roam/internal/transport"
 	"github.com/coder/websocket"
 )
 
@@ -47,10 +53,18 @@ func TestSecurityNegativeCases(t *testing.T) {
 		failures = append(failures, fmt.Sprintf("owner GET /me status = %d, want 200 for %s; body %s", me.Status, e2eOwner, clip(me.Body)))
 	}
 
-	mismatch := d.callAs(http.MethodGet, "/api/v1/me", nil, 5*time.Second, "", d.cookie, "127.0.0.2")
-	record("whois", mismatch)
-	if msg := problemFailure(mismatch, http.StatusForbidden, "FORBIDDEN"); msg != "" {
-		failures = append(failures, "WhoIs mismatch from peer 127.0.0.2: "+msg)
+	// roam up --lan installs staticWhoIs, which ignores the peer address and always returns the owner.
+	who := whoIsMismatch(t)
+	record("whois", who.mismatch)
+	record("whois owner", who.owner)
+	if who.login != strangerLogin {
+		failures = append(failures, fmt.Sprintf("WhoIs client the mismatch request hit returned %q, want %s", who.login, strangerLogin))
+	}
+	if msg := problemFailure(who.mismatch, http.StatusForbidden, "FORBIDDEN"); msg != "" {
+		failures = append(failures, "WhoIs mismatch for "+who.login+": "+msg)
+	}
+	if msg := problemFailure(who.owner, http.StatusUnauthorized, "UNAUTHORIZED"); msg != "" {
+		failures = append(failures, "WhoIs owner follow-up: "+msg)
 	}
 
 	burned := d.call(http.MethodPost, "/api/v1/pair", map[string]string{
@@ -90,7 +104,7 @@ func TestSecurityNegativeCases(t *testing.T) {
 	cross := d.callAs(http.MethodPost, "/api/v1/projects", map[string]any{
 		"name": "evil",
 		"path": repo,
-	}, 5*time.Second, "https://evil.example", d.cookie, "")
+	}, 5*time.Second, "https://evil.example", d.cookie)
 	record("cross-origin REST", cross)
 	if msg := problemFailure(cross, http.StatusForbidden, "FORBIDDEN"); msg != "" {
 		failures = append(failures, "cross-origin REST: "+msg)
@@ -130,6 +144,91 @@ func TestSecurityNegativeCases(t *testing.T) {
 	if len(failures) > 0 {
 		t.Fatalf("security negative cases:\n%s\nstderr:\n%s", strings.Join(failures, "\n"), tail(d.stderr.String(), 2000))
 	}
+}
+
+const strangerLogin = "stranger@example.com"
+
+// scriptedWhoIs returns a non-owner login for the first call and the owner after that.
+// staticWhoIs in roam up --lan cannot do this.
+type scriptedWhoIs struct {
+	owner string
+	mu    sync.Mutex
+	calls []string
+}
+
+func (s *scriptedWhoIs) WhoIs(context.Context, string) (transport.WhoIsIdentity, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	login := s.owner
+	if len(s.calls) == 0 {
+		login = strangerLogin
+	}
+	s.calls = append(s.calls, login)
+	return transport.WhoIsIdentity{LoginName: login}, nil
+}
+
+func (s *scriptedWhoIs) loginAt(i int) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if i < 0 || i >= len(s.calls) {
+		return ""
+	}
+	return s.calls[i]
+}
+
+type whoIsExchange struct {
+	mismatch apiResult
+	owner    apiResult
+	login    string
+}
+
+func whoIsMismatch(t *testing.T) whoIsExchange {
+	t.Helper()
+	ctx := context.Background()
+	st, err := store.Open(ctx, t.TempDir()+"/whois.db")
+	if err != nil {
+		t.Fatalf("open WhoIs store: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+
+	pairing, err := auth.NewPairingService(auth.PairingConfig{Store: st})
+	if err != nil {
+		t.Fatalf("pairing service: %v", err)
+	}
+	who := &scriptedWhoIs{owner: e2eOwner}
+	router, err := server.NewRouter(server.RouterConfig{
+		Store:             st,
+		WhoIs:             who,
+		OwnerLogin:        e2eOwner,
+		Pairing:           pairing,
+		AllowedOriginHost: "127.0.0.1",
+	})
+	if err != nil {
+		t.Fatalf("build router: %v", err)
+	}
+	srv := httptest.NewServer(router)
+	t.Cleanup(srv.Close)
+
+	mismatch := getAPI(t, srv.URL+"/api/v1/me")
+	owner := getAPI(t, srv.URL+"/api/v1/me")
+	return whoIsExchange{mismatch: mismatch, owner: owner, login: who.loginAt(0)}
+}
+
+func getAPI(t *testing.T, url string) apiResult {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatalf("request %s: %v", url, err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("request %s: %v", url, err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	return apiResult{Status: resp.StatusCode, Header: resp.Header.Clone(), Body: string(raw)}
 }
 
 func (d *daemon) note(res apiResult) {
