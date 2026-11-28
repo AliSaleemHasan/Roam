@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"mime"
 	"net/http"
+	"net/http/httputil"
+	"net/url"
 	"path"
 	"strconv"
 	"strings"
@@ -30,23 +32,40 @@ type Config struct {
 
 type handler struct {
 	files fs.FS
+	proxy *httputil.ReverseProxy
 }
 
 // NewHandler serves the PWA described by cfg.
 func NewHandler(cfg Config) http.Handler {
-	return &handler{files: cfg.FS}
+	h := &handler{files: cfg.FS}
+	origin := strings.TrimSpace(cfg.DevProxy)
+	if origin == "" {
+		return h
+	}
+	target, err := url.Parse(origin)
+	if err != nil || target.Scheme == "" || target.Host == "" {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if isAPI(r.URL.Path) {
+				writeNotFound(w, r)
+				return
+			}
+			http.Error(w, "invalid dev proxy", http.StatusBadGateway)
+		})
+	}
+	h.proxy = httputil.NewSingleHostReverseProxy(target)
+	h.proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, _ error) {
+		http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
+	}
+	return h
 }
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if isAPI(r.URL.Path) {
-		server.WriteProblem(
-			w,
-			http.StatusNotFound,
-			"NOT_FOUND",
-			http.StatusText(http.StatusNotFound),
-			"the requested resource was not found",
-			requestID(r),
-		)
+		writeNotFound(w, r)
+		return
+	}
+	if h.proxy != nil {
+		h.proxy.ServeHTTP(w, r)
 		return
 	}
 	if h.files == nil {
@@ -126,6 +145,17 @@ func writeStatic(w http.ResponseWriter, r *http.Request, name string, data []byt
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(data)
 	}
+}
+
+func writeNotFound(w http.ResponseWriter, r *http.Request) {
+	server.WriteProblem(
+		w,
+		http.StatusNotFound,
+		"NOT_FOUND",
+		http.StatusText(http.StatusNotFound),
+		"the requested resource was not found",
+		requestID(r),
+	)
 }
 
 func isAPI(urlPath string) bool {
