@@ -3,302 +3,132 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Roam — Local-First AI Coding Agent Control</title>
+    <meta name="color-scheme" content="light dark" />
+    <title>Roam — the agent stays on the desk</title>
     <meta
       name="description"
-      content="Control any local AI coding agent, LLM, and Git forge from your phone over private Tailscale tsnet with zero cloud relay."
+      content="Roam is a single binary on your machine. Open the session from your phone over private Tailscale tsnet."
     />
   </head>
   <body>
     <a href="#main" class="skip-link">Skip to main content</a>
 
-    <header class="surface-header sticky top-0 z-40">
-      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-        <a href="./" class="inline-flex min-h-11 items-center gap-2 text-lg font-bold tracking-tight">
-          <span class="surface-badge inline-flex h-7 w-7 items-center justify-center rounded-md font-mono text-sm" aria-hidden="true">R</span>
-          <span>Roam</span>
-        </a>
-        <nav aria-label="Primary" class="flex flex-wrap items-center gap-1 sm:gap-3">
-          <a href="./" class="nav-link text-sm font-medium" aria-current="page">Overview</a>
-          <a href="./security/" class="nav-link text-sm font-medium">Security</a>
-          <a href="./providers/" class="nav-link text-sm font-medium">Providers &amp; Agents</a>
+    <header class="surface-header">
+      <div class="bar">
+        <a href="./" class="wordmark">Roam</a>
+        <nav aria-label="Primary" class="nav-row">
+          <a href="./" class="nav-link" aria-current="page">Overview</a>
+          <a href="./security/" class="nav-link">Security</a>
+          <a href="./providers/" class="nav-link">Providers</a>
         </nav>
       </div>
     </header>
 
-    <main id="main" class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
-      <section aria-labelledby="hero-heading" class="grid gap-10 lg:grid-cols-12 lg:items-center">
-        <div class="lg:col-span-7">
-          <p class="surface-badge mb-4 inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold tracking-wide uppercase">
-            Local-first · Zero cloud relay · Single Go binary
-          </p>
-          <h1 id="hero-heading" class="text-3xl font-bold tracking-tight sm:text-5xl">
-            Run any local coding agent from your phone—without leaving your Tailnet.
-          </h1>
-          <p class="mt-5 max-w-2xl text-base text-secondary sm:text-lg">
-            Roam pairs a single zero-CGO Go daemon with an embedded mobile-native PWA over private
-            Tailscale <code class="font-mono text-accent">tsnet</code>. Approve tool permissions,
-            inspect structured diff cards, and hand off sessions across models when rate limits hit.
-          </p>
-          <div class="mt-8 flex flex-wrap items-center gap-3">
-            <a href="#quickstart" class="btn-primary">3-Step Quickstart</a>
-            <a href="#differentiators" class="btn-secondary">Explore Architecture</a>
+    <main id="main">
+      <div class="page">
+        <section class="hero" aria-labelledby="hero-heading">
+          <div>
+            <h1 id="hero-heading" class="display">The agent stays on the desk. The phone is only the window.</h1>
+            <p class="lede">A single binary on your machine, reached through private Tailscale tsnet. No cloud relay.</p>
+            <div class="hero-actions">
+              <button type="button" class="btn-primary" data-copy="roam up" aria-label="Copy roam up command">
+                <span data-copy-label>Copy roam up</span>
+              </button>
+              <a class="text-link" href="#start">How it starts</a>
+            </div>
           </div>
-        </div>
+          <div class="hero-stage" data-hero-stage>
+            <canvas
+              data-hero-scene
+              width="640"
+              height="800"
+              role="img"
+              aria-label="A phone and a desk host joined by one private wire."
+            ></canvas>
+            <button type="button" class="hero-pause" data-hero-pause>
+              <span data-hero-pause-label>Pause motion</span>
+            </button>
+          </div>
+        </section>
 
-        <aside aria-label="Runtime summary" class="surface-card rounded-xl p-6 lg:col-span-5">
-          <h2 class="text-sm font-semibold tracking-wide text-muted uppercase">What runs on your machine</h2>
-          <dl class="mt-4 space-y-4 text-sm">
-            <div class="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-3">
-              <dt class="font-medium">Runtime</dt>
-              <dd class="text-right font-mono text-secondary">1 Go binary · SQLite WAL</dd>
-            </div>
-            <div class="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-3">
-              <dt class="font-medium">Transport</dt>
-              <dd class="text-right font-mono text-secondary">tsnet WireGuard + TLS (:443)</dd>
-            </div>
-            <div class="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-3">
-              <dt class="font-medium">Isolation</dt>
-              <dd class="text-right font-mono text-secondary">git worktree per session</dd>
-            </div>
-            <div class="flex items-start justify-between gap-4">
-              <dt class="font-medium">Cloud dependencies</dt>
-              <dd class="text-right font-mono text-accent">None</dd>
-            </div>
-          </dl>
-        </aside>
-      </section>
-
-      <section id="quickstart" aria-labelledby="quickstart-heading" class="mt-20 scroll-mt-24">
-        <div class="max-w-2xl">
-          <h2 id="quickstart-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
-            Up and running in three steps
-          </h2>
-          <p class="mt-3 text-secondary">
-            Download the single binary, start your local daemon, and scan the QR code over
-            Tailscale from your phone.
-          </p>
-        </div>
-
-        <ol class="mt-8 grid gap-6 lg:grid-cols-3">
-          <li class="surface-card flex flex-col justify-between rounded-xl p-6">
-            <div>
-              <p class="font-mono text-xs font-semibold text-accent">STEP 1</p>
-              <h3 class="mt-2 text-lg font-semibold">Download the single binary</h3>
-              <p class="mt-2 text-sm text-secondary">
-                Install the prebuilt zero-CGO binary for Linux, macOS, or Windows with zero extra
-                runtimes.
-              </p>
-            </div>
-            <div class="surface-code mt-5 flex items-center justify-between gap-3 rounded-lg p-3">
-              <pre class="m-0 overflow-x-auto text-xs leading-relaxed"><code>curl -fsSL https://github.com/roam-dev/roam/releases/latest/download/install.sh | sh</code></pre>
+        <section id="start" class="start" aria-labelledby="start-heading">
+          <h2 id="start-heading">Start</h2>
+          <ol class="commands">
+            <li class="command-row">
+              <div>
+                <h3>Download the single binary</h3>
+                <pre class="surface-code"><code>curl -fsSL https://github.com/roam-dev/roam/releases/latest/download/install.sh | sh</code></pre>
+              </div>
               <button
                 type="button"
-                class="copy-button shrink-0"
+                class="copy-button"
                 data-copy="curl -fsSL https://github.com/roam-dev/roam/releases/latest/download/install.sh | sh"
                 aria-label="Copy download install command"
               >
                 <span data-copy-label>Copy</span>
               </button>
-            </div>
-          </li>
-
-          <li class="surface-card flex flex-col justify-between rounded-xl p-6">
-            <div>
-              <p class="font-mono text-xs font-semibold text-accent">STEP 2</p>
-              <h3 class="mt-2 text-lg font-semibold">Run roam up</h3>
-              <p class="mt-2 text-sm text-secondary">
-                Starts embedded <code class="font-mono">tsnet</code>, auto-discovers installed CLIs
-                and local LLMs, locks your owner identity, and prints a 5-minute pairing QR code.
-              </p>
-            </div>
-            <div class="surface-code mt-5 flex items-center justify-between gap-3 rounded-lg p-3">
-              <pre class="m-0 overflow-x-auto text-xs leading-relaxed"><code>roam up</code></pre>
-              <button
-                type="button"
-                class="copy-button shrink-0"
-                data-copy="roam up"
-                aria-label="Copy roam up command"
-              >
+            </li>
+            <li class="command-row">
+              <div>
+                <h3><code>roam up</code></h3>
+                <pre class="surface-code"><code>roam up</code></pre>
+              </div>
+              <button type="button" class="copy-button" data-copy="roam up" aria-label="Copy roam up command">
                 <span data-copy-label>Copy</span>
               </button>
-            </div>
-          </li>
-
-          <li class="surface-card flex flex-col justify-between rounded-xl p-6">
-            <div>
-              <p class="font-mono text-xs font-semibold text-accent">STEP 3</p>
-              <h3 class="mt-2 text-lg font-semibold">Scan QR over Tailscale</h3>
-              <p class="mt-2 text-sm text-secondary">
-                Open Tailscale on your phone, scan the single-use QR code, and install the embedded
-                PWA to your Home Screen. Manage paired devices anytime from the CLI.
-              </p>
-            </div>
-            <div class="surface-code mt-5 flex items-center justify-between gap-3 rounded-lg p-3">
-              <pre class="m-0 overflow-x-auto text-xs leading-relaxed"><code>roam devices list</code></pre>
+            </li>
+            <li class="command-row">
+              <div>
+                <h3>Scan the QR over Tailscale</h3>
+                <pre class="surface-code"><code>roam devices list</code></pre>
+              </div>
               <button
                 type="button"
-                class="copy-button shrink-0"
+                class="copy-button"
                 data-copy="roam devices list"
                 aria-label="Copy roam devices list command"
               >
                 <span data-copy-label>Copy</span>
               </button>
+            </li>
+          </ol>
+          <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
+        </section>
+
+        <div class="disclosures">
+          <details class="disclosure">
+            <summary>What the phone shows</summary>
+            <div class="disclosure-body">
+              <p>Approve a tool, read a diff card, or speak the next turn. A checkpoint saves the session, and a cross-model handoff continues it when one model stops.</p>
+              <p>Any agent, any LLM, any forge. The mobile view is structured blocks, not a narrow terminal.</p>
             </div>
-          </li>
-        </ol>
-
-        <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
-      </section>
-
-      <section id="differentiators" aria-labelledby="differentiators-heading" class="mt-20 scroll-mt-24">
-        <div class="max-w-2xl">
-          <h2 id="differentiators-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
-            Four core differentiators
-          </h2>
-          <p class="mt-3 text-secondary">
-            Built for engineers who already run local agents and want reliable mobile control
-            without SaaS relays, Docker stacks, or vendor lock-in.
-          </p>
+          </details>
+          <details class="disclosure">
+            <summary>The private boundary</summary>
+            <div class="disclosure-body">
+              <p>The first run locks the owner. Pairing is a short-lived QR. Keys stay in the OS keychain.</p>
+              <p><a href="./security/">Security</a> lists the checks, and what a compromised host can still do.</p>
+            </div>
+          </details>
+          <details class="disclosure">
+            <summary>Agents and models</summary>
+            <div class="disclosure-body">
+              <p>Two local files name the agent and the LLM. Nothing in them is a secret value.</p>
+              <p><a href="./providers/">Providers</a> has the YAML you can copy, including local skills.</p>
+            </div>
+          </details>
         </div>
-
-        <div class="mt-8 grid gap-6 md:grid-cols-2">
-          <article class="surface-card rounded-xl p-6">
-            <p class="font-mono text-xs font-semibold text-accent">01 / RUNTIME &amp; NETWORK</p>
-            <h3 class="mt-2 text-xl font-semibold">Single binary + embedded tsnet</h3>
-            <p class="mt-3 text-sm text-secondary sm:text-base">
-              No Postgres, no Redis, no Docker, and no open router ports. Roam compiles into one
-              zero-CGO Go binary with pure-Go SQLite WAL and embedded Tailscale
-              <code class="font-mono">tsnet</code> WireGuard + auto-TLS (Funnel disabled), locking
-              access to your Tailnet identity via <code class="font-mono">WhoIs</code>.
-            </p>
-          </article>
-
-          <article class="surface-card rounded-xl p-6">
-            <p class="font-mono text-xs font-semibold text-accent">02 / FAULT TOLERANCE</p>
-            <h3 class="mt-2 text-xl font-semibold">Cross-model checkpoint resume</h3>
-            <p class="mt-3 text-sm text-secondary sm:text-base">
-              Every milestone saves a SQLite WAL checkpoint with tracked diffs, untracked-file
-              manifests, and native session IDs. Hit a token limit, 429 rate limit, or process
-              crash? Resume in place or run cross-model <code class="font-mono">/handoff</code> in
-              the same worktree with full context.
-            </p>
-          </article>
-
-          <article class="surface-card rounded-xl p-6">
-            <p class="font-mono text-xs font-semibold text-accent">03 / OPEN ADAPTERS</p>
-            <h3 class="mt-2 text-xl font-semibold">Any agent, any LLM, any forge</h3>
-            <p class="mt-3 text-sm text-secondary sm:text-base">
-              Connect structured ACP agents, OpenAI-compatible local or cloud LLM endpoints
-              (Ollama, LM Studio, or hosted APIs), and any CLI agent via a 5-line
-              <code class="font-mono">agents.yaml</code>. Pair them with local Git worktrees and
-              any Git forge—GitHub, GitLab, or Gitea/Forgejo—without hardcoded workflow rules.
-            </p>
-          </article>
-
-          <article class="surface-card rounded-xl p-6">
-            <p class="font-mono text-xs font-semibold text-accent">04 / PHONE-FIRST UX</p>
-            <h3 class="mt-2 text-xl font-semibold">Mobile-native rich blocks</h3>
-            <p class="mt-3 text-sm text-secondary sm:text-base">
-              Ditch cramped 80-column mobile terminals. Roam embeds a React PWA that renders
-              structured interactive blocks, scannable diff cards, one-tap Allow/Deny permission
-              prompts, and voice input straight from your phone browser.
-            </p>
-          </article>
-        </div>
-      </section>
-
-      <section id="security" aria-labelledby="security-heading" class="mt-20 scroll-mt-24">
-        <div class="max-w-2xl">
-          <h2 id="security-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
-            Zero-trust boundaries by default
-          </h2>
-          <p class="mt-3 text-secondary">
-            Your code, credentials, and session history stay on your workstation.
-          </p>
-        </div>
-
-        <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <article class="surface-card rounded-xl p-5">
-            <h3 class="text-base font-semibold">Owner-only Tailnet</h3>
-            <p class="mt-2 text-sm text-secondary">
-              First run locks <code class="font-mono">owner_login</code> in SQLite. Shared, tagged,
-              or other-user Tailscale nodes receive <code class="font-mono">403</code>.
-            </p>
-          </article>
-          <article class="surface-card rounded-xl p-5">
-            <h3 class="text-base font-semibold">5-minute QR pairing</h3>
-            <p class="mt-2 text-sm text-secondary">
-              Single-use 32-byte tokens mint <code class="font-mono">HttpOnly; Secure; SameSite=Strict</code>
-              cookies paired with strict <code class="font-mono">Origin</code> checks.
-            </p>
-          </article>
-          <article class="surface-card rounded-xl p-5">
-            <h3 class="text-base font-semibold">Keychain &amp; redaction</h3>
-            <p class="mt-2 text-sm text-secondary">
-              API keys live in your OS keychain or environment variables—never in SQLite or browser
-              payloads—and logs redact secret prefixes.
-            </p>
-          </article>
-          <article class="surface-card rounded-xl p-5">
-            <h3 class="text-base font-semibold">Workspace containment</h3>
-            <p class="mt-2 text-sm text-secondary">
-              Repo and diff reads resolve symlinks inside configured
-              <code class="font-mono">workspace_roots</code>, and remote clients cannot edit local YAML.
-            </p>
-          </article>
-        </div>
-
-        <div class="mt-6">
-          <a href="./security/" class="btn-secondary">Read full Security Architecture</a>
-        </div>
-      </section>
-
-      <section id="config" aria-labelledby="config-heading" class="mt-20 scroll-mt-24">
-        <div class="max-w-2xl">
-          <h2 id="config-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
-            Bring any CLI or LLM in five lines of YAML
-          </h2>
-          <p class="mt-3 text-secondary">
-            Roam auto-discovers installed CLIs and local Ollama/LM Studio servers on first run, and
-            lets you declare custom adapters in <code class="font-mono">~/.roam/agents.yaml</code>.
-          </p>
-        </div>
-
-        <div class="mt-6 grid gap-6 lg:grid-cols-2">
-          <div class="surface-code overflow-x-auto rounded-xl p-5">
-            <p class="mb-3 font-mono text-xs text-code-muted">~/.roam/agents.yaml</p>
-            <pre class="m-0 text-xs leading-relaxed sm:text-sm"><code>agents:
-  - id: claude
-    protocol: acp
-    command: "claude"
-    args: ["--acp"]
-    env_allowlist: ["ANTHROPIC_API_KEY"]</code></pre>
-          </div>
-          <div class="surface-code overflow-x-auto rounded-xl p-5">
-            <p class="mb-3 font-mono text-xs text-code-muted">~/.roam/providers.yaml</p>
-            <pre class="m-0 text-xs leading-relaxed sm:text-sm"><code>providers:
-  - id: ollama
-    base_url: "http://127.0.0.1:11434/v1"
-    models: ["qwen2.5-coder:32b"]
-    supports_audio: false</code></pre>
-          </div>
-        </div>
-
-        <div class="mt-6">
-          <a href="./providers/" class="btn-secondary">Browse Providers, Agents &amp; Skills Docs</a>
-        </div>
-      </section>
+      </div>
     </main>
 
-    <footer class="mt-16 border-t border-[var(--border-subtle)]">
-      <div class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-        <p>Roam — Static air-gapped documentation site. Zero trackers, zero runtime backend calls.</p>
-        <nav aria-label="Footer" class="flex flex-wrap gap-4">
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <p>Roam. No trackers, no runtime calls.</p>
+        <nav aria-label="Footer" class="nav-row">
           <a href="#main" class="nav-link">Top</a>
           <a href="./" class="nav-link" aria-current="page">Overview</a>
           <a href="./security/" class="nav-link">Security</a>
-          <a href="./providers/" class="nav-link">Providers &amp; Agents</a>
+          <a href="./providers/" class="nav-link">Providers</a>
         </nav>
       </div>
     </footer>
