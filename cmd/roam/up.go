@@ -204,12 +204,13 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 	})
 
 	hostport := ln.Addr().String()
+	allowedOrigin := originHost(hostport)
 	router, err := server.NewRouter(server.RouterConfig{
 		Store:             st,
 		WhoIs:             who,
 		OwnerLogin:        ownerLogin,
 		Pairing:           pairing,
-		AllowedOriginHost: hostport,
+		AllowedOriginHost: allowedOrigin,
 		MountAPI: func(r chi.Router) {
 			server.MountHandlers(r, server.APIDeps{
 				Store:          st,
@@ -232,7 +233,7 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 		WhoIs:             who,
 		OwnerLogin:        ownerLogin,
 		Pairing:           pairing,
-		AllowedOriginHost: hostport,
+		AllowedOriginHost: allowedOrigin,
 	})
 	handler := rejectPairing(!opts.noPair, routePublic(router, web, hub))
 	srv = &http.Server{
@@ -254,9 +255,8 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 
 	base, err := absoluteBase(scheme, hostport)
 	if err != nil {
-		return err
-	}
-	if err := announceUp(sigCtx, pairing, stdout, stderr, base, opts.noPair); err != nil {
+		fmt.Fprintf(stderr, "roam up: %v\n", err)
+	} else if err := announceUp(sigCtx, pairing, stdout, stderr, base, opts.noPair); err != nil {
 		return err
 	}
 
@@ -366,13 +366,30 @@ func absoluteBase(scheme, hostport string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("listen address %q: %w", hostport, err)
 	}
-	if host == "" || host == "0.0.0.0" || host == "::" || host == "[::]" {
-		host = "127.0.0.1"
+	if unspecifiedHost(host) {
+		return "", fmt.Errorf("listen address %q has no reachable host", hostport)
 	}
 	if strings.Contains(host, ":") && !strings.HasPrefix(host, "[") {
 		host = "[" + host + "]"
 	}
 	return scheme + "://" + host + ":" + port, nil
+}
+
+func originHost(hostport string) string {
+	host, _, err := net.SplitHostPort(hostport)
+	if err != nil || unspecifiedHost(host) {
+		return ""
+	}
+	return hostport
+}
+
+func unspecifiedHost(host string) bool {
+	switch host {
+	case "", "0.0.0.0", "::", "[::]":
+		return true
+	default:
+		return false
+	}
 }
 
 func rejectPairing(enabled bool, next http.Handler) http.Handler {
