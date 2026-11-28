@@ -1,6 +1,6 @@
 # Static landing page, Security docs, and Providers/Agents YAML docs (`site/`)
 
-The `site/` workspace builds a multi-page, air-gapped static Vite + Tailwind CSS + TypeScript site for Roam (`dist/index.html`, `dist/security/index.html`, `dist/providers/index.html`). The landing opens with a short headline and three copyable commands (download, `roam up`, QR). Longer differentiator copy sits in disclosures. Security documents the 3-layer zero-trust boundary. Providers documents custom agents, models, and local skills with copyable schema-valid YAML.
+The `site/` workspace builds a multi-page, air-gapped static Vite + Tailwind CSS + TypeScript site for Roam (`dist/index.html`, `dist/security/index.html`, `dist/providers/index.html`). The landing opens with a draggable phone-and-stack scene and a short headline, then three copyable commands (download, `roam up`, QR). Longer differentiator copy sits in disclosures. Security documents the 3-layer zero-trust boundary. Providers documents custom agents, models, and local skills with copyable schema-valid YAML.
 
 ## Sub-features
 

@@ -11,6 +11,8 @@
   --rule-dark: #8a8a8a;
   --press-light: #000000;
   --press-dark: #ffffff;
+  --stage-light: #f3f3f3;
+  --stage-dark: #141414;
 
   --font-sans-stack: system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono-stack: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
@@ -20,6 +22,7 @@
   --quiet: var(--quiet-light);
   --rule: var(--rule-light);
   --press: var(--press-light);
+  --stage: var(--stage-light);
 
   --surface-page: var(--ground);
   --surface-code: #1c1c1c;
@@ -44,6 +47,7 @@
     --quiet: var(--quiet-dark);
     --rule: var(--rule-dark);
     --press: var(--press-dark);
+    --stage: var(--stage-dark);
     --surface-code: #141414;
     --text-on-accent: #000000;
   }
@@ -56,6 +60,7 @@
     --quiet: light-dark(var(--quiet-light), var(--quiet-dark));
     --rule: light-dark(var(--rule-light), var(--rule-dark));
     --press: light-dark(var(--press-light), var(--press-dark));
+    --stage: light-dark(var(--stage-light), var(--stage-dark));
     --surface-code: light-dark(#1c1c1c, #141414);
     --text-on-accent: light-dark(#ffffff, #000000);
   }

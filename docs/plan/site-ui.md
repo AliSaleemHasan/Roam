@@ -6,7 +6,7 @@ This note does not replace `docs/plan/plan.md`.
 
 ## What changes
 
-The landing opens with one headline, one sentence, and one action. There is no illustration. People who want the architecture open a disclosure, or follow Security and Providers.
+The landing opens with a draggable scene: a phone whose screen is a session, cabled to a stack of work on the machine. The headline beside it is one short sentence. People who want the architecture open a disclosure, or follow Security and Providers.
 
 Security and Providers keep every documented fact and every YAML sample. They lose the uppercase badges and the repeated card grid.
 
@@ -48,4 +48,4 @@ scan the QR over Tailscale                 Copy
 
 ## Refused
 
-The mint page, the brass accent, the display serif, and the canvas phone. Those read as a generated theme, and the model read as a toy. Also refused: slate and sky cards, all-caps eyebrows, step badges, identical rounded cards, a cream page with a clay accent, and a neon line on black.
+The mint page, the brass accent, the display serif, and the flat wireframe toy. Also refused: slate and sky cards, all-caps eyebrows, step badges, identical rounded cards, a cream page with a clay accent, and a neon line on black. The hero that replaced them is a lit model you can drag.
