@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, pairDevice } from "../api/client";
 import type { PairResponse } from "../types/device";
+import { readPairPath } from "./pairPath";
 
 export interface PairErrorDisplay {
   readonly title: string;
@@ -29,6 +30,10 @@ export interface UsePairDeviceResult {
 function readCodeFromLocation(): string {
   if (typeof window === "undefined") {
     return "";
+  }
+  const fromPath = readPairPath(window.location.pathname);
+  if (fromPath !== null && fromPath.token !== "") {
+    return fromPath.token;
   }
   return new URLSearchParams(window.location.search).get("code")?.trim() ?? "";
 }
