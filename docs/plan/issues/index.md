@@ -1,14 +1,14 @@
 # Issue index
 
 Project: Roam
-Issues: 40  Layers: 26  Roots: issue-001
+Issues: 43  Layers: 19  Roots: issue-001, issue-041, issue-042
 
 ## Layers
 
 | layer | issues |
 |---|---|
-| 0 | issue-001 |
-| 1 | issue-002 |
+| 0 | issue-001, issue-041, issue-042 |
+| 1 | issue-002, issue-043 |
 | 2 | issue-003, issue-006, issue-008, issue-011, issue-036 |
 | 3 | issue-004, issue-007, issue-009, issue-012, issue-037 |
 | 4 | issue-005, issue-010, issue-013 |
@@ -89,6 +89,8 @@ flowchart TB
   issue-038 --> issue-039
   issue-037 --> issue-040
   issue-039 --> issue-040
+  issue-041 --> issue-043
+  issue-042 --> issue-043
 ```
 
 ## Issues
@@ -135,3 +137,6 @@ flowchart TB
 | issue-038 | — | `issue/issue-038` | Build deterministic fake-agent binary for ACP and PTY failure tests | test | issue-035 | [issue-038.md](./issue-038.md) |
 | issue-039 | issue-038 | `issue/issue-038` | Add E2E journey tests for handoff recovery, WS replay, and security | test | issue-038 | [issue-039.md](./issue-039.md) |
 | issue-040 | — | `issue/issue-040` | Configure GitHub Actions CI and CGO_ENABLED=0 release pipeline | infra | issue-037, issue-039 | [issue-040.md](./issue-040.md) |
+| issue-041 | — | `issue/issue-041` | Surface interactive tsnet login URL, QR code, and startup hints | api | — | [issue-041.md](./issue-041.md) |
+| issue-042 | — | `issue/issue-042` | Add phone-reachable LAN testing mode with auto IP and multi-origin | api | — | [issue-042.md](./issue-042.md) |
+| issue-043 | — | `issue/issue-043` | Add Makefile dev-phone shortcut and startup UX verification tests | infra | issue-041, issue-042 | [issue-043.md](./issue-043.md) |
