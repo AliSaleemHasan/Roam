@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 )
@@ -56,7 +57,19 @@ func (a *OpenAIAdapter) SendInput(ctx context.Context, sessionID string, input I
 	if !ok {
 		return &AgentError{Kind: ErrorProtocol, Message: "unknown session " + sessionID}
 	}
-	_, err := a.stream(ctx, sess, sessionID, "", input.Text)
+	if !sess.track() {
+		return &AgentError{Kind: ErrorUserStopped, Message: "session stopped"}
+	}
+	defer sess.finishTurn()
+	if ctx != nil && ctx.Err() != nil {
+		return classifyContextError(ctx.Err())
+	}
+	turnCtx, cancel := sess.callerContext(ctx)
+	defer cancel()
+	_, err := a.stream(turnCtx, sess, sessionID, "", input.Text, sess.emit)
+	if err != nil && turnCtx.Err() == nil {
+		sess.emit(streamErrorEvent(sessionID, err))
+	}
 	return err
 }
 
@@ -69,21 +82,47 @@ func (a *OpenAIAdapter) Stop(_ context.Context, sessionID string) error {
 }
 
 func (a *OpenAIAdapter) complete(ctx context.Context, sessionID, modelID, prompt string) (*SessionHandle, error) {
+	if ctx != nil && ctx.Err() != nil {
+		return nil, classifyContextError(ctx.Err())
+	}
 	sess := newOpenAISession()
 	if err := a.register(sessionID, sess); err != nil {
+		sess.cancel()
 		return nil, err
 	}
-	if _, err := a.stream(ctx, sess, sessionID, modelID, prompt); err != nil {
+	turnCtx, cancel := sess.callerContext(ctx)
+	var queued []AgentEvent
+	_, err := a.stream(turnCtx, sess, sessionID, modelID, prompt, func(ev AgentEvent) {
+		queued = append(queued, ev)
+	})
+	cancel()
+	if err != nil {
 		_ = a.drop(sessionID)
 		return nil, err
 	}
+	if !sess.track() {
+		return nil, &AgentError{Kind: ErrorUserStopped, Message: "session stopped"}
+	}
+	go func() {
+		defer sess.finishTurn()
+		sess.turnMu.Lock()
+		defer sess.turnMu.Unlock()
+		for _, ev := range queued {
+			sess.emit(ev)
+		}
+	}()
 	return &SessionHandle{
 		SessionID: sessionID,
 		Events:    sess.events,
 	}, nil
 }
 
-func (a *OpenAIAdapter) stream(ctx context.Context, sess *openAISession, sessionID, modelID, prompt string) (*StreamResult, error) {
+func (a *OpenAIAdapter) stream(ctx context.Context, sess *openAISession, sessionID, modelID, prompt string, onEvent func(AgentEvent)) (*StreamResult, error) {
+	sess.turnMu.Lock()
+	defer sess.turnMu.Unlock()
+	if sess.isClosed() {
+		return nil, &AgentError{Kind: ErrorUserStopped, Message: "session stopped"}
+	}
 	model := strings.TrimSpace(modelID)
 	if model == "" {
 		model = a.modelFor(sessionID)
@@ -100,7 +139,9 @@ func (a *OpenAIAdapter) stream(ctx context.Context, sess *openAISession, session
 		}},
 	}, func(ev AgentEvent) {
 		ev.SessionID = sessionID
-		sess.emit(ev)
+		if onEvent != nil {
+			onEvent(ev)
+		}
 	})
 	if err != nil {
 		return res, err
@@ -109,6 +150,18 @@ func (a *OpenAIAdapter) stream(ctx context.Context, sess *openAISession, session
 		a.rememberModel(sessionID, model)
 	}
 	return res, nil
+}
+
+func streamErrorEvent(sessionID string, err error) AgentEvent {
+	var agentErr *AgentError
+	if !errors.As(err, &agentErr) || agentErr == nil {
+		agentErr = &AgentError{Kind: ErrorProtocol, Message: "openai request failed"}
+	}
+	return AgentEvent{
+		Type:      EventError,
+		SessionID: sessionID,
+		Error:     agentErr,
+	}
 }
 
 func (a *OpenAIAdapter) modelFor(sessionID string) string {
@@ -152,43 +205,83 @@ func (a *OpenAIAdapter) drop(sessionID string) error {
 	delete(a.sessions, sessionID)
 	a.mu.Unlock()
 	if sess != nil {
-		sess.close()
+		sess.shutdown()
 	}
 	return nil
 }
 
 type openAISession struct {
 	events chan AgentEvent
+	stopCh chan struct{}
+	ctx    context.Context
+	cancel context.CancelFunc
 
 	mu     sync.Mutex
+	turnMu sync.Mutex
+	wg     sync.WaitGroup
 	model  string
 	closed bool
 }
 
 func newOpenAISession() *openAISession {
+	ctx, cancel := context.WithCancel(context.Background())
 	return &openAISession{
 		events: make(chan AgentEvent, eventChannelBuffer),
+		stopCh: make(chan struct{}),
+		ctx:    ctx,
+		cancel: cancel,
 	}
+}
+
+func (s *openAISession) callerContext(parent context.Context) (context.Context, context.CancelFunc) {
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithCancel(parent)
+	stop := context.AfterFunc(s.ctx, cancel)
+	return ctx, func() {
+		stop()
+		cancel()
+	}
+}
+
+func (s *openAISession) track() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return false
+	}
+	s.wg.Add(1)
+	return true
+}
+
+func (s *openAISession) finishTurn() {
+	s.wg.Done()
+}
+
+func (s *openAISession) isClosed() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.closed
 }
 
 func (s *openAISession) emit(ev AgentEvent) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.closed {
-		return
-	}
 	select {
+	case <-s.stopCh:
 	case s.events <- ev:
-	default:
 	}
 }
 
-func (s *openAISession) close() {
+func (s *openAISession) shutdown() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.closed {
+		s.mu.Unlock()
 		return
 	}
 	s.closed = true
+	s.mu.Unlock()
+	s.cancel()
+	close(s.stopCh)
+	s.wg.Wait()
 	close(s.events)
 }
