@@ -1,9 +1,19 @@
 GO ?= go
+PWA_TAG := embedweb
 
-.PHONY: build test test-race vet
+.PHONY: build build-pwa test test-race vet
 
 build:
 	CGO_ENABLED=0 $(GO) build -o bin/roam ./cmd/roam
+
+build-pwa:
+	npm --prefix web ci
+	npm --prefix web run build
+	node web/scripts/precompress.mjs web/dist/assets
+	rm -rf internal/webui/dist
+	mkdir -p internal/webui/dist
+	cp -a web/dist/. internal/webui/dist/
+	CGO_ENABLED=0 $(GO) build -tags $(PWA_TAG) -o bin/roam ./cmd/roam
 
 test:
 	$(GO) test ./...
