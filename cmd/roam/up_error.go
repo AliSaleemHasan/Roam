@@ -21,10 +21,12 @@ func WrapUpError(err error) error {
 
 func upNextAction(msg string) string {
 	switch {
+	case strings.Contains(msg, "owner login does not match locked owner"):
+		return ownerMismatchHint(msg)
 	case strings.Contains(msg, "remote address required"):
-		return "Pass --owner with the Tailscale login, not the machine name."
+		return "Pass --owner with the Tailscale login from the admin console, not the machine name. The browser address is later https://roam.<tailnet>.ts.net."
 	case strings.Contains(msg, "has no reachable host"):
-		return "The listener is inside the tailnet. Run roam up --lan --bind-lan."
+		return "The listener is inside the tailnet, so :443 has no browser host. Leave roam up running and open https://roam.<tailnet>.ts.net (the tailnet name is on the Tailscale DNS page). Do not pass that name to --owner. Run roam up --lan --bind-lan only when the phone is on the same Wi-Fi."
 	case strings.Contains(msg, "you must enable HTTPS in the admin panel"):
 		return "Enable MagicDNS and HTTPS Certificates on the tailnet DNS page."
 	case strings.Contains(msg, "--bind-lan requires --lan"):
@@ -42,6 +44,32 @@ func upNextAction(msg string) string {
 	default:
 		return ""
 	}
+}
+
+func ownerMismatchHint(msg string) string {
+	hint := "Run roam up --owner with the same Tailscale login that is already locked. That login is the account email or GitHub name, not the machine name and not a name ending in .ts.net."
+	got := quotedAfter(msg, "got ")
+	if strings.HasSuffix(got, ".ts.net") {
+		return hint + " Open https://roam." + got + " while this process is running."
+	}
+	return hint + " The browser address is https://roam.<tailnet>.ts.net."
+}
+
+func quotedAfter(msg, label string) string {
+	i := strings.Index(msg, label)
+	if i < 0 {
+		return ""
+	}
+	rest := msg[i+len(label):]
+	if !strings.HasPrefix(rest, `"`) {
+		return ""
+	}
+	rest = rest[1:]
+	end := strings.Index(rest, `"`)
+	if end < 0 {
+		return ""
+	}
+	return rest[:end]
 }
 
 func duplicateCertificateRefusal(msg string) bool {
