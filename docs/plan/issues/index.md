@@ -1,14 +1,14 @@
 # Issue index
 
 Project: Roam
-Issues: 46  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045
+Issues: 49  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048
 
 ## Layers
 
 | layer | issues |
 |---|---|
-| 0 | issue-001, issue-041, issue-042, issue-044, issue-045 |
-| 1 | issue-002, issue-043, issue-046 |
+| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048 |
+| 1 | issue-002, issue-043, issue-046, issue-049 |
 | 2 | issue-003, issue-006, issue-008, issue-011, issue-036 |
 | 3 | issue-004, issue-007, issue-009, issue-012, issue-037 |
 | 4 | issue-005, issue-010, issue-013 |
@@ -92,6 +92,8 @@ flowchart TB
   issue-041 --> issue-043
   issue-042 --> issue-043
   issue-045 --> issue-046
+  issue-047 --> issue-049
+  issue-048 --> issue-049
 ```
 
 ## Issues
@@ -144,3 +146,6 @@ flowchart TB
 | issue-044 | — | `issue/issue-044` | Make roam up errors name the next action | api | — | [issue-044.md](./issue-044.md) |
 | issue-045 | — | `issue/issue-045` | Read a pairing token from the pair path | ui | — | [issue-045.md](./issue-045.md) |
 | issue-046 | — | `issue/issue-046` | Print a path pair URL and a narrow QR | api | issue-045 | [issue-046.md](./issue-046.md) |
+| issue-047 | — | `issue/issue-047` | Allow non-Secure device cookie in --lan HTTP mode and update pairing copy | api | — | [issue-047.md](./issue-047.md) |
+| issue-048 | — | `issue/issue-048` | Fix /api/v1/me paired_at number parsing, session fallback, and manual code entry | ui | — | [issue-048.md](./issue-048.md) |
+| issue-049 | — | `issue/issue-049` | Rebuild embedded PWA and add full cookie-jar pairing E2E tests | test | issue-047, issue-048 | [issue-049.md](./issue-049.md) |
