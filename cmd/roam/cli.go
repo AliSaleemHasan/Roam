@@ -57,15 +57,6 @@ func commands() []command {
 	}
 }
 
-func notImplemented(name string, args []string, stdout, stderr io.Writer) int {
-	if len(args) > 0 && isHelpFlag(args[0]) {
-		fmt.Fprintf(stdout, "Usage: roam %s [flags]\n", name)
-		return 0
-	}
-	fmt.Fprintf(stderr, "roam %s: not implemented yet\n", name)
-	return 1
-}
-
 func isHelpFlag(arg string) bool {
 	return arg == "-h" || arg == "--help" || arg == "help"
 }
