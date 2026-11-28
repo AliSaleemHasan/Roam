@@ -169,7 +169,7 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 	}()
 
 	logger := logging.NewLogger(stderr, slog.LevelInfo, nil)
-	ln, who, ownerLogin, scheme, closeTransport, err := listenUp(sigCtx, opts, cfgDir, st, logger)
+	ln, who, ownerLogin, scheme, closeTransport, err := listenUp(sigCtx, opts, cfgDir, st, logger, stdout, stderr)
 	if err != nil {
 		return err
 	}
@@ -273,7 +273,7 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 	}
 }
 
-func listenUp(ctx context.Context, opts upOptions, cfgDir string, st *store.SQLiteStore, logger *slog.Logger) (net.Listener, transport.WhoIsClient, string, string, func() error, error) {
+func listenUp(ctx context.Context, opts upOptions, cfgDir string, st *store.SQLiteStore, logger *slog.Logger, stdout, stderr io.Writer) (net.Listener, transport.WhoIsClient, string, string, func() error, error) {
 	if opts.lan {
 		owner, err := lanOwner(ctx, st, opts.owner)
 		if err != nil {
@@ -291,14 +291,45 @@ func listenUp(ctx context.Context, opts upOptions, cfgDir string, st *store.SQLi
 		return ln, staticWhoIs{login: owner}, owner, "http", lan.Close, nil
 	}
 
+	var printMu sync.Mutex
 	ts, err := transport.NewTSNetTransport(transport.TSNetConfig{
 		StateDir: cfgDir,
 		Logger:   logger,
+		AuthURLHandler: func(url string) {
+			printMu.Lock()
+			defer printMu.Unlock()
+			fmt.Fprintln(stdout, "Tailscale login required — open this URL:")
+			fmt.Fprintln(stdout, url)
+			if qrErr := renderPairingQR(stdout, url); qrErr != nil {
+				fmt.Fprintf(stderr, "roam up: qr: %v\n", qrErr)
+			}
+		},
 	})
 	if err != nil {
 		return nil, nil, "", "", nil, err
 	}
+
+	var listenMu sync.Mutex
+	listenFinished := false
+	started := time.Now()
+	stall := time.AfterFunc(15*time.Second, func() {
+		listenMu.Lock()
+		finished := listenFinished
+		listenMu.Unlock()
+		hint := transport.FormatAuthStallHint(time.Since(started), finished)
+		if hint == "" {
+			return
+		}
+		printMu.Lock()
+		fmt.Fprintln(stderr, hint)
+		printMu.Unlock()
+	})
+	defer stall.Stop()
+
 	ln, err := ts.ListenTLS(ctx)
+	listenMu.Lock()
+	listenFinished = true
+	listenMu.Unlock()
 	if err != nil {
 		_ = ts.Close()
 		return nil, nil, "", "", nil, err
