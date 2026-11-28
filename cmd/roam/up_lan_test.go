@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +19,7 @@ import (
 	"github.com/AliSaleemHasan/roam/internal/transport"
 	"github.com/coder/websocket"
 	"github.com/go-chi/chi/v5"
+	"rsc.io/qr"
 )
 
 func TestUpBindLANWithoutLANRejectsWildcardBind(t *testing.T) {
@@ -106,11 +108,25 @@ func TestUpLANBindLANPrintsLaptopAndPhoneURLs(t *testing.T) {
 		}
 	})
 
+	var renderErr error
 	out, err := rc.waitUntil(deadline, func(s string) bool {
-		return strings.Contains(s, "Laptop:") && strings.Contains(s, "Phone:")
+		phone := phoneURLPattern.FindStringSubmatch(s)
+		if phone == nil || !laptopPortPattern.MatchString(s) {
+			return false
+		}
+		art, artErr := renderedQR(phone[1])
+		if artErr != nil {
+			renderErr = artErr
+			return true
+		}
+		renderErr = nil
+		return strings.Contains(s, art)
 	})
+	if renderErr != nil {
+		t.Fatalf("phone QR render: %v", renderErr)
+	}
 	if err != nil {
-		t.Fatalf("roam up --lan --bind-lan did not stay up and announce both URLs: %v\n%s", err, out)
+		failMissingPhoneQR(t, rc.output(), err)
 	}
 
 	laptopPort := laptopPortPattern.FindStringSubmatch(out)
@@ -118,10 +134,30 @@ func TestUpLANBindLANPrintsLaptopAndPhoneURLs(t *testing.T) {
 	if laptopPort == nil || phone == nil {
 		t.Fatalf("startup text missing Laptop: http://127.0.0.1:<port> and Phone: http://<lan-ip>:<port>\n%s", out)
 	}
-	if phone[1] != phoneIP || phone[2] != laptopPort[1] {
-		t.Fatalf("Phone URL host:port = %s:%s, want %s:%s\n%s", phone[1], phone[2], phoneIP, laptopPort[1], out)
+	phoneURL, gotIP, gotPort := phone[1], phone[2], phone[3]
+	if gotIP != phoneIP || gotPort != laptopPort[1] {
+		t.Fatalf("Phone URL = %s, want http://%s:%s\n%s", phoneURL, phoneIP, laptopPort[1], out)
+	}
+	laptopURL := "http://127.0.0.1:" + laptopPort[1]
+	if phoneURL == laptopURL || gotIP == "127.0.0.1" {
+		t.Fatalf("Phone URL = %s, want the LAN address, not the laptop URL", phoneURL)
+	}
+	phoneArt, artErr := renderedQR(phoneURL)
+	if artErr != nil {
+		t.Fatalf("phone QR: %v", artErr)
+	}
+	if !strings.Contains(out, phoneArt) {
+		t.Fatalf("process did not print a QR whose payload is the phone URL %s\n%s", phoneURL, out)
+	}
+	if laptopArt, laptopErr := renderedQR(laptopURL); laptopErr == nil && laptopArt == phoneArt {
+		t.Fatalf("QR payload %s is the laptop URL, want the phone URL", phoneURL)
 	}
 
+	// Loopback-only listeners never accept a connection to the phone host.
+	phoneHost := net.JoinHostPort(gotIP, gotPort)
+	if err := waitHealth(deadline, rc, "http://"+phoneHost); err != nil {
+		t.Fatalf("GET /healthz on announced phone host %s failed; a loopback-only bind must not pass: %v\n%s", phoneHost, err, rc.output())
+	}
 	if err := waitHealth(deadline, rc, "http://127.0.0.1:"+laptopPort[1]); err != nil {
 		t.Fatalf("laptop URL was not reachable: %v\n%s", err, rc.output())
 	}
@@ -242,7 +278,75 @@ func privateLANIPv4(ip net.IP) bool {
 	return ip.IsPrivate() && !ip.IsLoopback() && !ip.IsUnspecified()
 }
 
+func failMissingPhoneQR(t *testing.T, out string, err error) {
+	t.Helper()
+	laptop := laptopPortPattern.FindStringSubmatch(out)
+	phone := phoneURLPattern.FindStringSubmatch(out)
+	if laptop != nil && phone != nil {
+		laptopURL := "http://127.0.0.1:" + laptop[1]
+		phoneArt, phoneErr := renderedQR(phone[1])
+		laptopArt, laptopErr := renderedQR(laptopURL)
+		phonePrinted := phoneErr == nil && strings.Contains(phoneArt, "██") && strings.Contains(out, phoneArt)
+		laptopPrinted := laptopErr == nil && strings.Contains(laptopArt, "██") && strings.Contains(out, laptopArt)
+		if laptopPrinted && !phonePrinted {
+			t.Fatalf("QR payload is the laptop URL %s, want the phone URL %s: %v\n%s", laptopURL, phone[1], err, out)
+		}
+		if phonePrinted {
+			t.Fatalf("roam up --lan --bind-lan printed a QR for %s but exited before the phone URL stayed reachable: %v\n%s", phone[1], err, out)
+		}
+		t.Fatalf("process did not print a QR whose payload is the phone URL %s: %v\n%s", phone[1], err, out)
+	}
+	t.Fatalf("roam up --lan --bind-lan did not stay up and print laptop and phone URLs with a QR for the phone URL: %v\n%s", err, out)
+}
+
+func renderedQR(payload string) (string, error) {
+	var buf strings.Builder
+	if err := renderPairingQR(&buf, payload); err != nil {
+		return "", err
+	}
+	art := buf.String()
+	if err := qrArtEncodes(art, payload); err != nil {
+		return "", err
+	}
+	return art, nil
+}
+
+func qrArtEncodes(art, payload string) error {
+	code, err := qr.Encode(payload, qr.M)
+	if err != nil {
+		return err
+	}
+	const quiet = 4
+	const black = "██"
+	const white = "  "
+	side := code.Size + quiet*2
+	lines := strings.Split(strings.TrimSuffix(art, "\n"), "\n")
+	if len(lines) != side {
+		return fmt.Errorf("qr rows = %d, want %d for %s", len(lines), side, payload)
+	}
+	for y, line := range lines {
+		runes := []rune(line)
+		if len(runes) != side*2 {
+			return fmt.Errorf("qr row %d runes = %d, want %d", y, len(runes), side*2)
+		}
+		for x := 0; x < side; x++ {
+			cell := string(runes[x*2 : x*2+2])
+			want := white
+			if code.Black(x-quiet, y-quiet) {
+				want = black
+			}
+			if cell != want {
+				return fmt.Errorf("qr module %d,%d = %q, want %q", x, y, cell, want)
+			}
+		}
+	}
+	if !strings.Contains(art, black) {
+		return fmt.Errorf("qr for %s has no modules", payload)
+	}
+	return nil
+}
+
 var (
-	laptopPortPattern = regexp.MustCompile(`Laptop:\s+http://127\.0\.0\.1:(\d+)`)
-	phoneURLPattern   = regexp.MustCompile(`Phone:\s+http://(\d+\.\d+\.\d+\.\d+):(\d+)`)
+	laptopPortPattern = regexp.MustCompile(`Laptop:\s+http://127\.0\.0\.1:(\d+)(?:\s|$)`)
+	phoneURLPattern   = regexp.MustCompile(`Phone:\s+(http://(\d+\.\d+\.\d+\.\d+):(\d+)(?:/[^\s]*)?)(?:\s|$)`)
 )

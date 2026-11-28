@@ -18,6 +18,13 @@ func TestBindLANSelectsPrivateIPv4(t *testing.T) {
 	if !privateIPv4(ip) {
 		t.Fatalf("DetectPrivateIPv4 = %v, want a non-loopback private IPv4", ip)
 	}
+	locals, err := localNonLoopbackIPv4s()
+	if err != nil {
+		t.Fatalf("InterfaceAddrs: %v", err)
+	}
+	if _, ok := locals[ip.String()]; !ok {
+		t.Fatalf("DetectPrivateIPv4 = %v, want an address assigned on a local non-loopback interface", ip)
+	}
 
 	idle, err := transport.NewLANTransport(transport.LANConfig{BindLAN: true})
 	if err != nil {
@@ -67,4 +74,61 @@ func privateIPv4(ip net.IP) bool {
 		return false
 	}
 	return ip.IsPrivate() && !ip.IsLoopback() && !ip.IsUnspecified()
+}
+
+func localNonLoopbackIPv4s() (map[string]struct{}, error) {
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return nil, err
+	}
+	listed := make(map[string]struct{})
+	for _, addr := range addrs {
+		ip, ok := assignedIPv4(addr)
+		if ok {
+			listed[ip.String()] = struct{}{}
+		}
+	}
+
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return nil, err
+	}
+	local := make(map[string]struct{})
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		ifaceAddrs, addrErr := iface.Addrs()
+		if addrErr != nil {
+			continue
+		}
+		for _, addr := range ifaceAddrs {
+			ip, ok := assignedIPv4(addr)
+			if !ok {
+				continue
+			}
+			if _, inTable := listed[ip.String()]; !inTable {
+				continue
+			}
+			local[ip.String()] = struct{}{}
+		}
+	}
+	return local, nil
+}
+
+func assignedIPv4(addr net.Addr) (net.IP, bool) {
+	var ip net.IP
+	switch a := addr.(type) {
+	case *net.IPNet:
+		ip = a.IP
+	case *net.IPAddr:
+		ip = a.IP
+	default:
+		return nil, false
+	}
+	ip = ip.To4()
+	if ip == nil || ip.IsLoopback() || ip.IsUnspecified() {
+		return nil, false
+	}
+	return ip, true
 }
