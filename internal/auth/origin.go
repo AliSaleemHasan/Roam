@@ -6,11 +6,19 @@ import (
 	"strings"
 )
 
-// OriginMiddleware enforces an exact Origin host match against allowedHost on
+// OriginMiddleware enforces an exact Origin host match against allowedHosts on
 // all mutating HTTP requests (POST, PATCH, DELETE, PUT) and WebSocket upgrade
-// requests, rejecting mismatches or missing Origin headers with 403 Forbidden.
-func OriginMiddleware(allowedHost string) func(http.Handler) http.Handler {
-	configuredHost := strings.TrimSpace(allowedHost)
+// requests. A single empty host, or no hosts, compares Origin to the request
+// Host. Multiple hosts allow any exact match. Mismatches and missing Origin
+// headers are rejected with 403 Forbidden.
+func OriginMiddleware(allowedHosts ...string) func(http.Handler) http.Handler {
+	configured := make([]string, 0, len(allowedHosts))
+	for _, host := range allowedHosts {
+		host = strings.TrimSpace(host)
+		if host != "" {
+			configured = append(configured, host)
+		}
+	}
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -19,13 +27,14 @@ func OriginMiddleware(allowedHost string) func(http.Handler) http.Handler {
 				return
 			}
 
-			expectedHost := configuredHost
-			if expectedHost == "" {
-				expectedHost = strings.TrimSpace(r.Host)
-			}
-			if expectedHost == "" {
-				http.Error(w, "forbidden", http.StatusForbidden)
-				return
+			expected := configured
+			if len(expected) == 0 {
+				host := strings.TrimSpace(r.Host)
+				if host == "" {
+					http.Error(w, "forbidden", http.StatusForbidden)
+					return
+				}
+				expected = []string{host}
 			}
 
 			origins := r.Header.Values("Origin")
@@ -34,7 +43,7 @@ func OriginMiddleware(allowedHost string) func(http.Handler) http.Handler {
 				return
 			}
 
-			if !isAllowedOrigin(origins[0], expectedHost) {
+			if !isAllowedOrigin(origins[0], expected) {
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
@@ -67,7 +76,7 @@ func isWebSocketUpgrade(r *http.Request) bool {
 	return false
 }
 
-func isAllowedOrigin(rawOrigin, expectedHost string) bool {
+func isAllowedOrigin(rawOrigin string, expectedHosts []string) bool {
 	rawOrigin = strings.TrimSpace(rawOrigin)
 	if rawOrigin == "" {
 		return false
@@ -87,5 +96,10 @@ func isAllowedOrigin(rawOrigin, expectedHost string) bool {
 		return false
 	}
 
-	return strings.EqualFold(u.Host, expectedHost)
+	for _, expectedHost := range expectedHosts {
+		if strings.EqualFold(u.Host, expectedHost) {
+			return true
+		}
+	}
+	return false
 }
