@@ -199,7 +199,7 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 	eng = session.NewSessionEngine(session.EngineConfig{
 		Store:              st,
 		Worktrees:          vcs.NewWorktreeManager(filepath.Join(cfgDir, "worktrees")),
-		Providers:          agentProviders(bundle.Agents),
+		Providers:          sessionProviders(bundle),
 		DefaultUseWorktree: &useWorktree,
 	})
 
@@ -423,6 +423,32 @@ func routePublic(api http.Handler, web http.Handler, hub http.Handler) http.Hand
 			api.ServeHTTP(w, r)
 		}
 	})
+}
+
+func sessionProviders(bundle config.Bundle) map[string]agent.AgentProvider {
+	out := agentProviders(bundle.Agents)
+	vault := config.NewSecretVault(nil)
+	for _, spec := range bundle.Providers {
+		id := strings.TrimSpace(spec.ID)
+		if id == "" {
+			continue
+		}
+		if _, exists := out[id]; exists {
+			continue
+		}
+		apiKey, _ := vault.ResolveProviderKey(spec)
+		model := ""
+		if len(spec.Models) > 0 {
+			model = spec.Models[0]
+		}
+		out[id] = agent.NewOpenAIAdapter(agent.OpenAIAdapterConfig{
+			BaseURL:       spec.BaseURL,
+			APIKey:        apiKey,
+			DefaultModel:  model,
+			SupportsAudio: spec.SupportsAudio,
+		})
+	}
+	return out
 }
 
 func agentProviders(agents []config.AgentSpec) map[string]agent.AgentProvider {
