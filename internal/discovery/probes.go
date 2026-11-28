@@ -58,6 +58,27 @@ type modelsResponse struct {
 	} `json:"data"`
 }
 
+func ParseModelIDs(r io.Reader) ([]string, error) {
+	var payload modelsResponse
+	if err := json.NewDecoder(io.LimitReader(r, maxProbeBodyBytes)).Decode(&payload); err != nil {
+		return nil, err
+	}
+	models := make([]string, 0, len(payload.Data))
+	seen := make(map[string]struct{}, len(payload.Data))
+	for _, entry := range payload.Data {
+		id := strings.TrimSpace(entry.ID)
+		if id == "" {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		models = append(models, id)
+	}
+	return models, nil
+}
+
 func scanAgents(lookPath func(string) (string, error)) []config.AgentSpec {
 	discovered := make([]config.AgentSpec, 0, len(knownAgents))
 	for _, def := range knownAgents {
@@ -104,23 +125,9 @@ func probeProvider(
 		return config.ProviderSpec{}, false
 	}
 
-	var payload modelsResponse
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxProbeBodyBytes)).Decode(&payload); err != nil {
+	models, err := ParseModelIDs(resp.Body)
+	if err != nil {
 		return config.ProviderSpec{}, false
-	}
-
-	models := make([]string, 0, len(payload.Data))
-	seen := make(map[string]struct{}, len(payload.Data))
-	for _, entry := range payload.Data {
-		id := strings.TrimSpace(entry.ID)
-		if id == "" {
-			continue
-		}
-		if _, dup := seen[id]; dup {
-			continue
-		}
-		seen[id] = struct{}{}
-		models = append(models, id)
 	}
 
 	return config.ProviderSpec{

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/AliSaleemHasan/roam/internal/config"
+	"github.com/AliSaleemHasan/roam/internal/discovery"
 	"gopkg.in/yaml.v3"
 )
 
@@ -184,13 +184,8 @@ func addAgent(ctx context.Context, configDir string, args []string, stdout, stde
 	return 0
 }
 
-type providersDocument struct {
-	Providers []config.ProviderSpec `yaml:"providers"`
-}
-
-type agentsDocument struct {
-	Agents []config.AgentSpec `yaml:"agents"`
-}
+type providersDocument = config.ProvidersFile
+type agentsDocument = config.AgentsFile
 
 func probeProviderModels(ctx context.Context, baseURL, apiKeyEnv string) ([]string, error) {
 	endpoint := strings.TrimRight(baseURL, "/") + "/models"
@@ -216,26 +211,9 @@ func probeProviderModels(ctx context.Context, baseURL, apiKeyEnv string) ([]stri
 		return nil, fmt.Errorf("connectivity check %s returned %s", endpoint, resp.Status)
 	}
 
-	var payload struct {
-		Data []struct {
-			ID string `json:"id"`
-		} `json:"data"`
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&payload); err != nil {
+	models, err := discovery.ParseModelIDs(resp.Body)
+	if err != nil {
 		return nil, fmt.Errorf("connectivity check %s: %w", endpoint, err)
-	}
-	models := make([]string, 0, len(payload.Data))
-	seen := make(map[string]struct{}, len(payload.Data))
-	for _, entry := range payload.Data {
-		id := strings.TrimSpace(entry.ID)
-		if id == "" {
-			continue
-		}
-		if _, dup := seen[id]; dup {
-			continue
-		}
-		seen[id] = struct{}{}
-		models = append(models, id)
 	}
 	if len(models) == 0 {
 		return nil, fmt.Errorf("connectivity check %s returned no models", endpoint)

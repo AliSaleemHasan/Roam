@@ -20,13 +20,16 @@ const (
 	defaultDirName    = ".roam"
 )
 
-type agentsFile struct {
+type AgentsFile struct {
 	Agents []AgentSpec `yaml:"agents"`
 }
 
-type providersFile struct {
+type ProvidersFile struct {
 	Providers []ProviderSpec `yaml:"providers"`
 }
+
+type agentsFile = AgentsFile
+type providersFile = ProvidersFile
 
 func DefaultDir() (string, error) {
 	home, err := os.UserHomeDir()
