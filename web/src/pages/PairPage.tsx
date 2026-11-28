@@ -57,9 +57,11 @@ function renderStatusContent(
         >
           <p className="text-base font-semibold">Missing pairing code</p>
           <p className="text-sm">
-            No QR pairing code was found in this link. Run{" "}
-            <code className="font-mono">roam up</code> on your host machine and
-            scan the QR code to pair this device.
+            This address has no <code className="font-mono">?code=</code>. The
+            QR from <code className="font-mono">roam up</code> must open a link
+            ending in <code className="font-mono">/pair?code=</code>. Run{" "}
+            <code className="font-mono">roam up</code> again and scan that QR.
+            Opening the site name by itself does not pair the phone.
           </p>
         </div>
       );

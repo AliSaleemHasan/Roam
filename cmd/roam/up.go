@@ -441,14 +441,16 @@ func announceBindLAN(ctx context.Context, pairing *auth.PairingService, stdout, 
 	phoneURL := "http://" + net.JoinHostPort(lanIP, port)
 	fmt.Fprintf(stdout, "Laptop: %s\n", laptopURL)
 	fmt.Fprintf(stdout, "Phone: %s\n", phoneURL)
+	qrPayload := phoneURL
 	if !noPair {
 		token, _, err := pairing.GenerateToken(ctx)
 		if err != nil {
 			return err
 		}
-		fmt.Fprintln(stdout, phoneURL+"/pair?code="+token)
+		qrPayload = phoneURL + "/pair?code=" + token
+		fmt.Fprintln(stdout, qrPayload)
 	}
-	if err := renderPairingQR(stdout, phoneURL); err != nil {
+	if err := renderPairingQR(stdout, qrPayload); err != nil {
 		writeUpPartError(stderr, "qr", err)
 	}
 	return nil

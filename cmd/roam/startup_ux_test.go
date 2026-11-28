@@ -84,23 +84,13 @@ func TestUpLANBindLANServesPhoneAndRejectsForeignOrigin(t *testing.T) {
 		}
 	})
 
-	var renderErr error
 	out, err := rc.waitUntil(deadline, func(s string) bool {
 		phone := phoneURLPattern.FindStringSubmatch(s)
 		if phone == nil || !laptopPortPattern.MatchString(s) {
 			return false
 		}
-		art, artErr := renderedQR(phone[1])
-		if artErr != nil {
-			renderErr = artErr
-			return true
-		}
-		renderErr = nil
-		return strings.Contains(s, art)
+		return pairingCode(s, phone[1]) != ""
 	})
-	if renderErr != nil {
-		t.Fatalf("phone QR render: %v", renderErr)
-	}
 	if err != nil {
 		failMissingPhoneQR(t, rc.output(), err)
 	}
@@ -118,22 +108,23 @@ func TestUpLANBindLANServesPhoneAndRejectsForeignOrigin(t *testing.T) {
 	if phoneURL == laptopURL || gotIP == "127.0.0.1" {
 		t.Fatalf("Phone URL = %s, want the LAN address, not the laptop URL", phoneURL)
 	}
-	phoneArt, artErr := renderedQR(phoneURL)
+	code := pairingCode(out, phoneURL)
+	if code == "" {
+		t.Fatalf("startup text missing %s/pair?code=<token>\n%s", phoneURL, out)
+	}
+	pairURL := phoneURL + "/pair?code=" + code
+	phoneArt, artErr := renderedQR(pairURL)
 	if artErr != nil {
 		t.Fatalf("phone QR: %v", artErr)
 	}
 	if !strings.Contains(out, phoneArt) {
-		t.Fatalf("process did not print a QR whose payload is the phone URL %s\n%s", phoneURL, out)
+		t.Fatalf("process did not print a QR whose payload is the pairing URL %s\n%s", pairURL, out)
 	}
 
 	if err := waitPhoneService(deadline, rc, phoneURL); err != nil {
 		t.Fatalf("phone URL %s did not serve the PWA or /healthz: %v\n%s", phoneURL, err, rc.output())
 	}
 
-	code := pairingCode(out, phoneURL)
-	if code == "" {
-		t.Fatalf("startup text missing %s/pair?code=<token>\n%s", phoneURL, out)
-	}
 	cookie := pairOnPhone(t, deadline, phoneURL, code)
 	projects := phoneURL + "/api/v1/projects"
 	// 198.51.100.8 is TEST-NET-2: a foreign origin, not the laptop or the phone.

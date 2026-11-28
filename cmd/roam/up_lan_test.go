@@ -108,23 +108,13 @@ func TestUpLANBindLANPrintsLaptopAndPhoneURLs(t *testing.T) {
 		}
 	})
 
-	var renderErr error
 	out, err := rc.waitUntil(deadline, func(s string) bool {
 		phone := phoneURLPattern.FindStringSubmatch(s)
 		if phone == nil || !laptopPortPattern.MatchString(s) {
 			return false
 		}
-		art, artErr := renderedQR(phone[1])
-		if artErr != nil {
-			renderErr = artErr
-			return true
-		}
-		renderErr = nil
-		return strings.Contains(s, art)
+		return pairingCode(s, phone[1]) != ""
 	})
-	if renderErr != nil {
-		t.Fatalf("phone QR render: %v", renderErr)
-	}
 	if err != nil {
 		failMissingPhoneQR(t, rc.output(), err)
 	}
@@ -142,15 +132,23 @@ func TestUpLANBindLANPrintsLaptopAndPhoneURLs(t *testing.T) {
 	if phoneURL == laptopURL || gotIP == "127.0.0.1" {
 		t.Fatalf("Phone URL = %s, want the LAN address, not the laptop URL", phoneURL)
 	}
-	phoneArt, artErr := renderedQR(phoneURL)
+	code := pairingCode(out, phoneURL)
+	if code == "" {
+		t.Fatalf("startup text missing %s/pair?code=<token>\n%s", phoneURL, out)
+	}
+	pairURL := phoneURL + "/pair?code=" + code
+	phoneArt, artErr := renderedQR(pairURL)
 	if artErr != nil {
 		t.Fatalf("phone QR: %v", artErr)
 	}
 	if !strings.Contains(out, phoneArt) {
-		t.Fatalf("process did not print a QR whose payload is the phone URL %s\n%s", phoneURL, out)
+		t.Fatalf("process did not print a QR whose payload is the pairing URL %s\n%s", pairURL, out)
+	}
+	if bareArt, bareErr := renderedQR(phoneURL); bareErr == nil && strings.Contains(out, bareArt) && bareArt != phoneArt {
+		t.Fatalf("QR payload is the site without ?code=, want %s", pairURL)
 	}
 	if laptopArt, laptopErr := renderedQR(laptopURL); laptopErr == nil && laptopArt == phoneArt {
-		t.Fatalf("QR payload %s is the laptop URL, want the phone URL", phoneURL)
+		t.Fatalf("QR payload %s is the laptop URL, want the pairing URL", pairURL)
 	}
 
 	// Loopback-only listeners never accept a connection to the phone host.
