@@ -1,13 +1,13 @@
 # Issue index
 
 Project: Roam
-Issues: 43  Layers: 19  Roots: issue-001, issue-041, issue-042
+Issues: 44  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044
 
 ## Layers
 
 | layer | issues |
 |---|---|
-| 0 | issue-001, issue-041, issue-042 |
+| 0 | issue-001, issue-041, issue-042, issue-044 |
 | 1 | issue-002, issue-043 |
 | 2 | issue-003, issue-006, issue-008, issue-011, issue-036 |
 | 3 | issue-004, issue-007, issue-009, issue-012, issue-037 |
