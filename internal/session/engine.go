@@ -461,6 +461,12 @@ func (e *SessionEngine) handleAgentEvent(ms *managedSession, ev agent.AgentEvent
 		}
 	}
 
+	if ev.Type == agent.EventPermission && ev.Permission != nil && ev.Permission.ID != "" {
+		if err := e.persistPermissionPrompt(ctx, ms.id, *ev.Permission); err != nil {
+			return
+		}
+	}
+
 	e.publishLive(ctx, ms, string(ev.Type), encodeEventPayload(ev), ev)
 
 	if ev.Type == agent.EventError && ev.Error != nil && isRecoverableFailure(ev.Error.Kind) {
