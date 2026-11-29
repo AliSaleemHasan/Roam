@@ -1,14 +1,14 @@
 # Issue index
 
 Project: Roam
-Issues: 56  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054
+Issues: 59  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057
 
 ## Layers
 
 | layer | issues |
 |---|---|
-| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054 |
-| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056 |
+| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057 |
+| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-059 |
 | 2 | issue-003, issue-006, issue-008, issue-011, issue-036, issue-053 |
 | 3 | issue-004, issue-007, issue-009, issue-012, issue-037 |
 | 4 | issue-005, issue-010, issue-013 |
@@ -99,6 +99,9 @@ flowchart TB
   issue-052 --> issue-053
   issue-054 --> issue-055
   issue-054 --> issue-056
+  issue-056 --> issue-059
+  issue-057 --> issue-058
+  issue-057 --> issue-059
 ```
 
 ## Issues
@@ -161,3 +164,6 @@ flowchart TB
 | issue-054 | — | `issue/issue-054` | Add roam init and the empty-root hint | api | — | [issue-054.md](./issue-054.md) |
 | issue-055 | — | `issue/issue-055` | Show roam init and a config example on the site | ui | issue-054 | [issue-055.md](./issue-055.md) |
 | issue-056 | — | `issue/issue-056` | Block an invalid project path on the phone | ui | issue-054 | [issue-056.md](./issue-056.md) |
+| issue-057 | — | `issue/issue-057` | Ask for the workspace folder on any system | api | — | [issue-057.md](./issue-057.md) |
+| issue-058 | — | `issue/issue-058` | Describe the workspace question without a Linux path | ui | issue-057 | [issue-058.md](./issue-058.md) |
+| issue-059 | — | `issue/issue-059` | Tell the phone the user chooses the folder | ui | issue-056, issue-057 | [issue-059.md](./issue-059.md) |

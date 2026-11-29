@@ -34,3 +34,13 @@
 - The site Start section shows `roam init` and a `config.yaml` example. A project path must be inside one of those roots.
 - The phone form does not submit when no root is configured, and it rejects a path that is not inside a shown root. The server check stays.
 - Do not merge to `main`.
+
+## Cross-platform workspace root
+
+- `roam init` must not assume Linux and must not use the current directory as the default root.
+- On a terminal it asks for a folder. The suggestion is a `code` directory inside the home directory from `os.UserHomeDir`, joined with `filepath.Join`, so macOS, Windows, and Linux each get their own path.
+- Enter accepts the suggestion. A typed path is the user's choice. A missing chosen directory is created only when its parent exists.
+- `--root` stays non-interactive and does not create a missing directory.
+- Without a terminal and without `--root`, init writes nothing and tells the user to pass `--root` or run it in a terminal.
+- The site must not show `/home/you/code` as the path. It says the command asks, and the suggestion is inside the home directory.
+- Do not merge to `main`.
