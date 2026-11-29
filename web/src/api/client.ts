@@ -340,6 +340,7 @@ function parseCapabilityAgent(data: unknown): CapabilityAgent {
     ...(protocol !== undefined ? { protocol } : {}),
     ...(command !== undefined ? { command } : {}),
     supports_audio: readOptionalBoolean(data, "supports_audio") ?? false,
+    models: readOptionalStringArray(data, "models"),
   };
 }
 
