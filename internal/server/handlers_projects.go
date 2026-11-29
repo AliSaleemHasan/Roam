@@ -42,6 +42,7 @@ type capabilityAgent struct {
 	ID       string          `json:"id"`
 	Protocol config.Protocol `json:"protocol,omitempty"`
 	Command  string          `json:"command,omitempty"`
+	Models   []string        `json:"models"`
 }
 
 type capabilityProvider struct {
@@ -115,6 +116,21 @@ func MountHandlers(r chi.Router, deps APIDeps) {
 	mountSessionHandlers(r, h)
 }
 
+func resolvedAgentModels(agent config.AgentSpec, providers []config.ProviderSpec) []string {
+	models := agent.Models
+	if len(models) == 0 {
+		for _, provider := range providers {
+			if provider.ID == agent.ID {
+				models = provider.Models
+				break
+			}
+		}
+	}
+	out := make([]string, len(models))
+	copy(out, models)
+	return out
+}
+
 func (h *apiHandlers) getCapabilities(w http.ResponseWriter, r *http.Request) {
 	agents := make([]capabilityAgent, 0, len(h.deps.Agents))
 	for _, agent := range h.deps.Agents {
@@ -122,6 +138,7 @@ func (h *apiHandlers) getCapabilities(w http.ResponseWriter, r *http.Request) {
 			ID:       agent.ID,
 			Protocol: agent.Protocol,
 			Command:  agent.Command,
+			Models:   resolvedAgentModels(agent, h.deps.Providers),
 		})
 	}
 	providers := make([]capabilityProvider, 0, len(h.deps.Providers))
