@@ -11,7 +11,6 @@ const SITE_DIR = path.resolve(__dirname, '..');
 const PACKAGE_JSON = path.join(SITE_DIR, 'package.json');
 const DIST_INDEX = path.join(SITE_DIR, 'dist', 'index.html');
 const SOURCE_INDEX = path.join(SITE_DIR, 'index.html');
-const PLACEHOLDER_ROOT = '/home/you/code';
 
 let buildAttempted = false;
 let buildError = null;
@@ -97,7 +96,7 @@ test('site/index.html source does not call fetch', () => {
   );
 });
 
-test('built Start section shows roam init, a workspace_roots example, and keeps roam up', () => {
+test('built Start section describes the roam init question without a Linux home path', () => {
   ensureBuilt();
 
   const html = readFileSync(DIST_INDEX, 'utf8');
@@ -108,19 +107,13 @@ test('built Start section shows roam init, a workspace_roots example, and keeps 
   assert.match(startText, /\broam up\b/, 'Start section must still show roam up');
   assert.match(startText, /\bQR\b/, 'Start section must still show the QR step');
 
-  if (home && !PLACEHOLDER_ROOT.startsWith(home)) {
+  if (home) {
     assert.equal(
       startText.includes(home),
       false,
-      `Start section must use a placeholder path such as ${PLACEHOLDER_ROOT}, not this machine's home directory`,
+      `Start section must not include this machine's home directory (${home})`,
     );
   }
-
-  assert.match(
-    startText,
-    /\broam init\b/,
-    'Start section must show the command `roam init`',
-  );
 
   const copyValues = copyButtonValues(startHtml);
   assert.ok(
@@ -128,23 +121,24 @@ test('built Start section shows roam init, a workspace_roots example, and keeps 
     `Start section must include a copy button whose data-copy is \`roam init\` (found: ${copyValues.join(' | ') || 'none'})`,
   );
 
-  assert.match(
-    startText,
-    /\bworkspace_roots\b/,
-    'Start section must show the workspace_roots key',
+  assert.equal(
+    startHtml.includes('/home/you'),
+    false,
+    'Start section must not contain /home/you; the built page still shows the Linux path /home/you/code',
   );
   assert.match(
     startText,
-    /config\.yaml/,
-    'Start section must show a config.yaml example',
+    /roam init asks for the folder that should hold projects/i,
+    'Start section must say roam init asks for the folder that should hold projects',
   );
   assert.match(
     startText,
-    /project path must be inside one of those directories/i,
-    'Start section must say a project path must be inside one of those directories',
+    /suggestion is (?:a folder )?inside the home directory/i,
+    'Start section must say the suggestion is inside the home directory',
   );
-  assert.ok(
-    startText.includes(PLACEHOLDER_ROOT),
-    `Start section example path must be the placeholder ${PLACEHOLDER_ROOT}`,
+  assert.match(
+    startText,
+    /on macOS, Windows, and Linux/i,
+    'Start section must say the suggestion is inside the home directory on macOS, Windows, and Linux',
   );
 });
