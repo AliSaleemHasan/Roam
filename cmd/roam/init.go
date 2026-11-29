@@ -14,6 +14,9 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+var initStdin io.Reader = os.Stdin
+var initIsTerminal = func() bool { return false }
+
 func runInit(_ context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("init", flag.ContinueOnError)
 	fs.SetOutput(stderr)
