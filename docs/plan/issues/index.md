@@ -1,13 +1,13 @@
 # Issue index
 
 Project: Roam
-Issues: 59  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057
+Issues: 61  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061
 
 ## Layers
 
 | layer | issues |
 |---|---|
-| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057 |
+| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061 |
 | 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-059 |
 | 2 | issue-003, issue-006, issue-008, issue-011, issue-036, issue-053 |
 | 3 | issue-004, issue-007, issue-009, issue-012, issue-037 |
@@ -167,3 +167,5 @@ flowchart TB
 | issue-057 | — | `issue/issue-057` | Ask for the workspace folder on any system | api | — | [issue-057.md](./issue-057.md) |
 | issue-058 | — | `issue/issue-058` | Describe the workspace question without a Linux path | ui | issue-057 | [issue-058.md](./issue-058.md) |
 | issue-059 | — | `issue/issue-059` | Tell the phone the user chooses the folder | ui | issue-056, issue-057 | [issue-059.md](./issue-059.md) |
+| issue-060 | — | `issue/issue-060` | Show a download for Windows, macOS, and Linux | ui | — | [issue-060.md](./issue-060.md) |
+| issue-061 | — | `issue/issue-061` | Name the config directory without a tilde | ui | — | [issue-061.md](./issue-061.md) |

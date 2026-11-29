@@ -1,112 +1,97 @@
-# Choose a workspace root on any system — implementation plan
+# Install and home paths on every system — implementation plan
 
 ## 1. Executive summary and problem statement
 
-`roam init` writes the current directory as the workspace root, and the site shows `/home/you/code`. That path does not exist on a Mac or a Windows machine, and it is not a choice. A new user should be asked which folder holds projects. The suggestion is a `code` folder inside their home directory, built with the operating system's own path rules.
+The site tells a new user to install with `curl | sh`. That command needs a Unix shell, so it does not run on Windows. The release already builds `roam.exe` inside a Windows zip, and macOS and Linux tar.gz archives. The site and the CLI help also say `~/.roam`. A tilde path is not how Windows names a home directory. The program already stores config in `.roam` inside the home directory from `os.UserHomeDir`. This slice makes the instructions match that.
 
-- Do not keep the current directory as the default.
-- Do not hardcode `/home/you` or a backslash path in the program or on the site.
-- `--root` stays a non-interactive override and still refuses to create a missing directory.
-- An existing `config.yaml` stays unchanged.
-- The user ordered this change, including the tests that lock the current directory and `/home/you/code`.
+- Do not add a second install script that pipes into PowerShell.
+- Do not change how the config directory is resolved.
+- Do not make PTY agents work on Windows in this slice.
 - Do not merge to `main`. Land on `merge/progress-till-now`.
 
 ## 2. MVP scope vs later
 
 | capability | MVP | Later | Reason |
 |---|---|---|---|
-| Terminal prompt with a home-directory suggestion | yes | — | The user chooses the folder on first run |
-| Create the chosen folder when its parent exists | yes | — | The suggestion may not exist yet |
-| `--root` for scripts | yes | — | A pipe has nobody to ask |
-| Site text that does not name a Linux home | yes | — | The example is what a new user copies |
-| Phone text that says to choose a folder | yes | — | The old sentence points at the current directory |
-| A graphical folder picker | no | yes | The host terminal is where the choice happens |
+| Start section names Windows, macOS, and Linux archives | yes | — | The curl pipe is the reported failure |
+| No script piped into a shell | yes | — | The same pattern is unsafe and OS-specific |
+| Site and CLI say "home directory" instead of `~/` | yes | — | The tilde is the other user-facing Unix path |
+| An `install.ps1` | no | no | Another pipe-into-shell, and the zip already exists |
+| Windows PTY | no | yes | A terminal agent is a separate runtime, not an install step |
+| A Makefile that runs on Windows | no | yes | That is a developer tool, not the public install |
 
 ## 3. System architecture
 
-`roam init` reads one line from the terminal when there is one. It builds the suggestion with `os.UserHomeDir` and `filepath.Join`. The written YAML contains that absolute path. The site and the phone only describe the question. They do not pick a path.
+Goreleaser already publishes one archive per system. The site is static text that points at the latest release page and names the archive. The CLI help string describes the same home directory `DefaultDir` already uses. No new download server.
 
 ```mermaid
 flowchart LR
-  term[terminal prompt]
-  home[user home directory]
-  yaml["config.yaml"]
+  release[GitHub release archives]
   site[site Start]
-  phone[phone form]
-  term --> yaml
-  home --> term
-  site --> term
-  phone --> term
+  help[roam init help]
+  home[home directory .roam]
+  release --> site
+  help --> home
 ```
 
-Trust boundary: the chosen directory is a workspace root the daemon may use. The suggestion stays inside the home directory. A typed path is whatever directory the user named. `--root` is the same choice without a prompt.
+Trust boundary: the user downloads the archive from the project release. The site does not fetch it. Config stays on the machine.
 
 ## 4. Tech stack and trade-offs
 
 | layer | choice | alternatives considered | why this one |
 |---|---|---|---|
-| Suggestion | `filepath.Join(home, "code")` | Current directory; `/home/you/code` | Home and separators come from the OS |
-| Prompt | One line. Enter accepts the suggestion | A menu of disks; silent default | The user asked to choose, and one line is enough |
-| Missing folder | Create it when the parent exists | Refuse until they mkdir | The suggested folder often does not exist yet |
-| No terminal | Exit non-zero unless `--root` is set | Fall back to the current directory | A script should not guess a folder |
-| Site example | Words, not a Linux path | Keep `/home/you/code` | That path is wrong on macOS and Windows |
-
-`~` at the start of a typed path means the home directory. The rest is joined with `filepath.Join`. A relative typed path is resolved from the current directory because the user typed it. The program does not invent that path.
+| Install | Release page plus the archive name for each system | One `curl \| sh`; a PowerShell pipe | The archives already exist. A pipe needs a shell the other system does not have |
+| Windows file | zip, program name `roam.exe` | Assume `sh` exists | Goreleaser packs Windows as a zip |
+| Unix file | tar.gz for darwin and linux | One Linux-only URL | macOS and Linux are both tar.gz and both are not Windows |
+| Config path in prose | "the .roam directory in your home directory" | Keep `~/.roam` | The code already uses `UserHomeDir` and `filepath.Join` |
+| Help flag | Same sentence, not a tilde | Print the resolved path | Help text is static. The resolved path differs per machine |
 
 ## 5. Data models
 
-No new stored field. `workspace_roots` remains a list of absolute directories. The suggestion is not stored until the user accepts it.
+No new stored field. `DefaultDir` stays `filepath.Join(home, ".roam")`.
 
 ```mermaid
 erDiagram
-  CONFIG {
-    string workspace_roots
+  CONFIG_DIR {
+    string home
+    string name
   }
 ```
 
-No migration. An existing file is still left byte for byte.
+No migration. Existing directories are not moved.
 
 ## 6. API and event contracts
 
-`POST /api/v1/projects` is unchanged.
+No HTTP change.
 
-- On a terminal, with no `--root`, stdout asks `Workspace root [<suggestion>]: `.
-- An empty answer uses the suggestion.
-- A typed answer is that path.
-- If that directory is missing and its parent exists, init creates the directory and says so.
-- If the parent is missing, init writes no file and exits non-zero.
-- `--root <existing-dir>` does not prompt and does not create a directory.
-- No terminal and no `--root`: no file, non-zero exit, and the output names `--root`.
-- The YAML value is the absolute path, quoted, using the OS form that `filepath.Abs` returns.
+- The Start section links to `https://github.com/roam-dev/roam/releases/latest`.
+- It names a Windows zip and `roam.exe`, and a tar.gz for macOS and Linux.
+- It does not contain `curl`, `| sh`, or `install.sh`.
+- `roam init --help` does not contain `~/`.
+- Providers and security pages do not use `~/` as the way to name the config directory.
 
 ## 7. Errors and resilience
 
-A missing home directory says that the home directory could not be resolved and does not write a file. A typed path that is a file, not a directory, names that path and writes nothing. Creating a directory uses the parent that already exists, not `MkdirAll` through a missing chain. The second run still leaves an existing file unchanged, including when stdin is a terminal. `roam up` still starts and tells the user to run `roam init` and choose the folder.
+A wrong archive is a download mistake, not a daemon error. The page says to pick the archive whose name contains the system: `windows`, `darwin`, or `linux`. If the release page is down, the page has no fallback host. The CLI still starts when the help text changes. No new exit code.
 
 ## 8. Testing
 
-- A prompt test feeds an empty line and expects `filepath.Join(home, "code")`, with home from the test's home directory. The same test creates that folder when it was missing.
-- A second prompt test feeds a typed absolute path and expects that path.
-- A non-terminal run without `--root` writes nothing and mentions `--root`.
-- `--root` for an existing directory still writes that directory and does not read stdin.
-- `--root` for a missing directory still writes nothing and does not create it.
-- The site test no longer requires `/home/you/code`. It requires the words that init asks, and that the suggestion is a folder inside the home directory on macOS, Windows, and Linux.
-- The phone test requires the words that the user chooses the folder.
-- These tests run on this Linux machine. Path joins use `filepath`, so the assertions do not hardcode `/` or `\`.
-- Not in this slice: a real Windows or macOS process, or a graphical picker.
+- A site test fails if the built Start section contains `| sh` or `install.sh`, and it requires `windows`, `roam.exe`, `darwin` or macOS, and `linux`.
+- A site test fails if the providers or security page uses `~/` for the config directory, and it requires the words "home directory".
+- A CLI test fails if `roam init --help` contains `~/`.
+- Not in this slice: running the binary on a Windows machine, or a graphical installer.
 
 ## 9. Task breakdown
 
 | id | title | deps | notes |
 |---|---|---|---|
-| task-001 | Ask for the workspace folder | — | Prompt, suggestion, create when the parent exists |
-| task-002 | Remove the Linux path from the site | task-001 | The page describes the question |
-| task-003 | Tell the phone the user chooses the folder | task-001 | One sentence on the empty-root form |
+| task-001 | Replace the curl install with per-system archives | — | Site Start only |
+| task-002 | Name the config directory without a tilde | — | Providers, security, and init help |
 
 ## 10. Security and compliance
 
-The suggestion is inside the user's home directory, not the whole home directory. Init creates only the one directory the user accepted, and only when the parent already exists. It does not follow a symlink to invent a different root. `--root` cannot create a directory the user did not already have. No account email or token is written. The site example contains no path from this machine.
+The site does not tell anyone to pipe a downloaded script into a shell. The user downloads an archive from the existing release and runs the binary. No new host is introduced. No token or home path from this machine is written into the page.
 
 ## 11. Rollout and operations
 
-No migration and no flag. After the commits land, rebuild with `make build` for the command and `make build-pwa` for the phone sentence. The site is the static page. An old `roam init` still writes the current directory. Rollback is reverting the three tasks. The signal that it worked is a terminal question whose suggested folder is inside the home directory, a site page with no `/home/you/code`, and a phone line that says to choose the folder.
+No migration and no flag. The site is the static build. The help text is in the next `make build`. An old page still shows `curl | sh`. Rollback is reverting the two tasks. The signal that it worked is a Start section a Windows user can follow, and help text that does not mention `~/`.

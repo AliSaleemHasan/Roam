@@ -44,3 +44,11 @@
 - Without a terminal and without `--root`, init writes nothing and tells the user to pass `--root` or run it in a terminal.
 - The site must not show `/home/you/code` as the path. It says the command asks, and the suggestion is inside the home directory.
 - Do not merge to `main`.
+
+## Install and home-directory wording
+
+- The public install step must not be `curl | sh`. Windows cannot run that. The release already publishes a Windows zip and Unix tar.gz archives.
+- The site shows the latest release page and names the archive for Windows, macOS, and Linux. It does not pipe a script into a shell.
+- User-facing text must not say `~/.roam`. The directory is `.roam` inside the home directory, which the program already resolves with `os.UserHomeDir`.
+- PTY agents and the Makefile stay out of this slice. They are not the install instructions.
+- Do not merge to `main`.
