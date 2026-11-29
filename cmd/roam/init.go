@@ -27,7 +27,7 @@ var initIsTerminal = func() bool {
 func runInit(_ context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("init", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	configDir := fs.String("config-dir", "", "configuration directory (default: ~/.roam)")
+	configDir := fs.String("config-dir", "", "configuration directory (default: the .roam directory in the home directory)")
 	rootFlag := fs.String("root", "", "existing directory that holds projects; skips the prompt")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "Usage: roam init [--config-dir dir] [--root dir]")
