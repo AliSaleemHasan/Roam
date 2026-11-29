@@ -35,6 +35,7 @@ type AgentSpec struct {
 	Args         []string `yaml:"args"`
 	EnvAllowlist []string `yaml:"env_allowlist"`
 	PromptRegex  string   `yaml:"prompt_regex"`
+	Models       []string `yaml:"models"`
 }
 
 type ProviderSpec struct {
