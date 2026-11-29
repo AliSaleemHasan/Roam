@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PairResponse } from "../types/device";
 import type {
   CapabilitiesResponse,
+  CapabilityAgent,
   ProjectRecord,
   SessionRecord,
 } from "../types/workspace";
@@ -25,7 +26,8 @@ const CAPABILITIES: CapabilitiesResponse = {
       id: "claude-code",
       protocol: "acp",
       supports_audio: false,
-    },
+      models: ["claude-sonnet-4-5"],
+    } as CapabilityAgent,
   ],
   providers: [
     {
