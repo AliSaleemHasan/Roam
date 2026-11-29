@@ -52,3 +52,13 @@
 - User-facing text must not say `~/.roam`. The directory is `.roam` inside the home directory, which the program already resolves with `os.UserHomeDir`.
 - PTY agents and the Makefile stay out of this slice. They are not the install instructions.
 - Do not merge to `main`.
+
+## Session agent and model pickers
+
+- The install-and-home plan is kept at `docs/plan/plan-install-home.md`.
+- The session Agent and Model controls are dropdowns. The user cannot type an agent id or a model id.
+- A session agent is a configured agent, or a configured provider whose id is not already an agent.
+- The model list is the models that entry provides. An agent's own `models` win. If the agent lists none and a provider has the same id, that provider's models are the list. A provider-only entry uses its own models. Models from other providers are not offered.
+- Create and handoff reject a model that is not in that configured list. An id that is not in the configured catalog still follows the existing engine check, so test doubles keep working.
+- An empty catalog or an empty model list disables the controls and the submit button. There is no text fallback.
+- Do not merge to `main`.

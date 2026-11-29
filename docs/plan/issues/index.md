@@ -1,38 +1,31 @@
 # Issue index
 
 Project: Roam
-Issues: 61  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061
+Issues: 64  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062
 
 ## Layers
 
 | layer | issues |
 |---|---|
-| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061 |
-| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-059 |
-| 2 | issue-003, issue-006, issue-008, issue-011, issue-036, issue-053 |
-| 3 | issue-004, issue-007, issue-009, issue-012, issue-037 |
-| 4 | issue-005, issue-010, issue-013 |
-| 5 | issue-014, issue-015 |
-| 6 | issue-016, issue-017 |
-| 7 | issue-018 |
+| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062 |
+| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-063, issue-064 |
+| 2 | issue-003, issue-006, issue-008, issue-011, issue-029, issue-036, issue-053, issue-059 |
+| 3 | issue-004, issue-007, issue-009, issue-012, issue-030, issue-037 |
+| 4 | issue-005, issue-010, issue-013, issue-031 |
+| 5 | issue-014, issue-015, issue-032 |
+| 6 | issue-016, issue-017, issue-033 |
+| 7 | issue-018, issue-026 |
 | 8 | issue-019, issue-021 |
 | 9 | issue-020, issue-022 |
-| 10 | issue-023 |
+| 10 | issue-023, issue-038 |
 | 11 | issue-024 |
 | 12 | issue-025 |
-| 13 | issue-026 |
-| 14 | issue-027 |
-| 15 | issue-028 |
-| 16 | issue-029 |
-| 17 | issue-030 |
-| 18 | issue-031 |
-| 19 | issue-032 |
-| 20 | issue-033 |
-| 21 | issue-034 |
-| 22 | issue-035 |
-| 23 | issue-038 |
-| 24 | issue-039 |
-| 25 | issue-040 |
+| 13 | issue-027 |
+| 14 | issue-028 |
+| 15 | issue-034 |
+| 16 | issue-035 |
+| 17 | issue-039 |
+| 18 | issue-040 |
 
 ## DAG
 
@@ -72,10 +65,10 @@ flowchart TB
   issue-024 --> issue-025
   issue-014 --> issue-026
   issue-016 --> issue-026
-  issue-025 --> issue-026
+  issue-025 --> issue-027
   issue-026 --> issue-027
   issue-027 --> issue-028
-  issue-028 --> issue-029
+  issue-002 --> issue-029
   issue-029 --> issue-030
   issue-030 --> issue-031
   issue-031 --> issue-032
@@ -85,7 +78,9 @@ flowchart TB
   issue-034 --> issue-035
   issue-002 --> issue-036
   issue-036 --> issue-037
-  issue-035 --> issue-038
+  issue-019 --> issue-038
+  issue-020 --> issue-038
+  issue-035 --> issue-039
   issue-038 --> issue-039
   issue-037 --> issue-040
   issue-039 --> issue-040
@@ -99,9 +94,11 @@ flowchart TB
   issue-052 --> issue-053
   issue-054 --> issue-055
   issue-054 --> issue-056
-  issue-056 --> issue-059
   issue-057 --> issue-058
+  issue-056 --> issue-059
   issue-057 --> issue-059
+  issue-062 --> issue-063
+  issue-062 --> issue-064
 ```
 
 ## Issues
@@ -133,10 +130,10 @@ flowchart TB
 | issue-023 | — | `issue/issue-023` | Build multi-project Session Engine pool, state machine, and 50ms flush | api | issue-005, issue-010, issue-020, issue-022 | [issue-023.md](./issue-023.md) |
 | issue-024 | issue-023 | `issue/issue-023` | Implement failure classifier, checkpoints, and native session resume | api | issue-023 | [issue-024.md](./issue-024.md) |
 | issue-025 | issue-023 | `issue/issue-023` | Implement cross-model handoff brief compiler and permission relay | api | issue-024 | [issue-025.md](./issue-025.md) |
-| issue-026 | — | `issue/issue-026` | Build chi REST router, RFC 9457 errors, and Idempotency-Key middleware | api | issue-014, issue-016, issue-025 | [issue-026.md](./issue-026.md) |
-| issue-027 | issue-026 | `issue/issue-026` | Implement project, session, and handoff REST handlers with LRU cache | api | issue-026 | [issue-027.md](./issue-027.md) |
+| issue-026 | — | `issue/issue-026` | Build chi REST router, RFC 9457 errors, and Idempotency-Key middleware | api | issue-014, issue-016 | [issue-026.md](./issue-026.md) |
+| issue-027 | issue-026 | `issue/issue-026` | Implement project, session, and handoff REST handlers with LRU cache | api | issue-025, issue-026 | [issue-027.md](./issue-027.md) |
 | issue-028 | issue-026 | `issue/issue-026` | Implement WebSocket pub/sub hub, 500-event ring buffer, and replay | api | issue-027 | [issue-028.md](./issue-028.md) |
-| issue-029 | — | `issue/issue-029` | Scaffold React, TypeScript, Vite, and Tailwind PWA shell with pairing | ui | issue-028 | [issue-029.md](./issue-029.md) |
+| issue-029 | — | `issue/issue-029` | Scaffold React, TypeScript, Vite, and Tailwind PWA shell with pairing | ui | issue-002 | [issue-029.md](./issue-029.md) |
 | issue-030 | issue-029 | `issue/issue-029` | Implement WS last_event_id client and multi-project session switcher | ui | issue-029 | [issue-030.md](./issue-030.md) |
 | issue-031 | — | `issue/issue-031` | Build dynamic rich block renderer and virtualized session stream | ui | issue-030 | [issue-031.md](./issue-031.md) |
 | issue-032 | issue-031 | `issue/issue-031` | Add native permission prompt cards and Resume/Handoff modal UI | ui | issue-031 | [issue-032.md](./issue-032.md) |
@@ -145,8 +142,8 @@ flowchart TB
 | issue-035 | issue-034 | `issue/issue-034` | Wire roam up, devices, provider, agent CLI commands, and QR print | infra | issue-034 | [issue-035.md](./issue-035.md) |
 | issue-036 | — | `issue/issue-036` | Build static public landing page and install guide in site/ | ui | issue-002 | [issue-036.md](./issue-036.md) |
 | issue-037 | issue-036 | `issue/issue-036` | Add security overview and custom agents/providers YAML docs to site/ | ui | issue-036 | [issue-037.md](./issue-037.md) |
-| issue-038 | — | `issue/issue-038` | Build deterministic fake-agent binary for ACP and PTY failure tests | test | issue-035 | [issue-038.md](./issue-038.md) |
-| issue-039 | issue-038 | `issue/issue-038` | Add E2E journey tests for handoff recovery, WS replay, and security | test | issue-038 | [issue-039.md](./issue-039.md) |
+| issue-038 | — | `issue/issue-038` | Build deterministic fake-agent binary for ACP and PTY failure tests | test | issue-019, issue-020 | [issue-038.md](./issue-038.md) |
+| issue-039 | issue-038 | `issue/issue-038` | Add E2E journey tests for handoff recovery, WS replay, and security | test | issue-035, issue-038 | [issue-039.md](./issue-039.md) |
 | issue-040 | — | `issue/issue-040` | Configure GitHub Actions CI and CGO_ENABLED=0 release pipeline | infra | issue-037, issue-039 | [issue-040.md](./issue-040.md) |
 | issue-041 | — | `issue/issue-041` | Surface interactive tsnet login URL, QR code, and startup hints | api | — | [issue-041.md](./issue-041.md) |
 | issue-042 | — | `issue/issue-042` | Add phone-reachable LAN testing mode with auto IP and multi-origin | api | — | [issue-042.md](./issue-042.md) |
@@ -169,3 +166,6 @@ flowchart TB
 | issue-059 | — | `issue/issue-059` | Tell the phone the user chooses the folder | ui | issue-056, issue-057 | [issue-059.md](./issue-059.md) |
 | issue-060 | — | `issue/issue-060` | Show a download for Windows, macOS, and Linux | ui | — | [issue-060.md](./issue-060.md) |
 | issue-061 | — | `issue/issue-061` | Name the config directory without a tilde | ui | — | [issue-061.md](./issue-061.md) |
+| issue-062 | — | `issue/issue-062` | Expose the models each configured agent provides | api | — | [issue-062.md](./issue-062.md) |
+| issue-063 | — | `issue/issue-063` | Reject a session model the agent does not provide | api | issue-062 | [issue-063.md](./issue-063.md) |
+| issue-064 | — | `issue/issue-064` | Pick the session agent and model from dropdowns | ui | issue-062 | [issue-064.md](./issue-064.md) |

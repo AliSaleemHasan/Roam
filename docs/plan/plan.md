@@ -1,97 +1,128 @@
-# Install and home paths on every system — implementation plan
+# Session agent and model dropdowns — implementation plan
 
 ## 1. Executive summary and problem statement
 
-The site tells a new user to install with `curl | sh`. That command needs a Unix shell, so it does not run on Windows. The release already builds `roam.exe` inside a Windows zip, and macOS and Linux tar.gz archives. The site and the CLI help also say `~/.roam`. A tilde path is not how Windows names a home directory. The program already stores config in `.roam` inside the home directory from `os.UserHomeDir`. This slice makes the instructions match that.
+A person starting a session on the phone can type any agent id and any model id. The form also offers every configured provider's models under an agent that does not provide them. The session then stores that pair. Configured agents and providers already declare the ids that can run, and providers already declare `models`. This slice makes Agent and Model dropdowns of those configured values, and the server rejects a model the chosen agent does not provide.
 
-- Do not add a second install script that pipes into PowerShell.
-- Do not change how the config directory is resolved.
-- Do not make PTY agents work on Windows in this slice.
+- Do not add a second catalog beside `agents.yaml` and `providers.yaml`.
+- Do not mount the handoff dialog. It already uses selects. This slice only stops create and handoff from accepting a model outside the configured list.
+- Do not change how a provider key is resolved or how ACP and PTY processes start.
 - Do not merge to `main`. Land on `merge/progress-till-now`.
 
 ## 2. MVP scope vs later
 
 | capability | MVP | Later | Reason |
 |---|---|---|---|
-| Start section names Windows, macOS, and Linux archives | yes | — | The curl pipe is the reported failure |
-| No script piped into a shell | yes | — | The same pattern is unsafe and OS-specific |
-| Site and CLI say "home directory" instead of `~/` | yes | — | The tilde is the other user-facing Unix path |
-| An `install.ps1` | no | no | Another pipe-into-shell, and the zip already exists |
-| Windows PTY | no | yes | A terminal agent is a separate runtime, not an install step |
-| A Makefile that runs on Windows | no | yes | That is a developer tool, not the public install |
+| Agent is a dropdown of configured agents and provider-only ids | yes | — | Typed ids are the reported failure |
+| Model is a dropdown of the models that selected entry provides | yes | — | Another provider's models are not that agent's models |
+| No text input for either field, including while capabilities are empty | yes | — | A fallback field is still arbitrary input |
+| Create and handoff reject a model outside the configured list | yes | — | A crafted request must not bypass the dropdown |
+| Agents may list `models` in `agents.yaml` | yes | — | That is how an agent provides models |
+| Discovering live model ids from a running CLI | no | yes | The file and the capabilities payload are the catalog |
+| A new handoff screen | no | no | The dialog already exists and is not the bug |
 
 ## 3. System architecture
 
-Goreleaser already publishes one archive per system. The site is static text that points at the latest release page and names the archive. The CLI help string describes the same home directory `DefaultDir` already uses. No new download server.
+The phone reads `GET /api/v1/capabilities`. That payload is built from the same agent and provider specs the daemon loaded. The session form builds its two selects from that payload. `POST /api/v1/sessions` and `POST /api/v1/sessions/{id}/handoff` check the same catalog before the session engine starts or switches a provider.
 
 ```mermaid
 flowchart LR
-  release[GitHub release archives]
-  site[site Start]
-  help[roam init help]
-  home[home directory .roam]
-  release --> site
-  help --> home
+  yaml[agents.yaml and providers.yaml]
+  cap[GET /api/v1/capabilities]
+  form[Session form selects]
+  api[Create and handoff]
+  engine[Session engine]
+  yaml --> cap
+  cap --> form
+  form --> api
+  api --> engine
 ```
 
-Trust boundary: the user downloads the archive from the project release. The site does not fetch it. Config stays on the machine.
+Trust boundary: the browser is untrusted. The daemon is the authority for which agent ids and model ids exist. The YAML files stay on the machine. No new host and no new store.
 
 ## 4. Tech stack and trade-offs
 
 | layer | choice | alternatives considered | why this one |
 |---|---|---|---|
-| Install | Release page plus the archive name for each system | One `curl \| sh`; a PowerShell pipe | The archives already exist. A pipe needs a shell the other system does not have |
-| Windows file | zip, program name `roam.exe` | Assume `sh` exists | Goreleaser packs Windows as a zip |
-| Unix file | tar.gz for darwin and linux | One Linux-only URL | macOS and Linux are both tar.gz and both are not Windows |
-| Config path in prose | "the .roam directory in your home directory" | Keep `~/.roam` | The code already uses `UserHomeDir` and `filepath.Join` |
-| Help flag | Same sentence, not a tilde | Print the resolved path | Help text is static. The resolved path differs per machine |
+| Catalog | Existing `AgentSpec` and `ProviderSpec` | A new models table | The files already loaded at `roam up` are the source of truth |
+| Agent models | Optional `models` on `AgentSpec` | Require every agent id to match a provider id | An ACP agent is not an OpenAI provider, and it still needs a declared list |
+| Same id | Agent `models` win; otherwise the provider with that id | Always union every provider | The user asked for the models that agent provides |
+| Provider-only id | Remains a session agent option | Hide providers from the Agent dropdown | The engine already starts a session with a provider id |
+| Control | HTML `select` | A combobox that still allows custom text | A custom value is the bug |
+| Rejection | HTTP 400 problem+json before the engine | Engine-only `ErrProviderNotFound` | The engine does not know which model strings an agent listed |
 
 ## 5. Data models
 
-No new stored field. `DefaultDir` stays `filepath.Join(home, ".roam")`.
+`AgentSpec` gains `models`, a list of strings, optional in YAML. `ProviderSpec.models` stays as it is. Nothing is written to SQLite beyond the `agent_id` and `model_id` the session already stores. No migration.
 
 ```mermaid
 erDiagram
-  CONFIG_DIR {
-    string home
-    string name
+  AGENT {
+    string id
+    string protocol
+    string models
   }
+  PROVIDER {
+    string id
+    string models
+  }
+  SESSION {
+    string agent_id
+    string model_id
+  }
+  AGENT ||--o{ SESSION : "agent_id"
+  PROVIDER ||--o{ SESSION : "same id when no agent"
 ```
 
-No migration. Existing directories are not moved.
+Hot read is the capabilities payload, once per page load, already uncached beyond the existing client fetch. No new index and no pagination. The resolved model list is computed in memory from the specs mounted on the handler.
+
+Resolution for a configured id:
+
+- If an agent with that id lists one or more models, those are its models.
+- If that agent lists none and a provider has the same id, the provider's models are its models.
+- If only a provider has that id, the provider's models are its models.
+- Otherwise a configured agent provides no models.
+
+An id in neither list is not configured. Create and handoff leave that id to the existing engine check.
 
 ## 6. API and event contracts
 
-No HTTP change.
+`GET /api/v1/capabilities` stays owner-authenticated. Each `agents[]` object gains `models`, always a JSON array, possibly empty. Provider objects are unchanged. `models` on an agent is the resolved list above, copied so the handler does not mutate the loaded spec.
 
-- The Start section links to `https://github.com/roam-dev/roam/releases/latest`.
-- It names a Windows zip and `roam.exe`, and a tar.gz for macOS and Linux.
-- It does not contain `curl`, `| sh`, or `install.sh`.
-- `roam init --help` does not contain `~/`.
-- Providers and security pages do not use `~/` as the way to name the config directory.
+`POST /api/v1/sessions` body stays `project_id`, `agent_id`, `model_id`, optional `use_worktree`, optional `initial_prompt`. When `agent_id` is configured and `model_id` is not in its resolved list, the response is 400 problem+json (`BAD_REQUEST`) and the engine does not start. The detail says the model is not one that agent provides. An unconfigured `agent_id` is unchanged: the engine still returns its provider-not-found error.
+
+`POST /api/v1/sessions/{id}/handoff` uses the same rule for `target_agent_id` and `target_model_id`. A rejected handoff does not switch the session.
+
+Empty `project_id`, `agent_id`, or `model_id` stays the existing required-field 400. No new idempotency key. Create is still one new session per call.
 
 ## 7. Errors and resilience
 
-A wrong archive is a download mistake, not a daemon error. The page says to pick the archive whose name contains the system: `windows`, `darwin`, or `linux`. If the release page is down, the page has no fallback host. The CLI still starts when the help text changes. No new exit code.
+Capabilities load failure: the form shows disabled selects and does not submit. It does not show text fields. A configured agent with an empty model list shows a disabled model select and the text "This agent has no models." No agents at all: "No agents configured." Submit stays disabled in both cases.
+
+A 400 from create or handoff is shown as the problem `detail`, which the form already does for create. No retry loop. The engine is not called for a rejected model, so a bad id does not start a process. Timeouts and resume behavior are unchanged.
 
 ## 8. Testing
 
-- A site test fails if the built Start section contains `| sh` or `install.sh`, and it requires `windows`, `roam.exe`, `darwin` or macOS, and `linux`.
-- A site test fails if the providers or security page uses `~/` for the config directory, and it requires the words "home directory".
-- A CLI test fails if `roam init --help` contains `~/`.
-- Not in this slice: running the binary on a Windows machine, or a graphical installer.
+- Config load: `agents.yaml` `models` round-trips, and an unknown field is still rejected.
+- Capabilities: an agent with `models`, an agent that inherits a same-id provider's models, and an agent with none encode `models` as an array.
+- Create and handoff: a configured id rejects a model outside the list and accepts a model in the list. The existing handler fixture's unconfigured engine ids `agt` and `agt-target` stay on the engine path.
+- UI: the session form has a select named Agent and a select named Model, no text box for either, and the model options change with the agent. A model that belongs only to another provider is not an option.
+- Not in this slice: browser discovery of models, and a new handoff screen.
 
 ## 9. Task breakdown
 
 | id | title | deps | notes |
 |---|---|---|---|
-| task-001 | Replace the curl install with per-system archives | — | Site Start only |
-| task-002 | Name the config directory without a tilde | — | Providers, security, and init help |
+| task-001 | Expose models for each configured agent | — | YAML field and capabilities `agents[].models` |
+| task-002 | Reject a model the agent does not provide | task-001 | Create and handoff, before the engine |
+| task-003 | Use dropdowns on the session form | task-001 | Selects only; provider-only ids included |
 
 ## 10. Security and compliance
 
-The site does not tell anyone to pipe a downloaded script into a shell. The user downloads an archive from the existing release and runs the binary. No new host is introduced. No token or home path from this machine is written into the page.
+The threat in scope is a paired device submitting an agent or model the operator did not configure. Rejection happens on the daemon after the existing owner check. No new secret, no model list in logs beyond the existing request handling, and no PII. YAML still holds names, not API keys.
+
+Out of scope: a device that is already the owner starting a configured model, and an unconfigured test double the engine was given directly.
 
 ## 11. Rollout and operations
 
-No migration and no flag. The site is the static build. The help text is in the next `make build`. An old page still shows `curl | sh`. Rollback is reverting the two tasks. The signal that it worked is a Start section a Windows user can follow, and help text that does not mention `~/`.
+No flag, no migration, and no new process. `roam up` loads the same files. An existing `agents.yaml` without `models` still loads. Those agents provide no models unless a provider shares their id, and the form will not start them until a list exists. Rollback is reverting the merge on `merge/progress-till-now`. Do not merge to `main`.
