@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,24 +12,81 @@ import (
 	"github.com/AliSaleemHasan/roam/internal/config"
 )
 
-func TestInitWritesAbsoluteCurrentDirectory(t *testing.T) {
+func TestInitNoTerminalWithoutRootWritesNothing(t *testing.T) {
 	isolateHome(t)
 	cfgDir := t.TempDir()
-	want := absWorkingDir(t)
+	setInitPrompt(t, false, strings.NewReader(""))
+
+	code, stdout, stderr := runCmd(context.Background(), "init", "--config-dir", cfgDir)
+	out := stdout + stderr
+	path := configPath(cfgDir)
+	if fileExists(path) || code == 0 || !strings.Contains(out, "--root") {
+		wrote := ""
+		if fileExists(path) {
+			if bundle, err := config.LoadDir(cfgDir); err == nil && len(bundle.Config.WorkspaceRoots) > 0 {
+				wrote = bundle.Config.WorkspaceRoots[0]
+			}
+		}
+		t.Fatalf("roam init with no terminal and no --root exit = %d, wrote workspace root %q (current directory %q); want non-zero, no config.yaml, and output containing --root\nstdout: %s\nstderr: %s", code, wrote, absWorkingDir(t), stdout, stderr)
+	}
+}
+
+func TestInitEmptyLineWritesJoinedHomeCode(t *testing.T) {
+	isolateHome(t)
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatalf("user home: %v", err)
+	}
+	want := filepath.Join(home, "code")
+	if _, err := os.Stat(want); !os.IsNotExist(err) {
+		t.Fatalf("suggestion %s: want a missing directory before init, stat err = %v", want, err)
+	}
+
+	cfgDir := t.TempDir()
+	setInitPrompt(t, true, strings.NewReader("\n"))
 
 	code, stdout, stderr := runCmd(context.Background(), "init", "--config-dir", cfgDir)
 	if code != 0 {
-		t.Fatalf("roam init exit = %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
+		t.Fatalf("roam init empty answer exit = %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
 	}
 	requireConfigFile(t, cfgDir)
 	requireOnlyWorkspaceRoot(t, cfgDir, want)
+	info, err := os.Stat(want)
+	if err != nil {
+		t.Fatalf("empty answer should create missing directory %s: %v", want, err)
+	}
+	if !info.IsDir() {
+		t.Fatalf("%s exists but is not a directory", want)
+	}
 	requireProjectPathsInside(t, stdout, want)
+}
+
+func TestInitTypedAbsolutePathIsRoot(t *testing.T) {
+	isolateHome(t)
+	cfgDir := t.TempDir()
+	root, err := filepath.Abs(t.TempDir())
+	if err != nil {
+		t.Fatalf("abs typed root: %v", err)
+	}
+	if !filepath.IsAbs(root) {
+		t.Fatalf("typed root %s is not absolute", root)
+	}
+	setInitPrompt(t, true, strings.NewReader(root+"\n"))
+
+	code, stdout, stderr := runCmd(context.Background(), "init", "--config-dir", cfgDir)
+	if code != 0 {
+		t.Fatalf("roam init typed path exit = %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
+	}
+	requireConfigFile(t, cfgDir)
+	requireOnlyWorkspaceRoot(t, cfgDir, root)
+	requireProjectPathsInside(t, stdout, root)
 }
 
 func TestInitRootOverridesCurrentDirectory(t *testing.T) {
 	isolateHome(t)
 	cfgDir := t.TempDir()
 	root := t.TempDir()
+	setInitPrompt(t, true, errOnRead{})
 
 	code, stdout, stderr := runCmd(context.Background(), "init", "--config-dir", cfgDir, "--root", root)
 	if code != 0 {
@@ -42,7 +100,8 @@ func TestInitRootOverridesCurrentDirectory(t *testing.T) {
 func TestInitSecondRunLeavesConfigBytesUnchanged(t *testing.T) {
 	isolateHome(t)
 	cfgDir := t.TempDir()
-	args := []string{"init", "--config-dir", cfgDir}
+	root := t.TempDir()
+	args := []string{"init", "--config-dir", cfgDir, "--root", root}
 
 	code, stdout, stderr := runCmd(context.Background(), args...)
 	if code != 0 {
@@ -94,6 +153,7 @@ func TestInitMissingRootWritesNoConfig(t *testing.T) {
 	isolateHome(t)
 	cfgDir := t.TempDir()
 	missing := filepath.Join(t.TempDir(), "missing-workspace")
+	setInitPrompt(t, true, errOnRead{})
 
 	code, stdout, stderr := runCmd(context.Background(), "init", "--config-dir", cfgDir, "--root", missing)
 	out := stdout + stderr
@@ -108,6 +168,24 @@ func TestInitMissingRootWritesNoConfig(t *testing.T) {
 	if code == 0 || !strings.Contains(out, missing) {
 		t.Fatalf("roam init --root %s exit = %d, want non-zero and the missing path named in the output\nstdout: %s\nstderr: %s", missing, code, stdout, stderr)
 	}
+}
+
+func setInitPrompt(t *testing.T, terminal bool, stdin io.Reader) {
+	t.Helper()
+	previousStdin := initStdin
+	previousTerminal := initIsTerminal
+	initStdin = stdin
+	initIsTerminal = func() bool { return terminal }
+	t.Cleanup(func() {
+		initStdin = previousStdin
+		initIsTerminal = previousTerminal
+	})
+}
+
+type errOnRead struct{}
+
+func (errOnRead) Read([]byte) (int, error) {
+	return 0, os.ErrClosed
 }
 
 func absWorkingDir(t *testing.T) string {
