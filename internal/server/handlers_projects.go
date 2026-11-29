@@ -131,6 +131,22 @@ func resolvedAgentModels(agent config.AgentSpec, providers []config.ProviderSpec
 	return out
 }
 
+func configuredModels(id string, agents []config.AgentSpec, providers []config.ProviderSpec) ([]string, bool) {
+	for _, agent := range agents {
+		if agent.ID == id {
+			return resolvedAgentModels(agent, providers), true
+		}
+	}
+	for _, provider := range providers {
+		if provider.ID == id {
+			out := make([]string, len(provider.Models))
+			copy(out, provider.Models)
+			return out, true
+		}
+	}
+	return nil, false
+}
+
 func (h *apiHandlers) getCapabilities(w http.ResponseWriter, r *http.Request) {
 	agents := make([]capabilityAgent, 0, len(h.deps.Agents))
 	for _, agent := range h.deps.Agents {
