@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"mime/multipart"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/AliSaleemHasan/roam/internal/agent"
@@ -137,6 +139,9 @@ func (h *apiHandlers) createSession(w http.ResponseWriter, r *http.Request) {
 	req.ModelID = strings.TrimSpace(req.ModelID)
 	if req.ProjectID == "" || req.AgentID == "" || req.ModelID == "" {
 		writeBadRequest(w, r, "project_id, agent_id, and model_id are required")
+		return
+	}
+	if h.rejectUnprovidedModel(w, r, req.AgentID, req.ModelID) {
 		return
 	}
 	sess, err := h.deps.Engine.Create(r.Context(), session.CreateRequest{
@@ -329,6 +334,9 @@ func (h *apiHandlers) postSessionHandoff(w http.ResponseWriter, r *http.Request)
 		writeBadRequest(w, r, "target_agent_id and target_model_id are required")
 		return
 	}
+	if h.rejectUnprovidedModel(w, r, req.TargetAgentID, req.TargetModelID) {
+		return
+	}
 	checkpointID, err := h.latestCheckpointID(r.Context(), id)
 	if err != nil {
 		writeAPIError(w, r, err)
@@ -412,6 +420,15 @@ func (h *apiHandlers) postSessionStop(w http.ResponseWriter, r *http.Request) {
 		Status:       sess.Status,
 		CheckpointID: cp.ID,
 	})
+}
+
+func (h *apiHandlers) rejectUnprovidedModel(w http.ResponseWriter, r *http.Request, agentID, modelID string) bool {
+	models, configured := configuredModels(agentID, h.deps.Agents, h.deps.Providers)
+	if !configured || slices.Contains(models, modelID) {
+		return false
+	}
+	writeBadRequest(w, r, fmt.Sprintf("%s is not one that agent %s provides", modelID, agentID))
+	return true
 }
 
 func (h *apiHandlers) latestCheckpointID(ctx context.Context, sessionID string) (string, error) {
