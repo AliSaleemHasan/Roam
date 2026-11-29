@@ -3,6 +3,7 @@ export interface CapabilityAgent {
   readonly protocol?: string;
   readonly command?: string;
   readonly supports_audio: boolean;
+  readonly models: readonly string[];
 }
 
 export interface CapabilityProvider {
