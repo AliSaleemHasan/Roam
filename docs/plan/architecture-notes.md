@@ -16,3 +16,21 @@
 - Measured with `rsc.io/qr` v0.2.0: an 81-byte level-M pair URL is 37 modules, 90 columns with the `██` renderer and a 4-module quiet zone.
 - Ship `/pair/<token>`, still accept `?code=`, and draw a half-block QR of at most 80 columns.
 - Do not edit the owner-mismatch guide test. Do not invent a tailnet hostname. Do not merge to `main`.
+
+## App shell drill
+
+- The internal web app in `web/` should look like the site, not like a second product.
+- The site tokens in `site/src/theme/tokens.css` are the colors: white and black, ink, quiet gray, hairline rule. No slate canvas and no sky accent.
+- The site chrome is the template: wordmark, text nav with an underline on the current page, ink primary button, system font. The marketing 3D phone stays on the site.
+- The phone is the main screen. A narrow window keeps one bottom nav with a safe area. A wide window uses the same nav as a top bar.
+- Pairing, sessions, and the API stay as they are. This slice is presentation.
+- Do not merge to `main`.
+
+## Workspace-root drill
+
+- A new install has no `~/.roam/config.yaml`, so every project path is rejected with "no workspace roots configured".
+- `roam init` writes that file. The default root is the current directory. `roam init --root <path>` sets another existing directory. An existing file is left as it is.
+- `roam up` still starts, and it prints that the user should run `roam init` when the list is empty.
+- The site Start section shows `roam init` and a `config.yaml` example. A project path must be inside one of those roots.
+- The phone form does not submit when no root is configured, and it rejects a path that is not inside a shown root. The server check stays.
+- Do not merge to `main`.

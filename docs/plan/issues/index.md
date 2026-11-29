@@ -1,14 +1,14 @@
 # Issue index
 
 Project: Roam
-Issues: 53  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051
+Issues: 56  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054
 
 ## Layers
 
 | layer | issues |
 |---|---|
-| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051 |
-| 1 | issue-002, issue-043, issue-046, issue-049, issue-052 |
+| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054 |
+| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056 |
 | 2 | issue-003, issue-006, issue-008, issue-011, issue-036, issue-053 |
 | 3 | issue-004, issue-007, issue-009, issue-012, issue-037 |
 | 4 | issue-005, issue-010, issue-013 |
@@ -97,6 +97,8 @@ flowchart TB
   issue-051 --> issue-052
   issue-050 --> issue-053
   issue-052 --> issue-053
+  issue-054 --> issue-055
+  issue-054 --> issue-056
 ```
 
 ## Issues
@@ -156,3 +158,6 @@ flowchart TB
 | issue-051 | — | `issue/issue-051` | Add typed workspace REST client helpers and RoamWSClient.disconnect() | ui | — | [issue-051.md](./issue-051.md) |
 | issue-052 | — | `issue/issue-052` | Wire Projects and Sessions workspace UI into HomePage | ui | issue-051 | [issue-052.md](./issue-052.md) |
 | issue-053 | — | `issue/issue-053` | Rebuild embedded PWA and add phone session E2E verification | test | issue-050, issue-052 | [issue-053.md](./issue-053.md) |
+| issue-054 | — | `issue/issue-054` | Add roam init and the empty-root hint | api | — | [issue-054.md](./issue-054.md) |
+| issue-055 | — | `issue/issue-055` | Show roam init and a config example on the site | ui | issue-054 | [issue-055.md](./issue-055.md) |
+| issue-056 | — | `issue/issue-056` | Block an invalid project path on the phone | ui | issue-054 | [issue-056.md](./issue-056.md) |
