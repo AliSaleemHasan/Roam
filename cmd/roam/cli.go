@@ -22,6 +22,11 @@ func commands() []command {
 			run:     runUp,
 		},
 		{
+			name:    "init",
+			summary: "Write the workspace root into config.yaml",
+			run:     runInit,
+		},
+		{
 			name:    "devices",
 			summary: "List or revoke paired devices",
 			run:     runDevices,

@@ -129,6 +129,13 @@ func databasePath(configDir string) string {
 	return filepath.Join(configDir, dbFileName)
 }
 
+func writeEmptyRootHint(w io.Writer, roots []string) {
+	if len(roots) != 0 {
+		return
+	}
+	fmt.Fprintln(w, "Run `roam init` in the folder that should hold projects.")
+}
+
 func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) error {
 	cfgDir, err := resolveConfigDir(opts.configDir)
 	if err != nil {
@@ -138,6 +145,7 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 	if err != nil {
 		return err
 	}
+	writeEmptyRootHint(stdout, bundle.Config.WorkspaceRoots)
 
 	st, err := store.Open(ctx, databasePath(cfgDir))
 	if err != nil {
