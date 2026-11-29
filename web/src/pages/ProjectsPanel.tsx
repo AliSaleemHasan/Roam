@@ -24,6 +24,10 @@ function formatSubmitError(error: unknown): string {
   return "Could not create project.";
 }
 
+function isPathInsideShownRoot(path: string, root: string): boolean {
+  return path === root || path.startsWith(`${root}/`);
+}
+
 export function ProjectsPanel({
   workspaceRoots,
   projects,
@@ -49,6 +53,17 @@ export function ProjectsPanel({
     const trimmedPath = path.trim();
     if (trimmedName.length === 0 || trimmedPath.length === 0) {
       setSubmitError("Enter both a project name and path.");
+      return;
+    }
+    if (workspaceRoots.length === 0) {
+      setSubmitError(null);
+      return;
+    }
+    const pathInsideRoot = workspaceRoots.some((root) =>
+      isPathInsideShownRoot(trimmedPath, root),
+    );
+    if (!pathInsideRoot) {
+      setSubmitError("Path must be inside one of the roots shown above.");
       return;
     }
 
@@ -156,6 +171,13 @@ export function ProjectsPanel({
         className="space-y-4 rounded-2xl border border-border bg-surface p-5"
       >
         <h2 className="text-base font-semibold text-fg">New project</h2>
+
+        {workspaceRoots.length === 0 ? (
+          <p className="text-sm text-fg-muted">
+            Run <code className="font-mono">roam init</code> in the folder that
+            should hold projects.
+          </p>
+        ) : null}
 
         {submitError !== null ? (
           <p
