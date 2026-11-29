@@ -133,7 +133,7 @@ func writeEmptyRootHint(w io.Writer, roots []string) {
 	if len(roots) != 0 {
 		return
 	}
-	fmt.Fprintln(w, "Run `roam init` in the folder that should hold projects.")
+	fmt.Fprintln(w, "Run `roam init` and choose the folder that should hold projects.")
 }
 
 func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) error {
