@@ -29,8 +29,9 @@
       <div class="page">
         <h1 class="doc-title">Agents, models, and local skills.</h1>
         <p class="lede">
-          Roam reads <code>~/.roam/agents.yaml</code> and <code>~/.roam/providers.yaml</code> with
-          strict <code>KnownFields(true)</code> parsing. A secret is an environment name or a
+          Roam reads <code>agents.yaml</code> and <code>providers.yaml</code> in the
+          <code>.roam</code> directory in the home directory with strict
+          <code>KnownFields(true)</code> parsing. A secret is an environment name or a
           keychain key, never a value in the file.
         </p>
 
@@ -41,7 +42,7 @@
           </p>
           <div class="code-panel surface-code">
             <div class="code-head">
-              <p class="text-code-muted">~/.roam/agents.yaml</p>
+              <p class="text-code-muted">agents.yaml in the .roam directory in the home directory</p>
               <button
                 type="button"
                 class="copy-button"
@@ -72,7 +73,7 @@
           </p>
           <div class="code-panel surface-code">
             <div class="code-head">
-              <p class="text-code-muted">~/.roam/agents.yaml</p>
+              <p class="text-code-muted">agents.yaml in the .roam directory in the home directory</p>
               <button
                 type="button"
                 class="copy-button"
@@ -138,7 +139,7 @@
           </p>
           <div class="code-panel surface-code">
             <div class="code-head">
-              <p class="text-code-muted">~/.roam/providers.yaml</p>
+              <p class="text-code-muted">providers.yaml in the .roam directory in the home directory</p>
               <button
                 type="button"
                 class="copy-button"
@@ -197,12 +198,13 @@
         <section class="prose-block" aria-labelledby="skills-heading">
           <h2 id="skills-heading" class="section-title">Local skills</h2>
           <p class="lede">
-            Put a markdown workflow in <code>~/.roam/skills/&lt;skill-name&gt;/SKILL.md</code> or in
+            Put a markdown workflow in <code>skills/&lt;skill-name&gt;/SKILL.md</code> in the
+            <code>.roam</code> directory in the home directory, or in
             <code>.agents/skills/&lt;skill-name&gt;/SKILL.md</code>. Roam indexes local skills at startup.
           </p>
           <div class="code-panel surface-code">
             <div class="code-head">
-              <p class="text-code-muted">~/.roam/skills/release-check/SKILL.md</p>
+              <p class="text-code-muted">skills/release-check/SKILL.md in the .roam directory in the home directory</p>
               <button
                 type="button"
                 class="copy-button"

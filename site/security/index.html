@@ -57,8 +57,9 @@
             <li>
               <h3>Local-only YAML and the keychain</h3>
               <p>
-                Configuration is local-only YAML (<code>~/.roam/agents.yaml</code> and
-                <code>~/.roam/providers.yaml</code>). Remote clients cannot edit local YAML or
+                Configuration is local-only YAML (<code>agents.yaml</code> and
+                <code>providers.yaml</code> in the <code>.roam</code> directory in the home directory).
+                Remote clients cannot edit local YAML or
                 inject commands. API keys stay in the OS keychain or in a host environment
                 variable. They are not written to SQLite and they are not sent to the browser.
                 Workspace paths resolve inside <code>workspace_roots</code>.
