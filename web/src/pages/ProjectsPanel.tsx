@@ -174,8 +174,8 @@ export function ProjectsPanel({
 
         {workspaceRoots.length === 0 ? (
           <p className="text-sm text-fg-muted">
-            Run <code className="font-mono">roam init</code> in the folder that
-            should hold projects.
+            Run <code className="font-mono">roam init</code> and choose the
+            folder that should hold projects.
           </p>
         ) : null}
 
