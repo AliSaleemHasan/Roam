@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -111,21 +111,6 @@ function serveStaticDir(distDir, { spaFallback = false, apiHandler = null } = {}
         close: () => new Promise((r) => server.close(() => r())),
       });
     });
-  });
-}
-
-function readJsonBody(req) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    req.on("data", (chunk) => chunks.push(chunk));
-    req.on("end", () => {
-      try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"));
-      } catch (err) {
-        reject(err);
-      }
-    });
-    req.on("error", reject);
   });
 }
 
@@ -241,7 +226,9 @@ async function launchBrowser(profileDir) {
   const consoleErrors = [];
   const pageExceptions = [];
   const requests = [];
+  const responses = [];
   const failedResponses = [];
+  const requestMethods = new Map();
 
   cdp.on("Runtime.consoleAPICalled", (params) => {
     if (params.type === "error") {
@@ -260,11 +247,21 @@ async function launchBrowser(profileDir) {
   });
   cdp.on("Network.requestWillBeSent", (params) => {
     requests.push(params.request.url);
+    if (params.requestId) {
+      requestMethods.set(params.requestId, params.request.method ?? "GET");
+    }
   });
   cdp.on("Network.responseReceived", (params) => {
+    const method = requestMethods.get(params.requestId) ?? "GET";
+    responses.push({
+      url: params.response.url,
+      method,
+      status: params.response.status,
+    });
     if (params.response.status >= 400 && !params.response.url.endsWith("/favicon.ico")) {
       failedResponses.push({
         url: params.response.url,
+        method,
         status: params.response.status,
       });
     }
@@ -274,7 +271,9 @@ async function launchBrowser(profileDir) {
     consoleErrors.length = 0;
     pageExceptions.length = 0;
     requests.length = 0;
+    responses.length = 0;
     failedResponses.length = 0;
+    requestMethods.clear();
   }
 
   async function setViewport(width, height, mobile = false) {
@@ -366,6 +365,7 @@ async function launchBrowser(profileDir) {
     consoleErrors,
     pageExceptions,
     requests,
+    responses,
     failedResponses,
     resetTrackers,
     setViewport,
@@ -505,116 +505,366 @@ async function runSiteScenarios(browser, evidenceDir) {
   return results;
 }
 
-async function runWebScenarios(browser, evidenceDir) {
-  const distDir = path.join(REPO_ROOT, "web", "dist");
-  assert(fs.existsSync(path.join(distDir, "index.html")), "web/dist/index.html missing; build web first");
+function hasCommandOnPath(cmd) {
+  try {
+    execFileSync("which", [cmd], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
-  // Stand-in boundary for /api/v1/auth/* while `roam up` is stubbed (until issue-035).
-  let paired = false;
-  let retryAttempts = 0;
-  let lastIdempotencyKey = "";
+function initTempGitRepo(repoDir) {
+  fs.mkdirSync(repoDir, { recursive: true });
+  fs.writeFileSync(path.join(repoDir, "README.md"), "# Roam UI E2E Demo\n");
+  const gitOpts = { cwd: repoDir, stdio: "ignore" };
+  execFileSync("git", ["init"], gitOpts);
+  execFileSync("git", ["config", "user.name", "Roam E2E"], gitOpts);
+  execFileSync("git", ["config", "user.email", "e2e@roam.local"], gitOpts);
+  execFileSync("git", ["add", "README.md"], gitOpts);
+  execFileSync("git", ["commit", "-m", "initial commit"], gitOpts);
+}
 
-  const srv = await serveStaticDir(distDir, {
-    spaFallback: true,
-    apiHandler: async (req, res, reqUrl) => {
-      if (reqUrl.pathname === "/api/v1/me" && req.method === "GET") {
-        if (!paired) {
-          res.writeHead(401, { "Content-Type": "application/problem+json" });
-          res.end(
-            JSON.stringify({
-              type: "https://roam.local/problems/unauthorized",
-              title: "Unauthorized",
-              status: 401,
-              detail: "Device session cookie is missing.",
-              code: "AUTH_REQUIRED",
-              request_id: "req-e2e-me-401",
-            }),
-          );
-          return;
-        }
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(
-          JSON.stringify({
-            device_id: "dev_e2e_01",
-            tailscale_user: "ash@tailnet.ts.net",
-            paired_at: "2026-11-27T12:00:00Z",
-          }),
-        );
-        return;
-      }
+async function waitForResponse(browser, predicate, label, timeoutMs = 15_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const match = browser.responses.find(predicate);
+    if (match) {
+      return match;
+    }
+    await new Promise((r) => setTimeout(r, 75));
+  }
+  throw new Error(
+    `Timed out waiting for response: ${label}. Seen: ${JSON.stringify(browser.responses.slice(-10))}`,
+  );
+}
 
-      if (reqUrl.pathname === "/api/v1/pair" && req.method === "POST") {
-        const idemKey = req.headers["idempotency-key"];
-        if (typeof idemKey !== "string" || idemKey.trim() === "") {
-          res.writeHead(400, { "Content-Type": "application/problem+json" });
-          res.end(
-            JSON.stringify({
-              title: "Missing Idempotency-Key",
-              status: 400,
-              detail: "POST /api/v1/auth/pair requires Idempotency-Key header.",
-              code: "MISSING_IDEMPOTENCY_KEY",
-            }),
-          );
-          return;
-        }
-        lastIdempotencyKey = idemKey;
-        const body = await readJsonBody(req);
-        if (body.code === "retry-then-ok") {
-          retryAttempts += 1;
-          if (retryAttempts === 1) {
-            res.writeHead(503, { "Content-Type": "application/problem+json" });
-            res.end(
-              JSON.stringify({
-                type: "https://roam.local/problems/unavailable",
-                title: "Host temporarily unavailable",
-                status: 503,
-                detail: "Tailscale handshake timed out. Please retry pairing.",
-                code: "HOST_UNAVAILABLE",
-                request_id: "req-e2e-503",
-              }),
-            );
-            return;
-          }
-          paired = true;
-          res.writeHead(200, {
-            "Content-Type": "application/json",
-            "Set-Cookie": "roam_session=e2e-ok; Path=/; HttpOnly; SameSite=Lax",
-          });
-          res.end(
-            JSON.stringify({
-              device_id: "dev_e2e_01",
-              tailscale_user: "ash@tailnet.ts.net",
-            }),
-          );
-          return;
-        }
+async function startRealRoamDaemon(scratchDir) {
+  const binPath = path.join(REPO_ROOT, "bin", "roam");
+  assert(
+    fs.existsSync(binPath),
+    `Compiled roam binary missing at ${binPath}; build with \`make build-pwa\` first`,
+  );
 
-        res.writeHead(401, { "Content-Type": "application/problem+json" });
-        res.end(
-          JSON.stringify({
-            title: "Pairing code expired",
-            status: 401,
-            detail: "Run roam up and scan a fresh QR code.",
-            code: "PAIR_CODE_EXPIRED",
-            request_id: "req-e2e-401",
-          }),
-        );
-        return;
-      }
+  const daemonDir = path.join(scratchDir, `roam-daemon-${Date.now()}`);
+  const configDir = path.join(daemonDir, "config");
+  const workspaceRoot = path.join(daemonDir, "workspaces");
+  const projectDir = path.join(workspaceRoot, "demo-repo");
 
-      res.writeHead(404, { "Content-Type": "application/problem+json" });
-      res.end(JSON.stringify({ title: "Not Found", status: 404 }));
+  fs.mkdirSync(configDir, { recursive: true });
+  initTempGitRepo(projectDir);
+  fs.writeFileSync(
+    path.join(configDir, "config.yaml"),
+    `workspace_roots:\n  - ${JSON.stringify(workspaceRoot)}\n`,
+  );
+
+  const proc = spawn(
+    binPath,
+    ["up", "--lan", "--addr", "127.0.0.1:0", "--owner", "e2e@roam.local", "--config-dir", configDir],
+    {
+      cwd: REPO_ROOT,
+      env: process.env,
+      stdio: ["ignore", "pipe", "pipe"],
     },
+  );
+
+  let stdoutBuf = "";
+  let stderrBuf = "";
+  proc.stderr.on("data", (chunk) => {
+    stderrBuf += chunk.toString("utf8");
   });
 
+  async function close() {
+    if (proc.exitCode !== null || proc.signalCode !== null) {
+      return;
+    }
+    proc.kill("SIGTERM");
+    await new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        if (proc.exitCode === null && proc.signalCode === null) {
+          proc.kill("SIGKILL");
+        }
+        resolve();
+      }, 3_000);
+      proc.once("exit", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
+
+  let pairUrl;
+  try {
+    pairUrl = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(
+          new Error(
+            `Timed out waiting for bin/roam up --lan pairing URL.\n--- stdout ---\n${stdoutBuf}\n--- stderr ---\n${stderrBuf}`,
+          ),
+        );
+      }, 45_000);
+
+      proc.stdout.on("data", (chunk) => {
+        stdoutBuf += chunk.toString("utf8");
+        const match = stdoutBuf.match(/http:\/\/127\.0\.0\.1:\d+\/pair\/[^\s]+/);
+        if (match) {
+          clearTimeout(timer);
+          resolve(match[0]);
+        }
+      });
+
+      proc.once("error", (err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+
+      proc.once("exit", (code, signal) => {
+        clearTimeout(timer);
+        reject(
+          new Error(
+            `bin/roam up --lan exited early (code=${code}, signal=${signal}).\n--- stdout ---\n${stdoutBuf}\n--- stderr ---\n${stderrBuf}`,
+          ),
+        );
+      });
+    });
+
+    const baseUrl = new URL(pairUrl).origin;
+
+    const deadline = Date.now() + 10_000;
+    let healthy = false;
+    while (Date.now() < deadline) {
+      try {
+        const res = await fetch(`${baseUrl}/healthz`);
+        if (res.ok) {
+          healthy = true;
+          break;
+        }
+      } catch {
+        // retry until ready
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert(healthy, `bin/roam healthz did not become ready at ${baseUrl}/healthz`);
+
+    const rootRes = await fetch(`${baseUrl}/`);
+    const rootHtml = await rootRes.text();
+    assert(
+      rootRes.ok && rootHtml.includes('id="root"'),
+      `bin/roam at ${baseUrl}/ did not serve embedded web PWA (rebuild with \`make build-pwa\` / -tags embedweb). Status=${rootRes.status}`,
+    );
+
+    return {
+      baseUrl,
+      pairUrl,
+      workspaceRoot,
+      projectDir,
+      close,
+    };
+  } catch (err) {
+    await close();
+    throw err;
+  }
+}
+
+async function verifySessionsScenario(browser, { name, baseUrl, viewport, screenshotPath, expectAgy }) {
+  await browser.waitFor(
+    `document.querySelector("h1")?.textContent?.trim() === "Sessions" && location.pathname === "/"`,
+    `${name}: Sessions heading`,
+    15_000,
+  );
+
+  const readSelectsExpr = `(() => {
+    const findSelectByLabel = (text) => {
+      const label = Array.from(document.querySelectorAll("label")).find(
+        (l) => l.textContent?.trim() === text,
+      );
+      if (!label || !label.htmlFor) return null;
+      return document.getElementById(label.htmlFor);
+    };
+    const agentSel = findSelectByLabel("Agent");
+    const modelSel = findSelectByLabel("Model");
+    if (!agentSel || !modelSel) return null;
+    const agentOptions = Array.from(agentSel.options)
+      .filter((o) => o.value.trim().length > 0)
+      .map((o) => o.textContent.trim());
+    const modelOptions = Array.from(modelSel.options)
+      .filter((o) => o.value.trim().length > 0)
+      .map((o) => o.value.trim());
+    return {
+      agentDisabled: agentSel.disabled,
+      modelDisabled: modelSel.disabled,
+      agentOptions,
+      modelOptions,
+      selectedAgent: agentSel.value,
+      selectedModel: modelSel.value,
+    };
+  })()`;
+
+  const initialSelects = await browser.waitFor(
+    `(() => {
+      const state = ${readSelectsExpr};
+      return state && !state.agentDisabled && !state.modelDisabled && state.agentOptions.length > 0 && state.modelOptions.length > 0 ? state : null;
+    })()`,
+    `${name}: populated Agent and Model selects`,
+    20_000,
+  );
+
+  if (expectAgy) {
+    assert(
+      initialSelects.agentOptions.includes("agy (acp)"),
+      `${name}: expected agentOptions to include "agy (acp)", got ${JSON.stringify(initialSelects.agentOptions)}`,
+    );
+  }
+
+  const rescanCountBefore = browser.responses.filter(
+    (r) => r.method === "POST" && r.url.includes("/api/v1/capabilities/rescan"),
+  ).length;
+
+  const clickedConnect = await browser.evalJS(`(() => {
+    const btn = Array.from(document.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "Connect / Scan",
+    );
+    if (!btn) return false;
+    btn.click();
+    return true;
+  })()`);
+  assert(clickedConnect, `${name}: expected "Connect / Scan" button`);
+
+  await browser.waitFor(
+    `Boolean(Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Scan again"))`,
+    `${name}: Scan again button visible`,
+    5_000,
+  );
+
+  await browser.evalJS(`(() => {
+    const btn = Array.from(document.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "Scan again",
+    );
+    if (!btn) throw new Error("Scan again button missing");
+    btn.click();
+  })()`);
+
+  const rescanResp = await new Promise((resolve, reject) => {
+    const deadline = Date.now() + 45_000;
+    const poll = () => {
+      const matches = browser.responses.filter(
+        (r) => r.method === "POST" && r.url.includes("/api/v1/capabilities/rescan"),
+      );
+      if (matches.length > rescanCountBefore) {
+        resolve(matches[matches.length - 1]);
+        return;
+      }
+      if (Date.now() >= deadline) {
+        reject(new Error(`${name}: timed out waiting for POST /api/v1/capabilities/rescan`));
+        return;
+      }
+      setTimeout(poll, 75);
+    };
+    poll();
+  });
+  assert(
+    rescanResp.status === 200,
+    `${name}: expected POST /api/v1/capabilities/rescan status 200, got ${rescanResp.status}`,
+  );
+
+  await browser.waitFor(
+    `!Array.from(document.querySelectorAll("button")).some((b) => b.textContent?.trim() === "Scan again" || b.textContent?.trim() === "Scanning…")`,
+    `${name}: setup card closed after rescan`,
+    10_000,
+  );
+
+  const selectsAfterRescan = await browser.waitFor(
+    `(() => {
+      const state = ${readSelectsExpr};
+      return state && !state.agentDisabled && !state.modelDisabled && state.agentOptions.length > 0 && state.modelOptions.length > 0 ? state : null;
+    })()`,
+    `${name}: Agent and Model selects populated after rescan`,
+    10_000,
+  );
+
+  const targetModel =
+    selectsAfterRescan.modelOptions.length > 1
+      ? selectsAfterRescan.modelOptions[1]
+      : selectsAfterRescan.modelOptions[0];
+
+  const selectedModel = await browser.evalJS(`(() => {
+    const label = Array.from(document.querySelectorAll("label")).find(
+      (l) => l.textContent?.trim() === "Model",
+    );
+    const modelSel = label && label.htmlFor ? document.getElementById(label.htmlFor) : null;
+    if (!modelSel) throw new Error("Model select missing");
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, "value").set;
+    setter.call(modelSel, ${JSON.stringify(targetModel)});
+    modelSel.dispatchEvent(new Event("change", { bubbles: true }));
+    return modelSel.value;
+  })()`);
+  assert(
+    selectedModel === targetModel,
+    `${name}: expected selected model ${targetModel}, got ${selectedModel}`,
+  );
+
+  const alertInfo = await browser.evalJS(`(() => {
+    const alerts = Array.from(document.querySelectorAll('[role="alert"]')).map((el) =>
+      el.textContent?.trim() ?? "",
+    );
+    const has404 =
+      alerts.some((t) => t.includes("404") || /not found/i.test(t)) ||
+      alerts.length > 0;
+    return { alerts, has404 };
+  })()`);
+  assert(
+    !alertInfo.has404,
+    `${name}: unexpected alert/404 banner: ${JSON.stringify(alertInfo.alerts)}`,
+  );
+
+  const overflow = await browser.evalJS(
+    `document.documentElement.scrollWidth > window.innerWidth`,
+  );
+  assert(!overflow, `${name}: horizontal overflow detected`);
+  assert(
+    browser.consoleErrors.length === 0,
+    `${name}: console errors: ${browser.consoleErrors.join("; ")}`,
+  );
+  assert(
+    browser.pageExceptions.length === 0,
+    `${name}: page exceptions: ${browser.pageExceptions.join("; ")}`,
+  );
+  assert(
+    browser.failedResponses.length === 0,
+    `${name}: failed HTTP responses: ${JSON.stringify(browser.failedResponses)}`,
+  );
+
+  await browser.captureScreenshot(screenshotPath);
+
+  return {
+    name,
+    surface: "web",
+    url: `${baseUrl}/`,
+    viewport,
+    status: "pass",
+    h1: "Sessions",
+    has404Banner: false,
+    consoleErrors: [...browser.consoleErrors],
+    pageExceptions: [...browser.pageExceptions],
+    agentOptions: selectsAfterRescan.agentOptions,
+    modelOptions: selectsAfterRescan.modelOptions,
+    selectedModel,
+    rescanClicked: true,
+    rescanStatus: rescanResp.status,
+    screenshot: screenshotPath,
+  };
+}
+
+async function runWebScenarios(browser, evidenceDir, scratchDir) {
+  const daemon = await startRealRoamDaemon(scratchDir);
+  const expectAgy = hasCommandOnPath("agy");
   const results = [];
-  const standInNote = "Stand-in /api/v1/auth/* boundary used because `roam up` is stubbed until issue-035.";
 
   try {
     // 1. Missing code state on mobile
     browser.resetTrackers();
     await browser.setViewport(390, 844, true);
-    await browser.navigate(`${srv.baseUrl}/pair`);
+    await browser.navigate(`${daemon.baseUrl}/pair`);
     const missingText = await browser.waitFor(
       `document.querySelector('[role="alert"]')?.textContent?.trim()`,
       "missing-code alert",
@@ -630,121 +880,183 @@ async function runWebScenarios(browser, evidenceDir) {
     results.push({
       name: "web-pair-missing-code-mobile",
       surface: "web",
-      url: `${srv.baseUrl}/pair`,
+      url: `${daemon.baseUrl}/pair`,
       viewport: { width: 390, height: 844, mobile: true },
       status: "pass",
       alert: missingText,
       screenshot: missingShot,
-      standInNote,
     });
 
-    // 2. Retryable 503 error state -> screenshot -> click Retry -> paired Sessions shell
+    // 2. Invalid pairing code error state against real bin/roam daemon
     browser.resetTrackers();
     await browser.setViewport(390, 844, true);
-    await browser.navigate(`${srv.baseUrl}/pair?code=retry-then-ok`);
+    await browser.navigate(`${daemon.baseUrl}/pair/invalid-code`);
     const errText = await browser.waitFor(
       `(() => {
         const alert = document.querySelector('[role="alert"]');
-        const btn = Array.from(document.querySelectorAll("button")).find((b) => b.textContent.includes("Retry pairing"));
-        return alert && btn ? alert.textContent.trim() : null;
+        const text = alert?.textContent?.trim() ?? "";
+        return text && !text.includes("Missing pairing code") ? text : null;
       })()`,
-      "503 error alert with Retry pairing button",
+      "invalid-code error alert",
+      10_000,
     );
-    assert(errText.includes("HOST_UNAVAILABLE"), `expected HOST_UNAVAILABLE in ${errText}`);
-    assert(lastIdempotencyKey.length > 0, "expected Idempotency-Key header on POST /api/v1/auth/pair");
+    const badPairResp = await waitForResponse(
+      browser,
+      (r) => r.method === "POST" && r.url.includes("/api/v1/pair"),
+      "POST /api/v1/pair invalid-code response",
+      10_000,
+    );
+    assert(
+      badPairResp.status === 400 || badPairResp.status === 401,
+      `expected 400 or 401 for invalid-code pair, got ${badPairResp.status}`,
+    );
+    assert(browser.pageExceptions.length === 0, `page exceptions: ${browser.pageExceptions.join("; ")}`);
     const errShot = path.join(evidenceDir, "web-pair-error-mobile.png");
     await browser.captureScreenshot(errShot);
     results.push({
       name: "web-pair-error-mobile",
       surface: "web",
-      url: `${srv.baseUrl}/pair?code=retry-then-ok`,
+      url: `${daemon.baseUrl}/pair/invalid-code`,
       viewport: { width: 390, height: 844, mobile: true },
       status: "pass",
       alert: errText,
-      idempotencyKeyPresent: true,
+      pairErrorStatus: badPairResp.status,
       screenshot: errShot,
-      standInNote,
     });
 
-    // Click Retry pairing -> transitions to paired Sessions shell
+    // 3. Pair via real /pair/<token> URL -> add real project on Projects tab
     browser.resetTrackers();
-    await browser.evalJS(`Array.from(document.querySelectorAll("button")).find((b) => b.textContent.includes("Retry pairing")).click()`);
-    const sessionsState = await browser.waitFor(
+    await browser.setViewport(390, 844, true);
+    await browser.navigate(daemon.pairUrl);
+    const pairedState = await browser.waitFor(
       `(() => {
         const h1 = document.querySelector("h1")?.textContent?.trim();
-        return h1 === "Sessions" && location.pathname === "/" ? { h1, path: location.pathname, body: document.body.innerText } : null;
+        return h1 === "Sessions" && location.pathname === "/" ? { h1, body: document.body.innerText } : null;
       })()`,
-      "transition to paired Sessions shell",
+      "real pairing transition to Sessions",
+      15_000,
     );
-    assert(sessionsState.body.includes("Paired"), "expected Paired status badge");
-    assert(sessionsState.body.includes("ash@tailnet.ts.net"), "expected tailscale user");
-    const sessionsMobileShot = path.join(evidenceDir, "web-sessions-mobile.png");
-    await browser.captureScreenshot(sessionsMobileShot);
-    results.push({
-      name: "web-sessions-mobile",
-      surface: "web",
-      url: `${srv.baseUrl}/`,
-      viewport: { width: 390, height: 844, mobile: true },
-      status: "pass",
-      h1: sessionsState.h1,
-      screenshot: sessionsMobileShot,
-      standInNote,
-    });
+    assert(pairedState.body.includes("Paired"), "expected Paired status badge after real pairing");
 
-    // 3. Navigate Projects -> Device on mobile
-    await browser.evalJS(`Array.from(document.querySelectorAll("nav button")).find((b) => b.textContent.trim() === "Projects").click()`);
-    await browser.waitFor(
-      `document.querySelector("h1")?.textContent?.trim() === "Projects" && location.pathname === "/projects"`,
-      "Projects tab navigation",
+    // Navigate via real click to Projects tab
+    await browser.evalJS(
+      `Array.from(document.querySelectorAll("nav button")).find((b) => b.textContent.trim() === "Projects").click()`,
     );
-    await browser.evalJS(`Array.from(document.querySelectorAll("nav button")).find((b) => b.textContent.trim() === "Device").click()`);
+    await browser.waitFor(
+      `document.querySelector("h1")?.textContent?.trim() === "Projects" && location.pathname === "/projects" && document.body.innerText.includes(${JSON.stringify(daemon.workspaceRoot)})`,
+      "Projects tab with configured workspace root",
+      10_000,
+    );
+
+    // Fill project form with real temp git repo path and submit
+    await browser.evalJS(`(() => {
+      const findInputByLabel = (text) => {
+        const label = Array.from(document.querySelectorAll("label")).find(
+          (l) => l.textContent?.trim() === text,
+        );
+        return label && label.htmlFor ? document.getElementById(label.htmlFor) : null;
+      };
+      const nameInput = findInputByLabel("Name");
+      const pathInput = findInputByLabel("Path");
+      if (!nameInput || !pathInput) throw new Error("Project form inputs missing");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      setter.call(nameInput, "demo-repo");
+      nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+      setter.call(pathInput, ${JSON.stringify(daemon.projectDir)});
+      pathInput.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+
+    await browser.evalJS(`(() => {
+      const btn = Array.from(document.querySelectorAll('form button[type="submit"]')).find(
+        (b) => b.textContent?.includes("Add project"),
+      );
+      if (!btn) throw new Error("Add project button missing");
+      btn.click();
+    })()`);
+
+    const createProjResp = await waitForResponse(
+      browser,
+      (r) => r.method === "POST" && r.url.includes("/api/v1/projects"),
+      "POST /api/v1/projects response",
+      10_000,
+    );
+    assert(
+      createProjResp.status === 201,
+      `expected POST /api/v1/projects status 201, got ${createProjResp.status}`,
+    );
+    await browser.waitFor(
+      `document.querySelector('ul[aria-label="Projects"]')?.textContent?.includes("demo-repo")`,
+      "demo-repo listed under Configured projects",
+      10_000,
+    );
+
+    // 4. Navigate back to Sessions on mobile, verify populated selects, rescan, select model
+    browser.resetTrackers();
+    await browser.evalJS(
+      `Array.from(document.querySelectorAll("nav button")).find((b) => b.textContent.trim() === "Sessions").click()`,
+    );
+    results.push(
+      await verifySessionsScenario(browser, {
+        name: "web-sessions-mobile",
+        baseUrl: daemon.baseUrl,
+        viewport: { width: 390, height: 844, mobile: true },
+        screenshotPath: path.join(evidenceDir, "web-sessions-mobile.png"),
+        expectAgy,
+      }),
+    );
+
+    // 5. Navigate to Device tab on mobile
+    browser.resetTrackers();
+    await browser.evalJS(
+      `Array.from(document.querySelectorAll("nav button")).find((b) => b.textContent.trim() === "Device").click()`,
+    );
     const deviceState = await browser.waitFor(
       `(() => {
         const h1 = document.querySelector("h1")?.textContent?.trim();
-        return h1 === "Device" && location.pathname === "/device" ? { h1, path: location.pathname, body: document.body.innerText } : null;
+        const dds = Array.from(document.querySelectorAll("dd")).map((el) => el.textContent?.trim() ?? "");
+        return h1 === "Device" && location.pathname === "/device" && dds.length >= 2
+          ? { h1, path: location.pathname, dds }
+          : null;
       })()`,
       "Device tab navigation",
+      10_000,
     );
-    assert(deviceState.body.includes("dev_e2e_01"), "expected device_id on Device view");
+    assert(
+      deviceState.dds.every((v) => v.length > 0),
+      `expected non-empty device details, got ${JSON.stringify(deviceState.dds)}`,
+    );
+    assert(browser.consoleErrors.length === 0, `console errors: ${browser.consoleErrors.join("; ")}`);
+    assert(browser.pageExceptions.length === 0, `page exceptions: ${browser.pageExceptions.join("; ")}`);
+    assert(browser.failedResponses.length === 0, `failed HTTP responses: ${JSON.stringify(browser.failedResponses)}`);
     const deviceMobileShot = path.join(evidenceDir, "web-device-mobile.png");
     await browser.captureScreenshot(deviceMobileShot);
     results.push({
       name: "web-device-mobile",
       surface: "web",
-      url: `${srv.baseUrl}/device`,
+      url: `${daemon.baseUrl}/device`,
       viewport: { width: 390, height: 844, mobile: true },
       status: "pass",
       h1: deviceState.h1,
       screenshot: deviceMobileShot,
-      standInNote,
     });
 
-    // 4. Desktop sidebar layout check on Sessions
+    // 6. Desktop sidebar layout check on Sessions, verify populated selects, rescan, select model
+    browser.resetTrackers();
     await browser.setViewport(1280, 800, false);
-    await browser.evalJS(`Array.from(document.querySelectorAll("nav button")).find((b) => b.textContent.trim() === "Sessions").click()`);
-    await browser.waitFor(
-      `document.querySelector("h1")?.textContent?.trim() === "Sessions" && location.pathname === "/"`,
-      "Sessions desktop navigation",
+    await browser.evalJS(
+      `Array.from(document.querySelectorAll("nav button")).find((b) => b.textContent.trim() === "Sessions").click()`,
     );
-    const desktopOverflow = await browser.evalJS(
-      `document.documentElement.scrollWidth > window.innerWidth`,
+    results.push(
+      await verifySessionsScenario(browser, {
+        name: "web-sessions-desktop",
+        baseUrl: daemon.baseUrl,
+        viewport: { width: 1280, height: 800, mobile: false },
+        screenshotPath: path.join(evidenceDir, "web-sessions-desktop.png"),
+        expectAgy,
+      }),
     );
-    assert(!desktopOverflow, "web desktop horizontal overflow");
-    assert(browser.pageExceptions.length === 0, `page exceptions: ${browser.pageExceptions.join("; ")}`);
-    const sessionsDesktopShot = path.join(evidenceDir, "web-sessions-desktop.png");
-    await browser.captureScreenshot(sessionsDesktopShot);
-    results.push({
-      name: "web-sessions-desktop",
-      surface: "web",
-      url: `${srv.baseUrl}/`,
-      viewport: { width: 1280, height: 800, mobile: false },
-      status: "pass",
-      h1: "Sessions",
-      screenshot: sessionsDesktopShot,
-      standInNote,
-    });
   } finally {
-    await srv.close();
+    await daemon.close();
   }
   return results;
 }
@@ -765,7 +1077,7 @@ async function main() {
       scenarios.push(...(await runSiteScenarios(browser, evidenceDir)));
     }
     if (opts.target === "web" || opts.target === "all") {
-      scenarios.push(...(await runWebScenarios(browser, evidenceDir)));
+      scenarios.push(...(await runWebScenarios(browser, evidenceDir, scratchDir)));
     }
   } finally {
     await browser.close();
@@ -775,19 +1087,14 @@ async function main() {
   }
 
   const reportPath = path.join(evidenceDir, "ui-report.json");
-  fs.writeFileSync(
-    reportPath,
-    JSON.stringify(
-      {
-        timestamp: new Date().toISOString(),
-        target: opts.target,
-        passed: scenarios.length,
-        scenarios,
-      },
-      null,
-      2,
-    ),
-  );
+  const reportPayload = {
+    timestamp: new Date().toISOString(),
+    target: opts.target,
+    ...(opts.target === "web" || opts.target === "all" ? { backendMode: "real-daemon" } : {}),
+    passed: scenarios.length,
+    scenarios,
+  };
+  fs.writeFileSync(reportPath, JSON.stringify(reportPayload, null, 2));
 
   for (const s of scenarios) {
     console.log(`[PASS] ${s.name} (${s.viewport.width}x${s.viewport.height}) -> ${s.screenshot}`);
