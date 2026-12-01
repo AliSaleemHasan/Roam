@@ -145,7 +145,9 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 	if err != nil {
 		return err
 	}
+	bundle = syncStartupCatalog(ctx, cfgDir, bundle, nil, stderr)
 	writeEmptyRootHint(stdout, bundle.Config.WorkspaceRoots)
+	writeStartupCatalogSummary(stdout, bundle)
 
 	st, err := store.Open(ctx, databasePath(cfgDir))
 	if err != nil {
@@ -454,19 +456,27 @@ func announceBindLAN(ctx context.Context, pairing *auth.PairingService, stdout, 
 	}
 	laptopURL := "http://" + net.JoinHostPort("127.0.0.1", port)
 	phoneURL := "http://" + net.JoinHostPort(lanIP, port)
-	fmt.Fprintf(stdout, "Laptop: %s\n", laptopURL)
-	fmt.Fprintf(stdout, "Phone: %s\n", phoneURL)
 	qrPayload := phoneURL
+	var out strings.Builder
+	fmt.Fprintf(&out, "Laptop: %s\n", laptopURL)
+	fmt.Fprintf(&out, "Phone: %s\n", phoneURL)
 	if !noPair {
 		token, _, err := pairing.GenerateToken(ctx)
 		if err != nil {
 			return err
 		}
 		qrPayload = pairTokenURL(phoneURL, token)
-		fmt.Fprintln(stdout, qrPayload)
+		out.WriteString(qrPayload)
+		out.WriteByte('\n')
 	}
-	if err := renderPairingQR(stdout, qrPayload); err != nil {
-		writeUpPartError(stderr, "qr", err)
+	var qrBuf strings.Builder
+	qrErr := renderPairingQR(&qrBuf, qrPayload)
+	if qrErr == nil {
+		out.WriteString(qrBuf.String())
+	}
+	_, _ = io.WriteString(stdout, out.String())
+	if qrErr != nil {
+		writeUpPartError(stderr, "qr", qrErr)
 	}
 	return nil
 }
@@ -481,12 +491,21 @@ func announceUp(ctx context.Context, pairing *auth.PairingService, stdout, stder
 		return err
 	}
 	pairURL := pairTokenURL(base, token)
+	var qrBuf strings.Builder
+	qrErr := renderPairingQR(&qrBuf, pairURL)
+	var out strings.Builder
 	if hint := tailnetReachHint(base); hint != "" {
-		fmt.Fprintln(stdout, hint)
+		out.WriteString(hint)
+		out.WriteByte('\n')
 	}
-	fmt.Fprintln(stdout, pairURL)
-	if err := renderPairingQR(stdout, pairURL); err != nil {
-		writeUpPartError(stderr, "qr", err)
+	out.WriteString(pairURL)
+	out.WriteByte('\n')
+	if qrErr == nil {
+		out.WriteString(qrBuf.String())
+	}
+	_, _ = io.WriteString(stdout, out.String())
+	if qrErr != nil {
+		writeUpPartError(stderr, "qr", qrErr)
 	}
 	return nil
 }
