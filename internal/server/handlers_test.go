@@ -21,7 +21,6 @@ import (
 
 	"github.com/AliSaleemHasan/roam/internal/agent"
 	"github.com/AliSaleemHasan/roam/internal/config"
-	"github.com/AliSaleemHasan/roam/internal/discovery"
 	"github.com/AliSaleemHasan/roam/internal/server"
 	"github.com/AliSaleemHasan/roam/internal/session"
 	"github.com/AliSaleemHasan/roam/internal/skill"
@@ -257,7 +256,7 @@ func checkCapabilities(h *handlerHarness) error {
 	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
 		return fmt.Errorf("json: %v (body: %s)", err, rec.Body.String())
 	}
-	for _, key := range []string{"agents", "providers", "skills", "forges"} {
+	for _, key := range []string{"agents", "providers", "skills"} {
 		value, ok := raw[key]
 		if !ok || len(value) == 0 || value[0] != '[' {
 			return fmt.Errorf("%s must be a JSON array (body: %s)", key, rec.Body.String())
@@ -273,15 +272,12 @@ func checkCapabilities(h *handlerHarness) error {
 		Skills []struct {
 			Name string `json:"name"`
 		} `json:"skills"`
-		Forges []struct {
-			Name string `json:"name"`
-		} `json:"forges"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		return fmt.Errorf("json: %v (body: %s)", err, rec.Body.String())
 	}
-	if !hasID(body.Agents, "claude-local") || !hasID(body.Providers, "ollama") || !hasName(body.Skills, "review") || !hasName(body.Forges, "gh") {
-		return fmt.Errorf("capabilities = %+v, want claude-local, ollama, review, and gh", body)
+	if !hasID(body.Agents, "claude-local") || !hasID(body.Providers, "ollama") || !hasName(body.Skills, "review") {
+		return fmt.Errorf("capabilities = %+v, want claude-local, ollama, and review", body)
 	}
 	return nil
 }
@@ -706,11 +702,6 @@ func newHandlerHarness(t *testing.T, git vcs.VCS) *handlerHarness {
 				Description: "Review the diff",
 				Path:        filepath.Join(root, "skills", "review.md"),
 				Scope:       skill.ScopeProject,
-			}},
-			Forges: []discovery.ForgeStatus{{
-				Name:          "gh",
-				Path:          "/usr/bin/gh",
-				Authenticated: true,
 			}},
 		}
 		cfg.MountAPI = func(r chi.Router) {

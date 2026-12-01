@@ -15,7 +15,6 @@ import (
 
 	"github.com/AliSaleemHasan/roam/internal/agent"
 	"github.com/AliSaleemHasan/roam/internal/config"
-	"github.com/AliSaleemHasan/roam/internal/discovery"
 	"github.com/AliSaleemHasan/roam/internal/server"
 	"github.com/AliSaleemHasan/roam/internal/session"
 	"github.com/AliSaleemHasan/roam/internal/skill"
@@ -35,11 +34,6 @@ type capabilitiesPayload struct {
 		Models  []string `json:"models"`
 	} `json:"providers"`
 	Skills []skill.Skill `json:"skills"`
-	Forges []struct {
-		Name          string `json:"name"`
-		Path          string `json:"path"`
-		Authenticated bool   `json:"authenticated"`
-	} `json:"forges"`
 }
 
 func TestLiveCatalogUpdatesCapabilitiesAndModelValidation(t *testing.T) {
@@ -72,11 +66,6 @@ func TestLiveCatalogUpdatesCapabilitiesAndModelValidation(t *testing.T) {
 		Skills: []skill.Skill{{
 			Name:        "skill-v1",
 			Description: "initial skill",
-		}},
-		Forges: []discovery.ForgeStatus{{
-			Name:          "gh",
-			Path:          "/usr/bin/gh",
-			Authenticated: false,
 		}},
 	})
 
@@ -173,9 +162,6 @@ func TestLiveCatalogUpdatesCapabilitiesAndModelValidation(t *testing.T) {
 	if len(initial.Skills) != 1 || initial.Skills[0].Name != "skill-v1" {
 		t.Fatalf("initial skills = %+v, want [skill-v1]", initial.Skills)
 	}
-	if len(initial.Forges) != 1 || initial.Forges[0].Name != "gh" || initial.Forges[0].Authenticated {
-		t.Fatalf("initial forges = %+v, want unauthenticated gh", initial.Forges)
-	}
 
 	rec := createSession(t, "proj-before-update-bad", agentID, modelV2)
 	wantModelNotProvided(t, rec, modelV2, agentID)
@@ -215,21 +201,14 @@ func TestLiveCatalogUpdatesCapabilitiesAndModelValidation(t *testing.T) {
 		Name:        "skill-v2",
 		Description: "reloaded skill",
 	}}
-	updatedForges := []discovery.ForgeStatus{{
-		Name:          "gh",
-		Path:          "/usr/bin/gh",
-		Authenticated: true,
-	}}
 	catalog.Update(server.CatalogSnapshot{
 		Agents:    updatedAgents,
 		Providers: updatedProviders,
 		Skills:    updatedSkills,
-		Forges:    updatedForges,
 	})
 	updatedAgents[0].Models[0] = "mutated-model"
 	updatedProviders[0].Models[0] = "mutated-provider"
 	updatedSkills[0].Name = "mutated-skill"
-	updatedForges[0].Authenticated = false
 
 	// Capabilities must immediately reflect the updated snapshot.
 	after := getCapabilities(t)
@@ -242,9 +221,6 @@ func TestLiveCatalogUpdatesCapabilitiesAndModelValidation(t *testing.T) {
 	}
 	if len(after.Skills) != 1 || after.Skills[0].Name != "skill-v2" {
 		t.Fatalf("updated skills = %+v, want [skill-v2]", after.Skills)
-	}
-	if len(after.Forges) != 1 || !after.Forges[0].Authenticated {
-		t.Fatalf("updated forges = %+v, want authenticated gh", after.Forges)
 	}
 
 	// Session creation must now accept modelV2 and reject the removed modelV1.
@@ -283,7 +259,6 @@ func TestLiveCatalogConcurrentReadsAndUpdates(t *testing.T) {
 			Models:  []string{"m-a"},
 		}},
 		Skills: []skill.Skill{{Name: "skill-a"}},
-		Forges: []discovery.ForgeStatus{{Name: "gh", Authenticated: false}},
 	}
 	snapB := server.CatalogSnapshot{
 		Agents: []config.AgentSpec{{
@@ -298,7 +273,6 @@ func TestLiveCatalogConcurrentReadsAndUpdates(t *testing.T) {
 			Models:  []string{"m-b"},
 		}},
 		Skills: []skill.Skill{{Name: "skill-b"}},
-		Forges: []discovery.ForgeStatus{{Name: "glab", Authenticated: true}},
 	}
 
 	catalog := server.NewLiveCatalog(snapA)
@@ -337,7 +311,7 @@ func TestLiveCatalogConcurrentReadsAndUpdates(t *testing.T) {
 			defer wg.Done()
 			for j := 0; j < iterations; j++ {
 				snap := catalog.Snapshot()
-				if len(snap.Agents) != 1 || len(snap.Providers) != 1 || len(snap.Skills) != 1 || len(snap.Forges) != 1 {
+				if len(snap.Agents) != 1 || len(snap.Providers) != 1 || len(snap.Skills) != 1 {
 					errCh <- fmt.Errorf("inconsistent snapshot: %+v", snap)
 					return
 				}
@@ -392,7 +366,6 @@ func TestStaticAPIDepsFallbackWithoutLiveCatalog(t *testing.T) {
 				Models:  []string{"static-p1"},
 			}},
 			Skills: []skill.Skill{{Name: "static-skill"}},
-			Forges: []discovery.ForgeStatus{{Name: "gh", Path: "/usr/bin/gh", Authenticated: true}},
 		})
 	})
 
@@ -412,8 +385,5 @@ func TestStaticAPIDepsFallbackWithoutLiveCatalog(t *testing.T) {
 	}
 	if len(decoded.Skills) != 1 || decoded.Skills[0].Name != "static-skill" {
 		t.Fatalf("skills = %+v, want [static-skill]", decoded.Skills)
-	}
-	if len(decoded.Forges) != 1 || decoded.Forges[0].Name != "gh" || !decoded.Forges[0].Authenticated {
-		t.Fatalf("forges = %+v, want authenticated gh", decoded.Forges)
 	}
 }

@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/AliSaleemHasan/roam/internal/config"
-	"github.com/AliSaleemHasan/roam/internal/discovery"
 	"github.com/AliSaleemHasan/roam/internal/server"
 	"github.com/AliSaleemHasan/roam/internal/skill"
 	"github.com/go-chi/chi/v5"
@@ -44,11 +43,6 @@ func TestCapabilitiesWorkspaceRoots(t *testing.T) {
 				Path:        "/home/dev/code/skills/review.md",
 				Scope:       skill.ScopeProject,
 			}},
-			Forges: []discovery.ForgeStatus{{
-				Name:          "gh",
-				Path:          "/usr/bin/gh",
-				Authenticated: true,
-			}},
 		}
 
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/capabilities", nil)
@@ -63,7 +57,7 @@ func TestCapabilitiesWorkspaceRoots(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
 			t.Fatalf("decode raw json: %v (body: %s)", err, rec.Body.String())
 		}
-		for _, key := range []string{"agents", "providers", "skills", "forges", "workspace_roots"} {
+		for _, key := range []string{"agents", "providers", "skills", "workspace_roots"} {
 			val, ok := raw[key]
 			if !ok {
 				t.Fatalf("missing %q key in capabilities response (body: %s)", key, rec.Body.String())
@@ -86,11 +80,6 @@ func TestCapabilitiesWorkspaceRoots(t *testing.T) {
 				Models  []string `json:"models"`
 			} `json:"providers"`
 			Skills []skill.Skill `json:"skills"`
-			Forges []struct {
-				Name          string `json:"name"`
-				Path          string `json:"path"`
-				Authenticated bool   `json:"authenticated"`
-			} `json:"forges"`
 		}
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 			t.Fatalf("decode capabilities: %v (body: %s)", err, rec.Body.String())
@@ -107,9 +96,6 @@ func TestCapabilitiesWorkspaceRoots(t *testing.T) {
 		}
 		if len(body.Skills) != 1 || body.Skills[0].Name != "review" || body.Skills[0].Scope != skill.ScopeProject {
 			t.Errorf("skills = %+v, want review", body.Skills)
-		}
-		if len(body.Forges) != 1 || body.Forges[0].Name != "gh" || body.Forges[0].Path != "/usr/bin/gh" || !body.Forges[0].Authenticated {
-			t.Errorf("forges = %+v, want authenticated gh", body.Forges)
 		}
 	})
 
@@ -141,7 +127,7 @@ func TestCapabilitiesWorkspaceRoots(t *testing.T) {
 			if got := string(bytes.TrimSpace(val)); got != "[]" {
 				t.Errorf("workspace_roots = %s, want []", got)
 			}
-			for _, key := range []string{"agents", "providers", "skills", "forges"} {
+			for _, key := range []string{"agents", "providers", "skills"} {
 				v, exists := raw[key]
 				if !exists || string(bytes.TrimSpace(v)) != "[]" {
 					t.Errorf("%q = %s (exists=%v), want []", key, string(v), exists)

@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"github.com/AliSaleemHasan/roam/internal/config"
-	"github.com/AliSaleemHasan/roam/internal/discovery"
 	"github.com/AliSaleemHasan/roam/internal/session"
 	"github.com/AliSaleemHasan/roam/internal/skill"
 	"github.com/AliSaleemHasan/roam/internal/store"
@@ -31,7 +30,6 @@ type APIDeps struct {
 	Agents          []config.AgentSpec
 	Providers       []config.ProviderSpec
 	Skills          []skill.Skill
-	Forges          []discovery.ForgeStatus
 	Rescan          RescanFunc
 	ConnectProvider ConnectProviderFunc
 }
@@ -54,21 +52,13 @@ type capabilityProvider struct {
 	Models  []string `json:"models,omitempty"`
 }
 
-type capabilityForge struct {
-	Name          string `json:"name"`
-	Path          string `json:"path,omitempty"`
-	Authenticated bool   `json:"authenticated"`
-}
-
 type projectJSON struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Path        string `json:"path"`
-	RootID      string `json:"root_id,omitempty"`
-	VCSType     string `json:"vcs_type,omitempty"`
-	ForgeType   string `json:"forge_type,omitempty"`
-	ForgeRemote string `json:"forge_remote,omitempty"`
-	UpdatedAt   int64  `json:"updated_at,omitempty"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Path      string `json:"path"`
+	RootID    string `json:"root_id,omitempty"`
+	VCSType   string `json:"vcs_type,omitempty"`
+	UpdatedAt int64  `json:"updated_at,omitempty"`
 }
 
 type createProjectRequest struct {
@@ -159,7 +149,6 @@ func (h *apiHandlers) catalogSnapshot() CatalogSnapshot {
 		Agents:    h.deps.Agents,
 		Providers: h.deps.Providers,
 		Skills:    h.deps.Skills,
-		Forges:    h.deps.Forges,
 	}
 }
 
@@ -167,7 +156,6 @@ type capabilitiesResponse struct {
 	Agents         []capabilityAgent    `json:"agents"`
 	Providers      []capabilityProvider `json:"providers"`
 	Skills         []skill.Skill        `json:"skills"`
-	Forges         []capabilityForge    `json:"forges"`
 	WorkspaceRoots []string             `json:"workspace_roots"`
 }
 
@@ -194,21 +182,12 @@ func (h *apiHandlers) capabilitiesResponse() capabilitiesResponse {
 	if skills == nil {
 		skills = []skill.Skill{}
 	}
-	forges := make([]capabilityForge, 0, len(snap.Forges))
-	for _, forge := range snap.Forges {
-		forges = append(forges, capabilityForge{
-			Name:          forge.Name,
-			Path:          forge.Path,
-			Authenticated: forge.Authenticated,
-		})
-	}
 	workspaceRoots := make([]string, len(h.deps.WorkspaceRoots))
 	copy(workspaceRoots, h.deps.WorkspaceRoots)
 	return capabilitiesResponse{
 		Agents:         agents,
 		Providers:      providers,
 		Skills:         skills,
-		Forges:         forges,
 		WorkspaceRoots: workspaceRoots,
 	}
 }
@@ -396,14 +375,12 @@ func (h *apiHandlers) getProjectDiff(w http.ResponseWriter, r *http.Request) {
 
 func projectToJSON(project store.Project, rootID string) projectJSON {
 	return projectJSON{
-		ID:          project.ID,
-		Name:        project.Name,
-		Path:        project.Path,
-		RootID:      rootID,
-		VCSType:     project.VCSType,
-		ForgeType:   project.ForgeType,
-		ForgeRemote: project.ForgeRemote,
-		UpdatedAt:   project.UpdatedAt,
+		ID:        project.ID,
+		Name:      project.Name,
+		Path:      project.Path,
+		RootID:    rootID,
+		VCSType:   project.VCSType,
+		UpdatedAt: project.UpdatedAt,
 	}
 }
 

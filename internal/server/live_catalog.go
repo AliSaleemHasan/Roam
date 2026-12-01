@@ -5,7 +5,6 @@ import (
 	"sync"
 
 	"github.com/AliSaleemHasan/roam/internal/config"
-	"github.com/AliSaleemHasan/roam/internal/discovery"
 	"github.com/AliSaleemHasan/roam/internal/skill"
 )
 
@@ -13,7 +12,6 @@ type CatalogSnapshot struct {
 	Agents    []config.AgentSpec
 	Providers []config.ProviderSpec
 	Skills    []skill.Skill
-	Forges    []discovery.ForgeStatus
 }
 
 type LiveCatalog struct {
@@ -69,6 +67,5 @@ func cloneCatalogSnapshot(in CatalogSnapshot) CatalogSnapshot {
 		Agents:    agents,
 		Providers: providers,
 		Skills:    slices.Clone(in.Skills),
-		Forges:    slices.Clone(in.Forges),
 	}
 }
