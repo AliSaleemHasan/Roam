@@ -16,6 +16,7 @@ const (
 	defaultOllamaBaseURL   = "http://localhost:11434/v1"
 	defaultLMStudioBaseURL = "http://localhost:1234/v1"
 	defaultProbeTimeout    = 500 * time.Millisecond
+	defaultACPProbeTimeout = 5 * time.Second
 	maxProbeBodyBytes      = 1 << 20
 )
 
@@ -29,13 +30,13 @@ type knownAgentDef struct {
 var knownAgents = []knownAgentDef{
 	{id: "claude", binary: "claude", protocol: config.ProtocolACP},
 	{id: "codex", binary: "codex", protocol: config.ProtocolACP},
-	{id: "gemini", binary: "gemini", protocol: config.ProtocolACP},
-	{id: "agy", binary: "agy", protocol: config.ProtocolACP},
+	{id: "gemini", binary: "gemini", protocol: config.ProtocolACP, args: []string{"--experimental-acp"}},
+	{id: "agy", binary: "agy", protocol: config.ProtocolACP, args: []string{"acp"}},
 	{id: "grok", binary: "grok", protocol: config.ProtocolPTY},
 	{id: "t3code", binary: "t3code", protocol: config.ProtocolPTY},
 	{id: "aider", binary: "aider", protocol: config.ProtocolPTY},
-	{id: "opencode", binary: "opencode", protocol: config.ProtocolACP},
-	{id: "goose", binary: "goose", protocol: config.ProtocolACP},
+	{id: "opencode", binary: "opencode", protocol: config.ProtocolACP, args: []string{"acp"}},
+	{id: "goose", binary: "goose", protocol: config.ProtocolACP, args: []string{"acp"}},
 }
 
 type providerProbeTarget struct {

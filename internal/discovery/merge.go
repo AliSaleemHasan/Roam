@@ -30,8 +30,13 @@ func MergeBundle(user config.Bundle, discovered Result) config.Bundle {
 			continue
 		}
 		if idx, exists := agentIndexByID[a.ID]; exists {
-			if merged.Agents[idx].Protocol == config.ProtocolACP && a.Protocol == config.ProtocolACP && len(a.Models) > 0 {
-				merged.Agents[idx].Models = slices.Clone(a.Models)
+			if merged.Agents[idx].Protocol == config.ProtocolACP && a.Protocol == config.ProtocolACP {
+				if len(merged.Agents[idx].Args) == 0 && len(a.Args) > 0 {
+					merged.Agents[idx].Args = slices.Clone(a.Args)
+				}
+				if len(a.Models) > 0 {
+					merged.Agents[idx].Models = slices.Clone(a.Models)
+				}
 			}
 			continue
 		}
