@@ -228,6 +228,11 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 		DefaultUseWorktree: &useWorktree,
 	})
 
+	catalog := server.NewLiveCatalog(server.CatalogSnapshot{
+		Agents:    bundle.Agents,
+		Providers: bundle.Providers,
+	})
+
 	hostport := ln.Addr().String()
 	allowedOrigin, allowedOrigins, err := listenOrigins(hostport, opts.bindLAN, lanIP)
 	if err != nil {
@@ -246,8 +251,7 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 				Engine:         eng,
 				WorkspaceRoots: bundle.Config.WorkspaceRoots,
 				Git:            vcs.NewGitDriver(),
-				Agents:         bundle.Agents,
-				Providers:      bundle.Providers,
+				Catalog:        catalog,
 			})
 		},
 	})

@@ -99,6 +99,9 @@ type SessionEngine struct {
 	cfg     EngineConfig
 	batcher *EventBatcher
 
+	providersMu sync.RWMutex
+	providers   map[string]agent.AgentProvider
+
 	mu       sync.Mutex
 	closed   bool
 	sessions map[string]*managedSession
@@ -122,15 +125,13 @@ func NewSessionEngine(cfg EngineConfig) *SessionEngine {
 	if cfg.Leases == nil {
 		cfg.Leases = vcs.NewWriterLease()
 	}
-	providers := make(map[string]agent.AgentProvider, len(cfg.Providers))
-	for k, v := range cfg.Providers {
-		providers[k] = v
-	}
-	cfg.Providers = providers
+	providers := cloneProviders(cfg.Providers)
+	cfg.Providers = nil
 
 	return &SessionEngine{
 		cfg:          cfg,
 		batcher:      NewEventBatcher(cfg.Store, cfg.FlushInterval),
+		providers:    providers,
 		sessions:     make(map[string]*managedSession),
 		starting:     make(map[string]struct{}),
 		opBusy:       make(map[string]struct{}),
@@ -138,6 +139,28 @@ func NewSessionEngine(cfg EngineConfig) *SessionEngine {
 		permSent:     make(map[string]agent.PermissionDecision),
 		repoLock:     make(map[string]*sync.Mutex),
 	}
+}
+
+func (e *SessionEngine) SetProviders(providers map[string]agent.AgentProvider) {
+	cloned := cloneProviders(providers)
+	e.providersMu.Lock()
+	e.providers = cloned
+	e.providersMu.Unlock()
+}
+
+func (e *SessionEngine) providerFor(agentID string) (agent.AgentProvider, bool) {
+	e.providersMu.RLock()
+	provider, ok := e.providers[agentID]
+	e.providersMu.RUnlock()
+	return provider, ok
+}
+
+func cloneProviders(in map[string]agent.AgentProvider) map[string]agent.AgentProvider {
+	out := make(map[string]agent.AgentProvider, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
 }
 
 func (e *SessionEngine) Create(ctx context.Context, req CreateRequest) (store.Session, error) {
@@ -152,7 +175,7 @@ func (e *SessionEngine) Create(ctx context.Context, req CreateRequest) (store.Se
 		return store.Session{}, errEngineClosed
 	}
 
-	provider, ok := e.cfg.Providers[req.AgentID]
+	provider, ok := e.providerFor(req.AgentID)
 	if !ok || provider == nil {
 		return store.Session{}, fmt.Errorf("%w: %s", ErrProviderNotFound, req.AgentID)
 	}
