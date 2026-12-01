@@ -19,9 +19,10 @@ import (
 )
 
 const (
-	startupDiscoveryTimeout      = 1500 * time.Millisecond
-	startupDiscoveryProbeTimeout = 500 * time.Millisecond
-	connectProviderProbeTimeout  = 3 * time.Second
+	startupDiscoveryTimeout         = 6 * time.Second
+	startupDiscoveryProbeTimeout    = 500 * time.Millisecond
+	startupDiscoveryACPProbeTimeout = 5 * time.Second
+	connectProviderProbeTimeout     = 3 * time.Second
 )
 
 type startupCatalogScanner interface {
@@ -30,7 +31,8 @@ type startupCatalogScanner interface {
 
 func defaultStartupScanner() startupCatalogScanner {
 	return discovery.NewScanner(discovery.Options{
-		ProbeTimeout: startupDiscoveryProbeTimeout,
+		ProbeTimeout:    startupDiscoveryProbeTimeout,
+		ACPProbeTimeout: startupDiscoveryACPProbeTimeout,
 	})
 }
 
