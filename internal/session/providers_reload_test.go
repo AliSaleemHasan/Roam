@@ -15,8 +15,8 @@ import (
 func TestSessionEngineSetProvidersReloadsWithoutInterruptingActiveSessions(t *testing.T) {
 	ctx := context.Background()
 	st := openMemoryStore(t)
-	seedProject(t, st, "proj-alpha", t.TempDir())
-	seedProject(t, st, "proj-beta", t.TempDir())
+	seedProject(t, st, "proj-alpha", initGitRepo(t))
+	seedProject(t, st, "proj-beta", initGitRepo(t))
 
 	alphaProv := newFakeProvider()
 	betaProv := newFakeProvider()
