@@ -148,7 +148,7 @@ func (e *SessionEngine) Handoff(ctx context.Context, sessionID, targetAgentID, t
 	if e.cfg.Store == nil {
 		return store.Session{}, errors.New("session: store is required")
 	}
-	provider, ok := e.cfg.Providers[targetAgentID]
+	provider, ok := e.providerFor(targetAgentID)
 	if !ok || provider == nil {
 		return store.Session{}, fmt.Errorf("%w: %s", ErrProviderNotFound, targetAgentID)
 	}

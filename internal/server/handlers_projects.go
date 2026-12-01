@@ -27,6 +27,7 @@ type APIDeps struct {
 	Engine         *session.SessionEngine
 	WorkspaceRoots []string
 	Git            vcs.VCS
+	Catalog        *LiveCatalog
 	Agents         []config.AgentSpec
 	Providers      []config.ProviderSpec
 	Skills         []skill.Skill
@@ -147,30 +148,43 @@ func configuredModels(id string, agents []config.AgentSpec, providers []config.P
 	return nil, false
 }
 
+func (h *apiHandlers) catalogSnapshot() CatalogSnapshot {
+	if h.deps.Catalog != nil {
+		return h.deps.Catalog.Snapshot()
+	}
+	return CatalogSnapshot{
+		Agents:    h.deps.Agents,
+		Providers: h.deps.Providers,
+		Skills:    h.deps.Skills,
+		Forges:    h.deps.Forges,
+	}
+}
+
 func (h *apiHandlers) getCapabilities(w http.ResponseWriter, r *http.Request) {
-	agents := make([]capabilityAgent, 0, len(h.deps.Agents))
-	for _, agent := range h.deps.Agents {
+	snap := h.catalogSnapshot()
+	agents := make([]capabilityAgent, 0, len(snap.Agents))
+	for _, agent := range snap.Agents {
 		agents = append(agents, capabilityAgent{
 			ID:       agent.ID,
 			Protocol: agent.Protocol,
 			Command:  agent.Command,
-			Models:   resolvedAgentModels(agent, h.deps.Providers),
+			Models:   resolvedAgentModels(agent, snap.Providers),
 		})
 	}
-	providers := make([]capabilityProvider, 0, len(h.deps.Providers))
-	for _, provider := range h.deps.Providers {
+	providers := make([]capabilityProvider, 0, len(snap.Providers))
+	for _, provider := range snap.Providers {
 		providers = append(providers, capabilityProvider{
 			ID:      provider.ID,
 			BaseURL: provider.BaseURL,
 			Models:  append([]string(nil), provider.Models...),
 		})
 	}
-	skills := h.deps.Skills
+	skills := snap.Skills
 	if skills == nil {
 		skills = []skill.Skill{}
 	}
-	forges := make([]capabilityForge, 0, len(h.deps.Forges))
-	for _, forge := range h.deps.Forges {
+	forges := make([]capabilityForge, 0, len(snap.Forges))
+	for _, forge := range snap.Forges {
 		forges = append(forges, capabilityForge{
 			Name:          forge.Name,
 			Path:          forge.Path,
