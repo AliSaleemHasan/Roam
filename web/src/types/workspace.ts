@@ -18,6 +18,18 @@ export interface CapabilitiesResponse {
   readonly workspace_roots: readonly string[];
 }
 
+export interface ConnectProviderRequest {
+  readonly id: string;
+  readonly base_url: string;
+  readonly api_key_env?: string;
+  readonly supports_audio?: boolean;
+}
+
+export interface ConnectProviderResponse {
+  readonly provider: CapabilityProvider;
+  readonly capabilities: CapabilitiesResponse;
+}
+
 export interface ProjectRecord {
   readonly id: string;
   readonly name: string;
