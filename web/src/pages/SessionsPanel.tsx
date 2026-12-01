@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { ApiError } from "../api/client";
+import { ConnectProviderCard } from "../components/ConnectProviderCard";
 import type { ProjectOption } from "../components/ProjectSwitcher";
 import {
   SessionList,
@@ -14,6 +15,8 @@ import {
 } from "../realtime/wsClient";
 import type {
   CapabilitiesResponse,
+  ConnectProviderRequest,
+  ConnectProviderResponse,
   CreateSessionRequest,
   ProjectRecord,
   SessionRecord,
@@ -31,6 +34,10 @@ export interface SessionsPanelProps {
     request: CreateSessionRequest,
   ) => Promise<SessionRecord>;
   readonly onEndSession: (sessionId: string) => Promise<StopSessionResponse>;
+  readonly onRescan: () => Promise<CapabilitiesResponse>;
+  readonly onConnectProvider: (
+    request: ConnectProviderRequest,
+  ) => Promise<ConnectProviderResponse>;
 }
 
 function toSessionStatus(status: string): SessionStatus {
@@ -79,11 +86,20 @@ export function SessionsPanel({
   error,
   onStartSession,
   onEndSession,
+  onRescan,
+  onConnectProvider,
 }: SessionsPanelProps): ReactElement {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [events, setEvents] = useState<readonly AppliedServerEvent[]>([]);
   const [stopping, setStopping] = useState(false);
   const [stopError, setStopError] = useState<string | null>(null);
+  const [setupOpen, setSetupOpen] = useState(false);
+
+  const hasConfiguredTarget =
+    capabilities !== null &&
+    (capabilities.agents.length > 0 || capabilities.providers.length > 0);
+  const showSetupCard =
+    capabilities !== null && (!hasConfiguredTarget || setupOpen);
 
   const activeSession =
     activeSessionId === null
@@ -155,6 +171,31 @@ export function SessionsPanel({
         >
           {error}
         </div>
+      ) : null}
+
+      {hasConfiguredTarget ? (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            aria-expanded={setupOpen}
+            onClick={() => {
+              setSetupOpen((current) => !current);
+            }}
+            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface px-3.5 py-2 text-sm font-medium text-fg transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            Connect / Scan
+          </button>
+        </div>
+      ) : null}
+
+      {showSetupCard ? (
+        <ConnectProviderCard
+          onRescan={onRescan}
+          onConnectProvider={onConnectProvider}
+          onSuccess={() => {
+            setSetupOpen(false);
+          }}
+        />
       ) : null}
 
       {loading && projects.length === 0 ? (
