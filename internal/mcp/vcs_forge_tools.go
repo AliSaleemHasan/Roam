@@ -5,20 +5,12 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/AliSaleemHasan/roam/internal/forge"
 	"github.com/AliSaleemHasan/roam/internal/vcs"
 )
 
 type VCSToolsConfig struct {
 	Driver  vcs.VCS
 	WorkDir string
-	Timeout time.Duration
-}
-
-type ForgeToolsConfig struct {
-	Driver  forge.Forge
-	Owner   string
-	Repo    string
 	Timeout time.Duration
 }
 
@@ -41,11 +33,6 @@ type PushOutput struct {
 type RevertOutput struct {
 	Paths []string `json:"paths"`
 	OK    bool     `json:"ok"`
-}
-
-type MergePROutput struct {
-	Number int  `json:"number"`
-	Merged bool `json:"merged"`
 }
 
 func decodeToolArgs(args json.RawMessage, dst any) error {
