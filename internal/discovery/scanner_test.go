@@ -54,7 +54,7 @@ func newModelsServer(t *testing.T, models []string) *httptest.Server {
 	}))
 }
 
-func TestScannerDiscoversAgentsProvidersForgesAndBoundedRepos(t *testing.T) {
+func TestScannerDiscoversAgentsProvidersAndBoundedRepos(t *testing.T) {
 	knownAgents := []string{
 		"claude",
 		"codex",
@@ -67,25 +67,16 @@ func TestScannerDiscoversAgentsProvidersForgesAndBoundedRepos(t *testing.T) {
 		"goose",
 	}
 
-	fakeBins := make(map[string]string, len(knownAgents)+3)
+	fakeBins := make(map[string]string, len(knownAgents))
 	for _, name := range knownAgents {
 		fakeBins[name] = "/fake/bin/" + name
 	}
-	fakeBins["gh"] = "/fake/bin/gh"
-	fakeBins["glab"] = "/fake/bin/glab"
-	fakeBins["tea"] = "/fake/bin/tea"
 
 	ollamaSrv := newModelsServer(t, []string{"qwen2.5-coder:32b", "llama3.2:latest"})
 	defer ollamaSrv.Close()
 
 	lmStudioSrv := newModelsServer(t, []string{"deepseek-r1-distill-qwen-14b"})
 	defer lmStudioSrv.Close()
-
-	forgeAuth := map[string]bool{
-		"gh":   true,
-		"glab": false,
-		"tea":  true,
-	}
 
 	workspaceRoot := t.TempDir()
 	outsideRoot := t.TempDir()
@@ -112,10 +103,7 @@ func TestScannerDiscoversAgentsProvidersForgesAndBoundedRepos(t *testing.T) {
 		},
 		OllamaBaseURL:   ollamaSrv.URL + "/v1",
 		LMStudioBaseURL: lmStudioSrv.URL + "/v1",
-		ForgeAuthChecker: func(_ context.Context, cli string) (bool, error) {
-			return forgeAuth[cli], nil
-		},
-		MaxRepoDepth: 3,
+		MaxRepoDepth:    3,
 	})
 
 	got, err := scanner.Scan(context.Background(), []string{workspaceRoot})
@@ -170,21 +158,6 @@ func TestScannerDiscoversAgentsProvidersForgesAndBoundedRepos(t *testing.T) {
 		t.Errorf("lmstudio Models = %v, want [deepseek-r1-distill-qwen-14b]", lmSpec.Models)
 	}
 
-	forgesByName := make(map[string]discovery.ForgeStatus, len(got.Forges))
-	for _, f := range got.Forges {
-		forgesByName[f.Name] = f
-	}
-	for cli, wantAuth := range forgeAuth {
-		status, ok := forgesByName[cli]
-		if !ok {
-			t.Errorf("missing forge status for %q in %+v", cli, got.Forges)
-			continue
-		}
-		if status.Authenticated != wantAuth {
-			t.Errorf("forge %q Authenticated = %v, want %v", cli, status.Authenticated, wantAuth)
-		}
-	}
-
 	repoPaths := make(map[string]struct{}, len(got.Repos))
 	for _, r := range got.Repos {
 		resolved, err := filepath.EvalSymlinks(r.Path)
@@ -228,9 +201,6 @@ func TestScannerCompletesUnderOneSecondWhenLocalProvidersUnreachable(t *testing.
 		},
 		OllamaBaseURL:   "http://" + closedAddr + "/v1",
 		LMStudioBaseURL: slowSrv.URL + "/v1",
-		ForgeAuthChecker: func(context.Context, string) (bool, error) {
-			return false, nil
-		},
 	})
 
 	start := time.Now()

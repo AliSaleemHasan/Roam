@@ -31,9 +31,6 @@ type startupCatalogScanner interface {
 func defaultStartupScanner() startupCatalogScanner {
 	return discovery.NewScanner(discovery.Options{
 		ProbeTimeout: startupDiscoveryProbeTimeout,
-		ForgeAuthChecker: func(context.Context, string) (bool, error) {
-			return false, nil
-		},
 	})
 }
 
