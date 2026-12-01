@@ -475,6 +475,22 @@ cmd_ui() {
     return 1
   fi
 
+  if [ "$target" = "web" ] || [ "$target" = "all" ]; then
+    ensure_go_path
+    if [ ! -x "$BIN_PATH" ]; then
+      echo "[ui] building bin/roam with -tags embedweb"
+      if [ ! -f "$REPO_ROOT/web/dist/index.html" ]; then
+        (cd "$REPO_ROOT" && npm --prefix web run build && node web/scripts/precompress.mjs web/dist/assets)
+      fi
+      if [ ! -f "$REPO_ROOT/internal/webui/dist/index.html" ]; then
+        rm -rf "$REPO_ROOT/internal/webui/dist"
+        mkdir -p "$REPO_ROOT/internal/webui/dist"
+        cp -a "$REPO_ROOT/web/dist/." "$REPO_ROOT/internal/webui/dist/"
+      fi
+      (cd "$REPO_ROOT" && CGO_ENABLED=0 go build -tags embedweb -o bin/roam ./cmd/roam)
+    fi
+  fi
+
   mkdir -p "$ROAM_VERIFY_SCRATCH/ui" "$evidence_dir"
   node "$SCRIPT_DIR/ui-e2e.mjs" \
     --target "$target" \
