@@ -417,7 +417,8 @@ test('renders responsive accessible landing page with 4 differentiators and 3-st
   assert.match(pageText, /checkpoint/i, 'Missing differentiator: checkpoint resume');
   assert.match(pageText, /\bagent/i, 'Missing differentiator: any agent');
   assert.match(pageText, /\bLLM\b/i, 'Missing differentiator: any LLM');
-  assert.match(pageText, /\bforge/i, 'Missing differentiator: any forge');
+  assert.match(pageText, /\bvoice/i, 'Missing differentiator: voice-first control');
+  assert.match(pageText, /\bMCP\b/, 'Missing differentiator: MCP tool integration');
   assert.match(pageText, /mobile/i, 'Missing differentiator: mobile-native experience');
   assert.match(pageText, /rich\s+block|diff\s+card|interactive\s+block/i, 'Missing differentiator: rich blocks');
 
