@@ -23,15 +23,17 @@ import (
 
 // APIDeps is the process boundary the project and session handlers mount on.
 type APIDeps struct {
-	Store          store.Store
-	Engine         *session.SessionEngine
-	WorkspaceRoots []string
-	Git            vcs.VCS
-	Catalog        *LiveCatalog
-	Agents         []config.AgentSpec
-	Providers      []config.ProviderSpec
-	Skills         []skill.Skill
-	Forges         []discovery.ForgeStatus
+	Store           store.Store
+	Engine          *session.SessionEngine
+	WorkspaceRoots  []string
+	Git             vcs.VCS
+	Catalog         *LiveCatalog
+	Agents          []config.AgentSpec
+	Providers       []config.ProviderSpec
+	Skills          []skill.Skill
+	Forges          []discovery.ForgeStatus
+	Rescan          RescanFunc
+	ConnectProvider ConnectProviderFunc
 }
 
 type apiHandlers struct {
@@ -110,6 +112,7 @@ func MountHandlers(r chi.Router, deps APIDeps) {
 		cache: NewReadCache(deps.Git),
 	}
 	r.Get("/capabilities", h.getCapabilities)
+	mountProviderHandlers(r, h)
 	r.Get("/projects", h.listProjects)
 	r.Post("/projects", h.createProject)
 	r.Patch("/projects/{id}", h.patchProject)
@@ -160,7 +163,15 @@ func (h *apiHandlers) catalogSnapshot() CatalogSnapshot {
 	}
 }
 
-func (h *apiHandlers) getCapabilities(w http.ResponseWriter, r *http.Request) {
+type capabilitiesResponse struct {
+	Agents         []capabilityAgent    `json:"agents"`
+	Providers      []capabilityProvider `json:"providers"`
+	Skills         []skill.Skill        `json:"skills"`
+	Forges         []capabilityForge    `json:"forges"`
+	WorkspaceRoots []string             `json:"workspace_roots"`
+}
+
+func (h *apiHandlers) capabilitiesResponse() capabilitiesResponse {
 	snap := h.catalogSnapshot()
 	agents := make([]capabilityAgent, 0, len(snap.Agents))
 	for _, agent := range snap.Agents {
@@ -193,19 +204,17 @@ func (h *apiHandlers) getCapabilities(w http.ResponseWriter, r *http.Request) {
 	}
 	workspaceRoots := make([]string, len(h.deps.WorkspaceRoots))
 	copy(workspaceRoots, h.deps.WorkspaceRoots)
-	writeJSON(w, http.StatusOK, struct {
-		Agents         []capabilityAgent    `json:"agents"`
-		Providers      []capabilityProvider `json:"providers"`
-		Skills         []skill.Skill        `json:"skills"`
-		Forges         []capabilityForge    `json:"forges"`
-		WorkspaceRoots []string             `json:"workspace_roots"`
-	}{
+	return capabilitiesResponse{
 		Agents:         agents,
 		Providers:      providers,
 		Skills:         skills,
 		Forges:         forges,
 		WorkspaceRoots: workspaceRoots,
-	})
+	}
+}
+
+func (h *apiHandlers) getCapabilities(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, h.capabilitiesResponse())
 }
 
 func (h *apiHandlers) listProjects(w http.ResponseWriter, r *http.Request) {

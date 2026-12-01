@@ -232,6 +232,7 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 		Agents:    bundle.Agents,
 		Providers: bundle.Providers,
 	})
+	catalogCtrl := newCatalogController(cfgDir, catalog, eng)
 
 	hostport := ln.Addr().String()
 	allowedOrigin, allowedOrigins, err := listenOrigins(hostport, opts.bindLAN, lanIP)
@@ -247,11 +248,13 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 		AllowedOriginHosts: allowedOrigins,
 		MountAPI: func(r chi.Router) {
 			server.MountHandlers(r, server.APIDeps{
-				Store:          st,
-				Engine:         eng,
-				WorkspaceRoots: bundle.Config.WorkspaceRoots,
-				Git:            vcs.NewGitDriver(),
-				Catalog:        catalog,
+				Store:           st,
+				Engine:          eng,
+				WorkspaceRoots:  bundle.Config.WorkspaceRoots,
+				Git:             vcs.NewGitDriver(),
+				Catalog:         catalog,
+				Rescan:          catalogCtrl.Rescan,
+				ConnectProvider: catalogCtrl.ConnectProvider,
 			})
 		},
 	})
