@@ -81,6 +81,15 @@ func (a *ACPAdapter) StartSession(ctx context.Context, req StartRequest) (*Sessi
 	}
 
 	sess.setNativeSessionID(res.SessionID)
+	if modelID := strings.TrimSpace(req.ModelID); modelID != "" {
+		if err := sess.callRPC(ctx, "session/set_model", sessionSetModelParams{
+			SessionID: res.SessionID,
+			ModelID:   modelID,
+		}, nil); err != nil {
+			_ = sess.stop(ctx)
+			return nil, err
+		}
+	}
 	if err := a.registerSession(req.SessionID, sess); err != nil {
 		_ = sess.stop(ctx)
 		return nil, err

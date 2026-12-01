@@ -69,8 +69,24 @@ type sessionNewParams struct {
 	MCPServers []MCPServerConfig `json:"mcpServers"`
 }
 
+type sessionModelInfo struct {
+	ModelID string `json:"modelId"`
+	Name    string `json:"name,omitempty"`
+}
+
+type sessionModelsState struct {
+	CurrentModelID  string             `json:"currentModelId,omitempty"`
+	AvailableModels []sessionModelInfo `json:"availableModels,omitempty"`
+}
+
 type sessionNewResult struct {
+	SessionID string              `json:"sessionId"`
+	Models    *sessionModelsState `json:"models,omitempty"`
+}
+
+type sessionSetModelParams struct {
 	SessionID string `json:"sessionId"`
+	ModelID   string `json:"modelId"`
 }
 
 type sessionLoadParams struct {
