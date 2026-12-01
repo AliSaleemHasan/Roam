@@ -4,6 +4,8 @@ import type {
   CapabilitiesResponse,
   CapabilityAgent,
   CapabilityProvider,
+  ConnectProviderRequest,
+  ConnectProviderResponse,
   CreateSessionRequest,
   CreateSessionResponse,
   PendingPermission,
@@ -21,6 +23,8 @@ export type {
   CapabilitiesResponse,
   CapabilityAgent,
   CapabilityProvider,
+  ConnectProviderRequest,
+  ConnectProviderResponse,
   CreateSessionRequest,
   CreateSessionResponse,
   MeResponse,
@@ -369,6 +373,16 @@ function parseCapabilitiesResponse(data: unknown): CapabilitiesResponse {
   };
 }
 
+function parseConnectProviderResponse(data: unknown): ConnectProviderResponse {
+  if (!isRecord(data)) {
+    throw new Error("Invalid response payload: expected object");
+  }
+  return {
+    provider: parseCapabilityProvider(data["provider"]),
+    capabilities: parseCapabilitiesResponse(data["capabilities"]),
+  };
+}
+
 function parseProjectRecord(data: unknown): ProjectRecord {
   if (!isRecord(data)) {
     throw new Error("Invalid response payload: expected project object");
@@ -600,6 +614,16 @@ export async function getMe(): Promise<MeResponse> {
 
 export async function getCapabilities(): Promise<CapabilitiesResponse> {
   return apiGet("/api/v1/capabilities", parseCapabilitiesResponse);
+}
+
+export async function rescanCapabilities(): Promise<CapabilitiesResponse> {
+  return apiPost("/api/v1/capabilities/rescan", {}, parseCapabilitiesResponse);
+}
+
+export async function connectProvider(
+  request: ConnectProviderRequest,
+): Promise<ConnectProviderResponse> {
+  return apiPost("/api/v1/providers", request, parseConnectProviderResponse);
 }
 
 export async function listProjects(): Promise<ProjectListResponse> {

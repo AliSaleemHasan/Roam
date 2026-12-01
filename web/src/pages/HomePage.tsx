@@ -119,6 +119,8 @@ export function HomePage({
           error={workspace.error}
           onStartSession={workspace.startSession}
           onEndSession={workspace.endSession}
+          onRescan={workspace.rescan}
+          onConnectProvider={workspace.connectProvider}
         />
       )}
     </section>

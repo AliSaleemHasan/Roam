@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
+  connectProvider as connectProviderRequest,
   createProject,
   createSession,
   getCapabilities,
   listProjects,
   listSessions,
+  rescanCapabilities,
   stopSession,
   type CreateProjectRequest,
 } from "../api/client";
 import type {
   CapabilitiesResponse,
+  ConnectProviderRequest,
+  ConnectProviderResponse,
   CreateSessionRequest,
   ProjectRecord,
   SessionRecord,
@@ -30,6 +34,10 @@ export interface WorkspaceData {
     request: CreateSessionRequest,
   ) => Promise<SessionRecord>;
   readonly endSession: (sessionId: string) => Promise<StopSessionResponse>;
+  readonly rescan: () => Promise<CapabilitiesResponse>;
+  readonly connectProvider: (
+    request: ConnectProviderRequest,
+  ) => Promise<ConnectProviderResponse>;
   readonly refresh: () => Promise<void>;
 }
 
@@ -156,6 +164,29 @@ export function useWorkspaceData(): WorkspaceData {
     [],
   );
 
+  const rescan = useCallback(async (): Promise<CapabilitiesResponse> => {
+    const nextCapabilities = await rescanCapabilities();
+    if (mountedRef.current) {
+      setCapabilities(nextCapabilities);
+      setError(null);
+    }
+    return nextCapabilities;
+  }, []);
+
+  const connectProvider = useCallback(
+    async (
+      request: ConnectProviderRequest,
+    ): Promise<ConnectProviderResponse> => {
+      const response = await connectProviderRequest(request);
+      if (mountedRef.current) {
+        setCapabilities(response.capabilities);
+        setError(null);
+      }
+      return response;
+    },
+    [],
+  );
+
   return {
     capabilities,
     projects,
@@ -165,6 +196,8 @@ export function useWorkspaceData(): WorkspaceData {
     addProject,
     startSession,
     endSession,
+    rescan,
+    connectProvider,
     refresh,
   };
 }
