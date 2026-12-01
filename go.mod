@@ -5,7 +5,6 @@ go 1.27.4
 require (
 	github.com/coder/websocket v1.8.15
 	github.com/creack/pty v1.1.24
-	github.com/drone/go-scm v1.42.23
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-chi/chi/v5 v5.5.0
 	golang.org/x/sync v0.25.0
