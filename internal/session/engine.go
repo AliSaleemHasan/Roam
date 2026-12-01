@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
+	"os/exec"
 	"strings"
 	"sync"
 	"time"
@@ -214,7 +216,7 @@ func (e *SessionEngine) Create(ctx context.Context, req CreateRequest) (store.Se
 		useWorktree = *req.UseWorktree
 	}
 
-	workDir, worktreePath, baseRef, cleanupWorkspace, err := e.acquireWorkspace(ctx, proj.Path, sessionID, req.BaseRef, useWorktree)
+	workDir, worktreePath, baseRef, effectiveUseWorktree, cleanupWorkspace, err := e.acquireWorkspace(ctx, proj.Path, sessionID, req.BaseRef, useWorktree)
 	if err != nil {
 		return store.Session{}, err
 	}
@@ -253,7 +255,7 @@ func (e *SessionEngine) Create(ctx context.Context, req CreateRequest) (store.Se
 		projectPath:   proj.Path,
 		workDir:       workDir,
 		initialPrompt: req.InitialPrompt,
-		useWorktree:   useWorktree,
+		useWorktree:   effectiveUseWorktree,
 		provider:      provider,
 		handle:        handle,
 		state:         agent.StateRunning,
@@ -694,35 +696,48 @@ func (e *SessionEngine) acquireWorkspace(
 	ctx context.Context,
 	projectPath, sessionID, rawBaseRef string,
 	useWorktree bool,
-) (workDir, worktreePath, baseRef string, cleanup func(), err error) {
+) (workDir, worktreePath, baseRef string, effectiveUseWorktree bool, cleanup func(), err error) {
 	workDir = projectPath
 	baseRef = strings.TrimSpace(rawBaseRef)
+	effectiveUseWorktree = useWorktree && hasGitHead(ctx, projectPath)
 
-	if useWorktree {
+	if effectiveUseWorktree {
 		if e.cfg.Worktrees == nil {
-			return "", "", "", nil, errors.New("session: worktree manager is required")
+			return "", "", "", false, nil, errors.New("session: worktree manager is required")
 		}
 		if baseRef == "" {
 			baseRef = "HEAD"
 		}
 		wtPath, wtErr := e.createWorktree(ctx, projectPath, sessionID, baseRef)
 		if wtErr != nil {
-			return "", "", "", nil, wtErr
+			return "", "", "", false, nil, wtErr
 		}
 		workDir = wtPath
 		worktreePath = wtPath
 	} else if leaseErr := e.cfg.Leases.Acquire(projectPath, sessionID); leaseErr != nil {
-		return "", "", "", nil, leaseErr
+		return "", "", "", false, nil, leaseErr
 	}
 
 	cleanup = func() {
-		if useWorktree {
+		if effectiveUseWorktree {
 			_ = e.removeWorktree(context.Background(), projectPath, sessionID)
 		} else {
 			e.cfg.Leases.Release(projectPath, sessionID)
 		}
 	}
-	return workDir, worktreePath, baseRef, cleanup, nil
+	return workDir, worktreePath, baseRef, effectiveUseWorktree, cleanup, nil
+}
+
+func hasGitHead(ctx context.Context, dir string) bool {
+	if strings.TrimSpace(dir) == "" {
+		return false
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	cmd := exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "--verify", "HEAD")
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	return cmd.Run() == nil
 }
 
 func generateSessionID() (string, error) {
