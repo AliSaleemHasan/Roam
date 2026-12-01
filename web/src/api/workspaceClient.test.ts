@@ -105,7 +105,6 @@ describe("workspace REST client helpers", () => {
         ],
         workspace_roots: ["/home/ash/code", "/tmp/work"],
         skills: [],
-        forges: [],
       }),
     );
 
@@ -151,8 +150,6 @@ describe("workspace REST client helpers", () => {
               name: "roam",
               path: "/home/ash/code/roam",
               vcs_type: "git",
-              forge_type: "github",
-              forge_remote: "AliSaleemHasan/roam",
               updated_at: 1732784400,
             },
           ],

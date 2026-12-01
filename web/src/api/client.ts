@@ -401,8 +401,6 @@ function parseProjectRecord(data: unknown): ProjectRecord {
   }
   const rootId = readOptionalString(data, "root_id");
   const vcsType = readOptionalString(data, "vcs_type");
-  const forgeType = readOptionalString(data, "forge_type");
-  const forgeRemote = readOptionalString(data, "forge_remote");
   const updatedAt = readOptionalNumber(data, "updated_at");
   return {
     id: readRequiredString(data, "id"),
@@ -410,8 +408,6 @@ function parseProjectRecord(data: unknown): ProjectRecord {
     path: readRequiredString(data, "path"),
     ...(rootId !== undefined ? { root_id: rootId } : {}),
     ...(vcsType !== undefined ? { vcs_type: vcsType } : {}),
-    ...(forgeType !== undefined ? { forge_type: forgeType } : {}),
-    ...(forgeRemote !== undefined ? { forge_remote: forgeRemote } : {}),
     ...(updatedAt !== undefined ? { updated_at: updatedAt } : {}),
   };
 }

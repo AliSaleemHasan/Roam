@@ -36,8 +36,6 @@ export interface ProjectRecord {
   readonly path: string;
   readonly root_id?: string;
   readonly vcs_type?: string;
-  readonly forge_type?: string;
-  readonly forge_remote?: string;
   readonly updated_at?: number;
 }
 
