@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -62,10 +64,11 @@ type projectJSON struct {
 }
 
 type createProjectRequest struct {
-	Name    string `json:"name"`
-	RootID  string `json:"root_id"`
-	Path    string `json:"path"`
-	InitGit bool   `json:"init_git"`
+	Name      string `json:"name"`
+	RootID    string `json:"root_id"`
+	Path      string `json:"path"`
+	InitGit   bool   `json:"init_git"`
+	CreateDir bool   `json:"create_dir,omitempty"`
 }
 
 type patchProjectRequest struct {
@@ -246,12 +249,39 @@ func (h *apiHandlers) createProject(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, err)
 		return
 	}
+	info, statErr := os.Stat(canonical)
+	switch {
+	case errors.Is(statErr, os.ErrNotExist):
+		if !req.CreateDir {
+			WriteProblem(
+				w,
+				http.StatusNotFound,
+				"DIRECTORY_NOT_FOUND",
+				http.StatusText(http.StatusNotFound),
+				fmt.Sprintf("Folder %q does not exist. Create it or choose an existing folder.", canonical),
+				requestIDFromRequest(r),
+			)
+			return
+		}
+		if err := os.MkdirAll(canonical, 0o755); err != nil {
+			writeAPIError(w, r, err)
+			return
+		}
+	case statErr != nil:
+		writeAPIError(w, r, statErr)
+		return
+	case !info.IsDir():
+		writeBadRequest(w, r, fmt.Sprintf("path %q is not a directory", canonical))
+		return
+	}
 	vcsType := ""
 	if req.InitGit {
 		if err := initGitRepository(r.Context(), canonical); err != nil {
 			writeAPIError(w, r, err)
 			return
 		}
+		vcsType = "git"
+	} else if _, err := os.Stat(filepath.Join(canonical, ".git")); err == nil {
 		vcsType = "git"
 	}
 	id, err := newResourceID("proj-")
