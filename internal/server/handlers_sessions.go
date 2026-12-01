@@ -423,7 +423,8 @@ func (h *apiHandlers) postSessionStop(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *apiHandlers) rejectUnprovidedModel(w http.ResponseWriter, r *http.Request, agentID, modelID string) bool {
-	models, configured := configuredModels(agentID, h.deps.Agents, h.deps.Providers)
+	snap := h.catalogSnapshot()
+	models, configured := configuredModels(agentID, snap.Agents, snap.Providers)
 	if !configured || slices.Contains(models, modelID) {
 		return false
 	}
