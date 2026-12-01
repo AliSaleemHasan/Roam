@@ -95,6 +95,12 @@ func (v *SecretVault) recordActive(secret string) {
 	v.mu.Unlock()
 }
 
+// ValidateEnvVarName reports whether name is a valid environment variable
+// identifier and does not resemble an inline secret.
+func ValidateEnvVarName(name string) bool {
+	return isValidEnvVarName(name) && !looksLikeInlineSecret(name)
+}
+
 func isValidEnvVarName(name string) bool {
 	return envVarNamePattern.MatchString(name)
 }

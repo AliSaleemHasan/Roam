@@ -134,7 +134,7 @@ func validateAgents(agents []AgentSpec) error {
 			}
 		}
 		for _, envName := range agent.EnvAllowlist {
-			if !isValidEnvVarName(envName) || looksLikeInlineSecret(envName) {
+			if !ValidateEnvVarName(envName) {
 				return fmt.Errorf("%s: agent %q: invalid env_allowlist entry (must be an environment variable name, not an inline secret or assignment)", agentsFileName, id)
 			}
 		}
@@ -163,7 +163,7 @@ func validateProviders(providers []ProviderSpec) error {
 			return fmt.Errorf("%s: provider %q: invalid base_url %q", providersFileName, id, provider.BaseURL)
 		}
 		if provider.APIKeyEnv != "" {
-			if !isValidEnvVarName(provider.APIKeyEnv) || looksLikeInlineSecret(provider.APIKeyEnv) {
+			if !ValidateEnvVarName(provider.APIKeyEnv) {
 				return fmt.Errorf("%s: provider %q: invalid api_key_env (must be an environment variable name, not an inline secret)", providersFileName, id)
 			}
 		}

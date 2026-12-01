@@ -15,29 +15,7 @@ import (
 var (
 	ErrProviderUnreachable = errors.New("provider unreachable")
 
-	providerIDPattern    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
-	providerEnvPattern   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-	inlineSecretPrefixes = []string{
-		"sk-",
-		"pk-",
-		"rk-",
-		"ghp_",
-		"gho_",
-		"ghu_",
-		"ghs_",
-		"ghr_",
-		"github_pat_",
-		"glpat-",
-		"xoxb-",
-		"xoxp-",
-		"xoxa-",
-		"xoxr-",
-		"aiza",
-		"akia",
-		"asia",
-		"bearer ",
-		"-----begin ",
-	}
+	providerIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 )
 
 type ConnectProviderRequest struct {
@@ -147,21 +125,11 @@ func validateConnectProviderRequest(req ConnectProviderRequest) string {
 		return "base_url must not include userinfo credentials"
 	}
 	if req.APIKeyEnv != "" {
-		if !providerEnvPattern.MatchString(req.APIKeyEnv) || looksLikeProviderInlineSecret(req.APIKeyEnv) {
+		if !config.ValidateEnvVarName(req.APIKeyEnv) {
 			return "api_key_env must be an environment variable name, not an inline secret or assignment"
 		}
 	}
 	return ""
-}
-
-func looksLikeProviderInlineSecret(val string) bool {
-	lower := strings.ToLower(strings.TrimSpace(val))
-	for _, prefix := range inlineSecretPrefixes {
-		if strings.HasPrefix(lower, prefix) {
-			return true
-		}
-	}
-	return false
 }
 
 func writeValidationError(w http.ResponseWriter, r *http.Request, detail string) {
