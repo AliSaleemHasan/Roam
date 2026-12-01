@@ -78,6 +78,7 @@ export interface CreateProjectRequest {
   readonly path?: string;
   readonly root_id?: string;
   readonly init_git?: boolean;
+  readonly create_dir?: boolean;
 }
 
 export type ProjectSummary = ProjectRecord;
