@@ -62,6 +62,7 @@ function findChromeBinary() {
 }
 
 function serveStaticDir(distDir, { spaFallback = false, apiHandler = null } = {}) {
+  const resolvedDist = path.resolve(distDir);
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
       const reqUrl = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -73,12 +74,19 @@ function serveStaticDir(distDir, { spaFallback = false, apiHandler = null } = {}
         return;
       }
 
-      let relPath = decodeURIComponent(reqUrl.pathname);
+      let relPath;
+      try {
+        relPath = decodeURIComponent(reqUrl.pathname);
+      } catch {
+        res.writeHead(400);
+        res.end("Bad Request");
+        return;
+      }
       if (relPath.endsWith("/")) {
         relPath += "index.html";
       }
-      let filePath = path.resolve(distDir, "." + relPath);
-      if (!filePath.startsWith(path.resolve(distDir))) {
+      let filePath = path.resolve(resolvedDist, "." + relPath);
+      if (filePath !== resolvedDist && !filePath.startsWith(resolvedDist + path.sep)) {
         res.writeHead(403);
         res.end("Forbidden");
         return;
