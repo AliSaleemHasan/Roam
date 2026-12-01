@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -19,12 +18,6 @@ const (
 	defaultProbeTimeout    = 500 * time.Millisecond
 	maxProbeBodyBytes      = 1 << 20
 )
-
-type ForgeStatus struct {
-	Name          string
-	Path          string
-	Authenticated bool
-}
 
 type knownAgentDef struct {
 	id       string
@@ -44,8 +37,6 @@ var knownAgents = []knownAgentDef{
 	{id: "opencode", binary: "opencode", protocol: config.ProtocolACP},
 	{id: "goose", binary: "goose", protocol: config.ProtocolACP},
 }
-
-var knownForges = []string{"gh", "glab", "tea"}
 
 type providerProbeTarget struct {
 	id      string
@@ -135,49 +126,4 @@ func probeProvider(
 		BaseURL: baseURL,
 		Models:  models,
 	}, true
-}
-
-func probeForge(
-	ctx context.Context,
-	lookPath func(string) (string, error),
-	authChecker func(context.Context, string) (bool, error),
-	timeout time.Duration,
-	cli string,
-) (ForgeStatus, bool) {
-	binPath, err := lookPath(cli)
-	if err != nil || strings.TrimSpace(binPath) == "" {
-		return ForgeStatus{}, false
-	}
-
-	probeCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	authed, err := authChecker(probeCtx, cli)
-	if err != nil {
-		authed = false
-	}
-
-	return ForgeStatus{
-		Name:          cli,
-		Path:          binPath,
-		Authenticated: authed,
-	}, true
-}
-
-func defaultForgeAuthChecker(ctx context.Context, cli string) (bool, error) {
-	var args []string
-	switch cli {
-	case "gh", "glab":
-		args = []string{"auth", "status"}
-	case "tea":
-		args = []string{"login", "list"}
-	default:
-		return false, nil
-	}
-
-	cmd := exec.CommandContext(ctx, cli, args...)
-	if err := cmd.Run(); err != nil {
-		return false, nil
-	}
-	return true, nil
 }

@@ -63,13 +63,11 @@ func TestDiscoveryCacheServesConcurrentReadsUnderOneMillisecondAndRescans(t *tes
 	writeSkillFile(t, filepath.Join(repo1, ".agents", "skills", "repo-skill", "SKILL.md"), "repo-skill", "Repo cached skill")
 
 	var lookPathCalls atomic.Int64
-	var forgeCalls atomic.Int64
 	var providerCalls atomic.Int64
 
 	var binsMu sync.RWMutex
 	fakeBins := map[string]string{
 		"claude": "/fake/bin/claude",
-		"gh":     "/fake/bin/gh",
 	}
 
 	ollamaSrv := newCountingModelsServer(t, []string{"qwen2.5-coder:32b"}, &providerCalls)
@@ -87,11 +85,7 @@ func TestDiscoveryCacheServesConcurrentReadsUnderOneMillisecondAndRescans(t *tes
 		},
 		OllamaBaseURL:   ollamaSrv.URL + "/v1",
 		LMStudioBaseURL: "http://127.0.0.1:1/v1",
-		ForgeAuthChecker: func(_ context.Context, cli string) (bool, error) {
-			forgeCalls.Add(1)
-			return cli == "gh", nil
-		},
-		ProbeTimeout: 100 * time.Millisecond,
+		ProbeTimeout:    100 * time.Millisecond,
 	})
 
 	registry := skill.NewSkillRegistry(skill.Options{GlobalDir: globalSkillDir})
@@ -117,9 +111,6 @@ func TestDiscoveryCacheServesConcurrentReadsUnderOneMillisecondAndRescans(t *tes
 	if len(initial.Providers) != 1 || initial.Providers[0].ID != "ollama" {
 		t.Fatalf("initial Providers = %+v, want [ollama]", initial.Providers)
 	}
-	if len(initial.Forges) != 1 || initial.Forges[0].Name != "gh" || !initial.Forges[0].Authenticated {
-		t.Fatalf("initial Forges = %+v, want authenticated gh", initial.Forges)
-	}
 	if len(initial.Repos) != 1 || initial.Repos[0].Name != "repo-one" {
 		t.Fatalf("initial Repos = %+v, want [repo-one]", initial.Repos)
 	}
@@ -134,7 +125,6 @@ func TestDiscoveryCacheServesConcurrentReadsUnderOneMillisecondAndRescans(t *tes
 	}
 
 	lookBefore := lookPathCalls.Load()
-	forgeBefore := forgeCalls.Load()
 	providerBefore := providerCalls.Load()
 
 	// Sequential latency check: cached reads must return in < 1ms without hitting scanner/disk/network.
@@ -167,11 +157,10 @@ func TestDiscoveryCacheServesConcurrentReadsUnderOneMillisecondAndRescans(t *tes
 	}
 	wg.Wait()
 
-	if lookPathCalls.Load() != lookBefore || forgeCalls.Load() != forgeBefore || providerCalls.Load() != providerBefore {
+	if lookPathCalls.Load() != lookBefore || providerCalls.Load() != providerBefore {
 		t.Fatalf(
-			"cached Snapshot() triggered scanner probes: lookPath %d->%d, forge %d->%d, provider %d->%d",
+			"cached Snapshot() triggered scanner probes: lookPath %d->%d, provider %d->%d",
 			lookBefore, lookPathCalls.Load(),
-			forgeBefore, forgeCalls.Load(),
 			providerBefore, providerCalls.Load(),
 		)
 	}
@@ -213,10 +202,7 @@ func TestDiscoveryCacheAutoRefreshesSkillsOnFileWriteWithDebounce(t *testing.T) 
 		},
 		OllamaBaseURL:   "http://127.0.0.1:1/v1",
 		LMStudioBaseURL: "http://127.0.0.1:1/v1",
-		ForgeAuthChecker: func(context.Context, string) (bool, error) {
-			return false, nil
-		},
-		ProbeTimeout: 50 * time.Millisecond,
+		ProbeTimeout:    50 * time.Millisecond,
 	})
 	registry := skill.NewSkillRegistry(skill.Options{GlobalDir: globalSkillDir})
 

@@ -17,13 +17,12 @@ import (
 const defaultMaxRepoDepth = 3
 
 type Options struct {
-	LookPath         func(file string) (string, error)
-	OllamaBaseURL    string
-	LMStudioBaseURL  string
-	ForgeAuthChecker func(ctx context.Context, cli string) (bool, error)
-	HTTPClient       *http.Client
-	ProbeTimeout     time.Duration
-	MaxRepoDepth     int
+	LookPath        func(file string) (string, error)
+	OllamaBaseURL   string
+	LMStudioBaseURL string
+	HTTPClient      *http.Client
+	ProbeTimeout    time.Duration
+	MaxRepoDepth    int
 }
 
 type Repo struct {
@@ -34,18 +33,16 @@ type Repo struct {
 type Result struct {
 	Agents    []config.AgentSpec
 	Providers []config.ProviderSpec
-	Forges    []ForgeStatus
 	Repos     []Repo
 }
 
 type Scanner struct {
-	lookPath         func(string) (string, error)
-	ollamaBaseURL    string
-	lmStudioBaseURL  string
-	forgeAuthChecker func(context.Context, string) (bool, error)
-	httpClient       *http.Client
-	probeTimeout     time.Duration
-	maxRepoDepth     int
+	lookPath        func(string) (string, error)
+	ollamaBaseURL   string
+	lmStudioBaseURL string
+	httpClient      *http.Client
+	probeTimeout    time.Duration
+	maxRepoDepth    int
 }
 
 func NewScanner(opts Options) *Scanner {
@@ -64,11 +61,6 @@ func NewScanner(opts Options) *Scanner {
 		lmStudioURL = defaultLMStudioBaseURL
 	}
 
-	authChecker := opts.ForgeAuthChecker
-	if authChecker == nil {
-		authChecker = defaultForgeAuthChecker
-	}
-
 	timeout := opts.ProbeTimeout
 	if timeout <= 0 {
 		timeout = defaultProbeTimeout
@@ -85,13 +77,12 @@ func NewScanner(opts Options) *Scanner {
 	}
 
 	return &Scanner{
-		lookPath:         lookPath,
-		ollamaBaseURL:    ollamaURL,
-		lmStudioBaseURL:  lmStudioURL,
-		forgeAuthChecker: authChecker,
-		httpClient:       client,
-		probeTimeout:     timeout,
-		maxRepoDepth:     maxDepth,
+		lookPath:        lookPath,
+		ollamaBaseURL:   ollamaURL,
+		lmStudioBaseURL: lmStudioURL,
+		httpClient:      client,
+		probeTimeout:    timeout,
+		maxRepoDepth:    maxDepth,
 	}
 }
 
@@ -108,9 +99,6 @@ func (s *Scanner) Scan(ctx context.Context, workspaceRoots []string) (Result, er
 	providerSlots := make([]config.ProviderSpec, len(providerTargets))
 	providerFound := make([]bool, len(providerTargets))
 
-	forgeSlots := make([]ForgeStatus, len(knownForges))
-	forgeFound := make([]bool, len(knownForges))
-
 	var wg sync.WaitGroup
 
 	for i, target := range providerTargets {
@@ -122,17 +110,6 @@ func (s *Scanner) Scan(ctx context.Context, workspaceRoots []string) (Result, er
 				providerFound[idx] = true
 			}
 		}(i, target)
-	}
-
-	for i, cli := range knownForges {
-		wg.Add(1)
-		go func(idx int, name string) {
-			defer wg.Done()
-			if status, ok := probeForge(ctx, s.lookPath, s.forgeAuthChecker, s.probeTimeout, name); ok {
-				forgeSlots[idx] = status
-				forgeFound[idx] = true
-			}
-		}(i, cli)
 	}
 
 	agents := scanAgents(s.lookPath)
@@ -161,17 +138,9 @@ func (s *Scanner) Scan(ctx context.Context, workspaceRoots []string) (Result, er
 		}
 	}
 
-	forges := make([]ForgeStatus, 0, len(knownForges))
-	for i, ok := range forgeFound {
-		if ok {
-			forges = append(forges, forgeSlots[i])
-		}
-	}
-
 	return Result{
 		Agents:    agents,
 		Providers: providers,
-		Forges:    forges,
 		Repos:     repos,
 	}, nil
 }

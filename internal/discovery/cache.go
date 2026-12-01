@@ -24,7 +24,6 @@ type CacheOptions struct {
 type Snapshot struct {
 	Agents    []config.AgentSpec    `json:"agents"`
 	Providers []config.ProviderSpec `json:"providers"`
-	Forges    []ForgeStatus         `json:"forges"`
 	Repos     []Repo                `json:"repos"`
 	Skills    []skill.Skill         `json:"skills"`
 	UpdatedAt time.Time             `json:"updated_at"`
@@ -115,7 +114,6 @@ func (c *DiscoveryCache) Rescan(ctx context.Context) error {
 	next := Snapshot{
 		Agents:    result.Agents,
 		Providers: result.Providers,
-		Forges:    result.Forges,
 		Repos:     result.Repos,
 		Skills:    skills,
 		UpdatedAt: time.Now().UTC(),
@@ -189,7 +187,6 @@ func cloneSnapshot(s Snapshot) Snapshot {
 	return Snapshot{
 		Agents:    agents,
 		Providers: providers,
-		Forges:    slices.Clone(s.Forges),
 		Repos:     slices.Clone(s.Repos),
 		Skills:    slices.Clone(s.Skills),
 		UpdatedAt: s.UpdatedAt,

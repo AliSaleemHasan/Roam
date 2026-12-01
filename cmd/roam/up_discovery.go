@@ -31,9 +31,6 @@ type startupCatalogScanner interface {
 func defaultStartupScanner() startupCatalogScanner {
 	return discovery.NewScanner(discovery.Options{
 		ProbeTimeout: startupDiscoveryProbeTimeout,
-		ForgeAuthChecker: func(context.Context, string) (bool, error) {
-			return false, nil
-		},
 	})
 }
 
@@ -181,7 +178,7 @@ func (c *catalogController) Rescan(ctx context.Context) error {
 		}
 	}
 
-	c.applyBundle(merged, discovered.Forges)
+	c.applyBundle(merged)
 	return nil
 }
 
@@ -217,22 +214,17 @@ func (c *catalogController) ConnectProvider(ctx context.Context, req server.Conn
 		return config.ProviderSpec{}, fmt.Errorf("persist providers.yaml: %w", err)
 	}
 
-	c.applyBundle(bundle, nil)
+	c.applyBundle(bundle)
 	return spec, nil
 }
 
-func (c *catalogController) applyBundle(bundle config.Bundle, forges []discovery.ForgeStatus) {
+func (c *catalogController) applyBundle(bundle config.Bundle) {
 	if c.catalog != nil {
 		prev := c.catalog.Snapshot()
-		nextForges := prev.Forges
-		if forges != nil {
-			nextForges = forges
-		}
 		c.catalog.Update(server.CatalogSnapshot{
 			Agents:    bundle.Agents,
 			Providers: bundle.Providers,
 			Skills:    prev.Skills,
-			Forges:    nextForges,
 		})
 	}
 	if c.engine != nil {
