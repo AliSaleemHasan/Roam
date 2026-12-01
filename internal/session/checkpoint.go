@@ -47,9 +47,13 @@ func (e *SessionEngine) saveFailureCheckpoint(ctx context.Context, ms *managedSe
 	if workDir == "" {
 		workDir = ms.projectPath
 	}
-	snap, err := vcs.CaptureSnapshot(ctx, workDir, 0)
-	if err != nil {
-		return err
+	var snap vcs.Snapshot
+	if hasGitHead(ctx, workDir) {
+		var err error
+		snap, err = vcs.CaptureSnapshot(ctx, workDir, 0)
+		if err != nil {
+			return err
+		}
 	}
 
 	manifest := snap.UntrackedManifest
