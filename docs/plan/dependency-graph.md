@@ -1,5 +1,6 @@
 ```mermaid
 flowchart LR
-  issue-075["issue-075: ACP args, timeout & MergeBundle backfill"] --> issue-076["issue-076: roam up realistic ACP scan budget"]
-  issue-076 --> issue-077["issue-077: Real-daemon browser UI E2E & populated selects"]
+  issue-078["issue-078: Grok models discovery & PTY --model"] --> issue-081["issue-081: ProjectsPanel UX, PWA build & real browser E2E"]
+  issue-079["issue-079: Missing project folder check & create_dir"] --> issue-081
+  issue-080["issue-080: Optional VCS in SessionEngine & checkpoints"] --> issue-081
 ```
