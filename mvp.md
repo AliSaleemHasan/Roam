@@ -1,19 +1,20 @@
 # MVP Plan, Architecture & $0 Strategy
 
 ## 1. The Product Vision (1 Sentence)
-> A local-first, zero-rules **Bridge** (single Go binary + embedded mobile PWA + public docs website) that links **any** LLM/coding agent with **any** VCS/Git forge and your local codebases — letting you continue any kind of development work from your phone over Tailscale, effortlessly and privately.
+> A local-first, **voice-first** bridge (single Go binary + embedded mobile PWA + public docs website) that lets you talk to and steer **any** local coding agent or LLM on your computer from your phone over Tailscale — effortlessly, privately, and with zero custom per-service integrations.
 
-*(This is **not** a mobile IDE/file-tree editor and imposes **no predefined workflows or rules**. It is the fastest, cleanest link between your phone, your models, and your local codebases.)*
+*(This is **not** a mobile IDE/file-tree editor, **not** a GitHub/GitLab client, and imposes **no predefined workflows or rules**. External services like GitHub, GitLab, Slack, Telegram, Jira, or databases belong to the agents and models via **MCP** — Roam stays a fast, focused voice-and-text bridge between your phone, your local agents/models, and your local codebases.)*
 
 ---
 
-## 2. Open-Ended Work (No Defined Rules)
+## 2. Voice-First, Open-Ended Work (MCP-First Boundary)
 
-Instead of hardcoding fixed workflows, risk rules, or rigid modes, the daemon acts as a **direct bridge + composable local MCP/Tool host** connecting your phone to whichever model/agent and codebase you pick:
-- Talk or type freely to any connected model/agent (`claude`, `codex`, `agy`, `grok`, `t3code`, `ollama`, etc.) across any local repo or Git forge.
-- The model dynamically uses exposed `VCS`, `Forge`, `Skill`, and `UI Block` tools to do *whatever* you ask—summarize a PR, display a focused file blob or diff on your phone, debug an issue, scaffold a new repo, run a skill, or push changes.
-- Any permission prompt requested by the agent itself is relayed live to your phone for 1-tap Allow/Deny.
-- Work across multiple local projects and parallel sessions simultaneously.
+Instead of hardcoding fixed workflows, custom Git forge drivers, or chat-channel adapters, Roam stays focused on one job:
+- **Voice-First Control ($0, Same Connected Model):** Speak naturally from your phone directly over your local connection to the **same model/agent you already chose and connected with** — zero paid third-party speech-to-text or voice APIs. Audio-capable models receive native audio pass-through directly; text-only agents use free on-device phone dictation (Web Speech / OS dictation) or optional free local offline Whisper STT.
+- **Exact Model Lists, Zero Per-Agent Hacks:** Automatically discover local OpenAI-compatible servers (`GET /v1/models`) and installed ACP agents' real `availableModels` on `roam up`, showing each agent's **exact** model list in the phone UI (never a fake `"default"` placeholder).
+- **External Integrations via MCP:** Agents and models already connect to GitHub, GitLab, Slack, Telegram, Linear, etc. through MCP servers. Roam passes configured `MCPServers` straight through to ACP agents and exposes only local workspace/UI capabilities — no custom Forge or Channel layers inside Roam.
+- **Native Permission Relay:** Any permission prompt requested by an agent is relayed live to your phone for 1-tap Allow/Deny.
+- **Parallel Local Projects:** Work across multiple local projects and concurrent sessions simultaneously.
 
 ---
 
@@ -22,59 +23,55 @@ Instead of hardcoding fixed workflows, risk rules, or rigid modes, the daemon ac
 ### 1. Fault Tolerance & Resumable Execution (Checkpoint / Resume)
 If a model runs out of tokens, hits a rate limit, loses network, or crashes mid-task, the session **resumes from where it stopped — never from scratch**:
 - **Durable Event & Checkpoint Ledger (SQLite WAL):** Every prompt, tool call, agent output chunk, approval decision, and git commit/patch checkpoint is persisted incrementally in SQLite.
-- **Worktree State Preservation:** Because each session runs in its own `git worktree`, all partial file edits survive crashes intact.
+- **Optional Local Worktree Isolation:** Each session can run in its own local `git worktree` (toggleable with `--worktree=false`) so partial edits survive crashes intact.
 - **Native Resume + Cross-Model Handoff:**
-  - *Same-agent resume:* Captures native agent session IDs (ACP session restore / CLI `--resume` flags) when available.
-  - *Cross-provider fallback:* If Provider A runs out of tokens, you can switch the paused session to Provider B (e.g., Claude → Codex or Ollama) and resume with an automatically compiled **checkpoint brief** (original goal + completed steps + current `git diff` + last error).
+  - *Same-agent resume:* Captures native agent session IDs (ACP session restore) when available.
+  - *Cross-provider fallback:* Switch a paused session to another agent/model and resume with an automatically compiled **checkpoint brief** (original goal + completed steps + current local `git diff` + last error).
 
-### 2. Customizability (Agents, Connections, VCS, Models & Skills)
-Everything plugs into small Go interfaces backed by declarative local config files:
+### 2. Minimal, Protocol-Driven Extensibility (No Per-Tool Glue)
+Everything plugs into a tiny set of universal protocols backed by declarative local YAML files:
 - **`AgentProvider` (3 Universal Protocols):**
-  1. **ACP Adapter (`github.com/coder/acp-go-sdk`):** JSON-RPC 2.0 over `stdio` for structured tool calls, session resume, and permission callbacks (Claude Code, Codex, Gemini CLI, OpenCode, Goose).
-  2. **CLI / PTY Template Adapter (`creack/pty` + `os/exec`):** Wraps *any* local CLI agent (`agy`, `grok`, `t3code`, `aider`, custom scripts) via a ~5–10 line `agents.yaml` entry — zero Go code changes.
-  3. **OpenAI-Compatible HTTP Adapter:** One standard `net/http` client covers **Ollama**, **LM Studio**, **llama.cpp**, **Groq**, **OpenRouter**, **LiteLLM**, **Gemini**, and **OpenAI** via `providers.yaml` (`baseUrl`, `apiKeyEnv`, `models`).
-- **`VCS` (Local Version Control):** `Status()`, `Diff()`, `WorktreeCreate/Remove()`, `Commit()`, `Push()`, `Revert()`. Implemented with `git` CLI first; extensible to `jj` (Jujutsu) and `hg`.
-- **`Forge` (Remote Git Hosts):** Thin 6-method interface (`ListPRs`, `GetPR`, `Diff`, `Comment`, `Checks`, `Merge`) backed by **`github.com/drone/go-scm`** (GitHub, GitLab, Bitbucket, Gitea/Forgejo, Gogs) plus optional zero-token local CLI drivers (`gh`, `glab`, `tea`).
-- **Skill Registry & Manager:** Auto-discovers local skills/commands across projects and `~/.agents/skills`, lets users add/enable/inspect skills, and triggers them by tap or voice.
-- **Pluggable `Channel` Interface (Post-v0.1):** Embedded PWA is the primary UI; optional notification/kickoff adapters (e.g., Telegram via long-polling) can plug in later without changing core logic.
+  1. **ACP Adapter (JSON-RPC 2.0 over `stdio`):** Structured tool calls, native `availableModels` discovery, `session/set_model`, session resume, MCP server pass-through, and permission callbacks for any ACP-compatible agent (`claude`, `codex`, `gemini`, `agy`, `cursor`, `opencode`, `goose`, etc.).
+  2. **CLI / PTY Adapter (`creack/pty` + `os/exec`):** Wraps any terminal-only CLI agent via `agents.yaml` with zero Go code changes.
+  3. **OpenAI-Compatible HTTP Adapter:** One standard `net/http` client covers **Ollama**, **LM Studio**, **llama.cpp**, **vLLM**, **OpenRouter**, **LiteLLM**, **Gemini**, and **OpenAI** via `providers.yaml` (`base_url`, `api_key_env`, `models`).
+- **Local `VCS` (Optional Local Git Only):** Local `git` status, on-demand diff hunks for the phone diff drawer, and optional worktree isolation. No remote GitHub/GitLab/Bitbucket API drivers inside Roam.
+- **Skill Registry:** Auto-discovers local skills/commands across projects and `.agents/skills`.
+- **Voice Pipeline ($0, No External Voice Services):** Sends voice directly over the local connection to the same selected model/agent (native audio pass-through when the connected model supports audio; free on-device phone dictation or optional local offline Whisper when text-only). Never requires a paid third-party speech-to-text or voice service.
 
 ### 3. Security (Strict Owner-Only Tailscale Lock)
-No one outside your private Tailscale identity can ever reach or control your machine (detailed in [connection_note_phast_one.md](file:///home/ash/ash/The%20ideas%20that%20I%20want%20to%20make/most_important/connection_note_phast_one.md)):
-1. **Zero Public Exposure:** Bind *only* to embedded `tsnet` (never `0.0.0.0` public internet); Tailscale Funnel disabled.
+No one outside your private Tailscale identity can ever reach or control your machine:
+1. **Zero Public Exposure:** Bind *only* to embedded `tsnet` (never public internet); Tailscale Funnel disabled.
 2. **Owner-Only `WhoIs` Lock:** Every HTTP/WebSocket request verifies `lc.WhoIs(r.Context(), r.RemoteAddr)` and rejects shared/tagged nodes or any user other than the owner (`403 Forbidden`).
-3. **One-Time QR Pairing + Device Sessions:** 5-minute 32-byte one-time pairing token (SHA-256 hashed in SQLite), burned on scan, issuing an `HttpOnly; Secure; SameSite=Strict` cookie + WebSocket `Origin` check + instant CLI revocation (`./daemon devices revoke <id>`).
-4. **Host & Secret Isolation:**
-   - **Local-Only Config:** `agents.yaml` / `providers.yaml` cannot be modified from the remote phone UI.
-   - **Secret Isolation:** API keys live in OS keychain or env vars only — never sent to the browser or written to logs.
-   - **Native Permission Relay:** Any permission prompt requested by the agent itself is forwarded live to your phone for 1-tap Allow/Deny (no hardcoded workflow rules imposed by the bridge).
+3. **One-Time QR Pairing + Device Sessions:** 5-minute 32-byte one-time pairing token (SHA-256 hashed in SQLite), burned on scan, issuing an `HttpOnly; Secure; SameSite=Strict` cookie + WebSocket `Origin` check + instant CLI revocation (`roam devices revoke <id>`).
+4. **Secret Isolation:** API keys live in OS keychain or environment variables only — never stored inline in YAML, sent to the browser, or written to logs.
 
-### 4. Zero-Pain Ease of Use (One-Command Setup)
+### 4. Zero-Pain Ease of Use (One-Command Setup for Non-Technical Users)
 No Docker, no PostgreSQL, no port forwarding, no manual YAML editing just to get started:
-- **One Command on Laptop:** Run `./daemon up` (single compiled Go binary).
-- **Auto-Discovery on First Run:** Automatically detects:
-  - Installed CLI coding agents on `$PATH` (`claude`, `codex`, `agy`, `grok`, `aider`, `opencode`, etc.)
-  - Running local LLM servers (`Ollama` on `:11434`, `LM Studio` on `:1234`, `llama.cpp`)
-  - Already-authenticated Git CLIs (`gh`, `glab`, `tea`) and local Git repos inside chosen workspace folders
-- **Simple Guided Additions:** Interactive CLI (`./daemon provider add`, `./daemon agent add`) tests the connection and saves clean config automatically.
+- **One Command on Computer:** Run `roam up` (single compiled Go binary).
+- **Auto-Discovery & YAML Sync on Every `roam up`:** Automatically detects:
+  - Running local LLM servers (`Ollama` on `:11434`, `LM Studio` on `:1234`) and their exact `/v1/models` lists
+  - Installed CLI coding agents on `$PATH`, querying real `availableModels` generically via ACP where supported
+  - Merges into `agents.yaml` and `providers.yaml` without overwriting manual user overrides
+- **Guided Phone Fallback:** If nothing is running yet or a server is on a custom port, the phone UI provides one-tap **"Scan again"** and quick presets (Ollama, LM Studio, Custom URL) with live reload — no restart or YAML editing required.
 - **Phone Connection:** Tailscale on phone + scan terminal QR code → embedded HTTPS PWA opens immediately.
 
 ### 5. Performance (Fast Backend & Fast Frontend)
 - **Backend (Go):**
-  - Single native binary with low memory footprint and true goroutine concurrency for parallel projects/sessions.
-  - Embedded **SQLite (`modernc.org/sqlite`, zero CGO) in WAL mode** with indexed session/event queries and `busy_timeout`.
-  - **Chunked, backpressure-safe WebSocket streaming** with ring buffers and `last_event_id` incremental catch-up (reconnecting on flaky mobile 5G never re-downloads full logs).
-  - **On-demand diff & blob streaming** — fetches only the specific file blob or hunk requested by the model instead of loading full repos.
+  - Single native binary (`CGO_ENABLED=0`) with true goroutine concurrency for parallel projects/sessions.
+  - Embedded **SQLite (`modernc.org/sqlite`) in WAL mode** with indexed queries and `busy_timeout`.
+  - **Chunked, backpressure-safe WebSocket streaming** with ring buffers and `last_event_id` incremental catch-up.
+  - **On-demand diff streaming** — fetches only requested file diffs instead of full repos.
 - **Frontend (Embedded PWA — React + TypeScript + Vite + Tailwind):**
   - Pre-compressed static assets (`//go:embed`, Brotli/Gzip) served over local WireGuard latency.
-  - Dynamic rich block renderer (text, focused code blobs, diffs, live logs, 1-tap native Allow/Deny prompts), virtualized streams, and optimistic UI — never rendering full file trees or cramped raw terminals.
+  - Structured rich block renderer (text, code blobs, diffs, live logs, 1-tap Allow/Deny prompts) and voice input bar — never rendering full file trees or cramped raw terminals.
 
 ---
 
 ## 4. Why Embedded SQLite Instead of PostgreSQL + River for MVP
 
-- **Zero-Friction Adoption:** Pure-Go SQLite (`modernc.org/sqlite`) compiles into **one single binary** (`./daemon up`) — no database server, Docker, or Redis required.
+- **Zero-Friction Adoption:** Pure-Go SQLite (`modernc.org/sqlite`) compiles into **one single binary** (`roam up`) — no database server, Docker, or Redis required.
 - **Fast Local Concurrency:** Go goroutines + channels + SQLite WAL tables handle multiple concurrent local agent sessions, checkpoints, and audit trails cleanly.
-- **Clean Upgrade Path:** Persistence sits behind a small Go `Store` interface (`Projects`, `Sessions`, `Events`, `Checkpoints`, `Devices`, `Approvals`) so PostgreSQL + River can be swapped in later for multi-user/cloud deployments without changing business logic.
+- **Clean Upgrade Path:** Persistence sits behind a small Go `Store` interface so external databases can be swapped in later if ever needed.
 - **$0 Instant Tests:** `:memory:` SQLite and `t.TempDir()` make `go test` run in milliseconds.
 
 ---
@@ -82,19 +79,20 @@ No Docker, no PostgreSQL, no port forwarding, no manual YAML editing just to get
 ## 5. Monorepo Layout (App + Public Website)
 
 ```text
-<project-name>/
-├── cmd/daemon/          # Single Go binary CLI (up | provider | agent | skill | devices)
+roam/
+├── cmd/roam/            # Single Go binary CLI (up | init | provider | agent | devices)
 ├── internal/
-│   ├── agent/           # AgentProvider interface: ACP + PTY/YAML + OpenAI-compat
-│   ├── vcs/             # Local git + worktree lifecycle manager
-│   ├── forge/           # Forge interface: drone/go-scm + gh/glab/tea CLI drivers
+│   ├── agent/           # AgentProvider interface: ACP + PTY + OpenAI-compat
+│   ├── vcs/             # Local git diff & optional worktree lifecycle manager
+│   ├── mcp/             # Local MCP tool registry for OpenAI-compat loop (workspace/UI tools only)
 │   ├── session/         # Concurrent session runner, checkpoints/resume, approval gate
-│   ├── skill/           # Local skill discovery & execution
-│   ├── voice/           # Native audio pass-through + optional local OpenAI-compat STT (no hardcoded vendor)
+│   ├── skill/           # Local skill discovery
+│   ├── discovery/       # Local model server (/v1/models) & PATH/ACP agent discovery
 │   ├── store/           # SQLite (WAL) behind Store interface
-│   ├── config/          # Auto-discovery + declarative YAML + keychain secret lookup
-│   └── server/          # chi HTTP + WebSockets + tsnet (WhoIs + QR pairing)
-├── web/                 # Embedded Mobile-First PWA (compiled & embedded via //go:embed)
+│   ├── config/          # Declarative YAML + keychain/env secret lookup
+│   ├── transport/       # Embedded tsnet + --lan dev transport
+│   └── server/          # chi HTTP + WebSockets + live capabilities
+├── web/                 # Embedded Mobile-First PWA (voice-first UI, //go:embed)
 └── site/                # Public Project Website & Docs (GitHub/Cloudflare Pages)
 ```
 
@@ -102,21 +100,21 @@ No Docker, no PostgreSQL, no port forwarding, no manual YAML editing just to get
 
 ## 6. MVP Rollout Scope
 
-### v0.1 — Core Single Binary + Embedded Mobile PWA + Public Website
+### v0.1 — Voice-First Single Binary + Embedded Mobile PWA + Public Website
 1. **Daemon Core & Zero-Trust Security:** `chi` + `coder/websocket` + SQLite WAL + `tsnet` HTTPS + `WhoIs` owner lock + 5-min 1-time QR pairing + `--lan` dev fallback.
-2. **One-Command Auto-Discovery:** `./daemon up` scans `$PATH` agents, Ollama/LM Studio, `gh`/`glab`, and local repos automatically.
-3. **Fault-Tolerant Multi-Session Engine:** Concurrent sessions across multiple local projects with optional `git worktree` isolation, SQLite checkpoints, native resume, and **cross-model handoff** on token limits or crashes.
-4. **Universal Bridge & Built-In MCP Tools:** ACP + PTY/YAML + OpenAI-compat adapters, `VCS` + `Forge` (`drone/go-scm` + `gh`/`glab`/`tea`), local skill discovery, and native permission prompt relay — zero predefined workflow rules.
-5. **Fast Mobile PWA (`web/` — React + TS + Vite + Tailwind):** Multi-project session switcher, zero-config voice (same-model native audio + phone Web Speech API / OS dictation fallback), dynamic rich block renderer (text, code blobs, diffs, live logs, 1-tap Allow/Deny, 1-tap Resume/Switch Model).
-6. **Public Project Website (`site/`):** Clean landing page, 1-command install guide, security model, and custom YAML docs.
+2. **Automatic Discovery & Live Setup:** `roam up` auto-discovers local OpenAI-compatible servers and installed agents with their real model lists, syncs `agents.yaml` / `providers.yaml`, and supports one-tap rescan and preset connection from the phone UI.
+3. **Fault-Tolerant Multi-Session Engine:** Concurrent sessions across local projects with optional `git worktree` isolation, SQLite checkpoints, native resume, and cross-model handoff.
+4. **Lean Protocol Bridge (No Custom Forges/Channels):** ACP (with `MCPServers` pass-through and exact model selection) + PTY + OpenAI-compat adapters, local `git` diff viewer, local skill discovery, and native permission prompt relay.
+5. **Voice-First Mobile PWA (`web/`):** Push-to-talk / continuous voice input bar (native audio pass-through + phone Web Speech / OS dictation), exact Agent & Model dropdowns, dynamic rich block renderer, 1-tap Allow/Deny, and 1-tap Resume/Switch Model.
+6. **Public Project Website (`site/`):** Clean landing page, cross-platform install guide, security model, and configuration docs.
 
-### v0.2 — Native Mobile Companion, Optional Local Voice & Channels
-- **1-Command Local Whisper (`./daemon voice setup`):** Optional auto-installer that detects OS/CPU, downloads a prebuilt `whisper.cpp` binary + quantized model (SHA-256 verified) with repo-symbol prompting for high-accuracy offline transcription on text-only CLIs — zero manual compiling or YAML config.
-- **Expo / React Native** app adding Face ID / Touch ID gated merges, native push notifications, and offline voice command queueing.
-- Optional **Telegram Channel Adapter** (long-polling, no public server) for push alerts & deep-link handoffs.
+### v0.2 — Dedicated Voice-Command Experience & Local Offline STT
+- **Hands-Free Voice Command Mode:** Continuous listen / wake-to-talk session steering, spoken status summaries (TTS), and voice-confirmed permission prompts ("allow" / "deny").
+- **1-Command Local Whisper (`roam voice setup`):** Optional auto-installer downloading a prebuilt `whisper.cpp` binary + quantized model (SHA-256 verified) with repo-symbol prompting for accurate offline transcription on text-only agents.
+- **Native Mobile Companion (Expo / React Native):** Background audio capture, offline voice command queueing, and native push alerts.
 
 ### Post-MVP (`ROADMAP.md`)
-- Audio PR Briefings ("Commute Mode" TTS), localhost dev-server preview proxy, `jj`/`hg` VCS drivers, and PostgreSQL + River multi-user/cloud mode.
+- Commute-mode audio briefings (TTS), localhost dev-server preview proxy, and `jj`/`hg` local VCS drivers.
 
 ---
 
@@ -124,19 +122,10 @@ No Docker, no PostgreSQL, no port forwarding, no manual YAML editing just to get
 
 | Layer | Free Testing Strategy |
 | :--- | :--- |
-| **CLI / ACP Agents** | Live testing with `agy`, `grok`, `claude`/`codex` ACP adapters + deterministic `testdata/fake-agent` (including simulated mid-run crash & token-limit tests for checkpoint/resume) in CI. |
-| **Local LLMs** | **Ollama** (`http://localhost:11434/v1`) with lightweight models (`qwen2.5-coder:3b`, `llama3.2:3b`). |
-| **Cloud APIs (No Card)** | **Google AI Studio Free Tier**, **OpenRouter `:free`** models, or any OpenAI-compatible endpoint you already use. |
+| **CLI / ACP Agents** | Live testing with local ACP/PTY agents + deterministic `testdata/fake-agent` (including ACP `availableModels`, `session/set_model`, mid-run crash, and token-limit tests) in CI. |
+| **Local LLMs** | **Ollama** (`http://localhost:11434/v1`) or **LM Studio** (`http://localhost:1234/v1`) with lightweight local models. |
+| **Cloud APIs (Optional, No Card)** | Free-tier OpenAI-compatible endpoints (e.g., Google AI Studio, OpenRouter `:free`). |
 | **Unit / CI API Tests** | Go `net/http/httptest` + recorded fixtures + `:memory:` SQLite. |
-| **VCS & Git Forges** | Local `git` + worktrees in `t.TempDir()`, local **Forgejo/Gitea** via Docker Compose for E2E PR/merge tests, plus free GitHub/GitLab/Bitbucket repos. |
+| **Local VCS** | Local `git` + worktrees in `t.TempDir()`. |
 | **Networking** | **Tailscale Free Personal Plan** via `tsnet` + `--lan` fallback. |
 | **Website & Mobile** | Embedded PWA in any phone browser (v0.1), static `site/` on GitHub/Cloudflare Pages ($0). |
-
----
-
-## 8. Estimated Timeline
-
-- **Week 1 — Go Core, Security & Auto-Discovery:** `chi` HTTP/WS server, SQLite WAL `Store`, `tsnet` + `WhoIs` + QR pairing, first-run auto-discovery CLI (`./daemon up`).
-- **Week 2 — Fault-Tolerant Session Engine & Universal Adapters:** `AgentProvider` (ACP + PTY/YAML + OpenAI-compat), optional `git worktree` isolation, checkpoints + native resume + cross-model handoff, built-in MCP tool bridge & skill discovery.
-- **Week 3 — Multi-Forge, Fast Embedded PWA & Public Website (v0.1 Launch):** `VCS` + `Forge` (`drone/go-scm` + `gh`/`glab`), voice pass-through, React/TS/Vite/Tailwind embedded PWA (`web/`) with dynamic rich block rendering, and static docs site (`site/`).
-- **Week 4 — Polish & v0.2 Prep:** End-to-end fault-tolerance & security verification, single-binary releases, and 60-second launch demo.

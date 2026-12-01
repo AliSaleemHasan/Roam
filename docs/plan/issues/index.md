@@ -1,22 +1,22 @@
 # Issue index
 
 Project: Roam
-Issues: 64  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062
+Issues: 74  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065
 
 ## Layers
 
 | layer | issues |
 |---|---|
-| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062 |
-| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-063, issue-064 |
-| 2 | issue-003, issue-006, issue-008, issue-011, issue-029, issue-036, issue-053, issue-059 |
-| 3 | issue-004, issue-007, issue-009, issue-012, issue-030, issue-037 |
-| 4 | issue-005, issue-010, issue-013, issue-031 |
-| 5 | issue-014, issue-015, issue-032 |
-| 6 | issue-016, issue-017, issue-033 |
-| 7 | issue-018, issue-026 |
-| 8 | issue-019, issue-021 |
-| 9 | issue-020, issue-022 |
+| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065 |
+| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-063, issue-064, issue-066 |
+| 2 | issue-003, issue-006, issue-008, issue-011, issue-029, issue-036, issue-053, issue-059, issue-067 |
+| 3 | issue-004, issue-007, issue-009, issue-012, issue-030, issue-037, issue-068 |
+| 4 | issue-005, issue-010, issue-013, issue-031, issue-069 |
+| 5 | issue-014, issue-015, issue-032, issue-070 |
+| 6 | issue-016, issue-017, issue-033, issue-071 |
+| 7 | issue-018, issue-026, issue-072 |
+| 8 | issue-019, issue-021, issue-073 |
+| 9 | issue-020, issue-022, issue-074 |
 | 10 | issue-023, issue-038 |
 | 11 | issue-024 |
 | 12 | issue-025 |
@@ -99,6 +99,16 @@ flowchart TB
   issue-057 --> issue-059
   issue-062 --> issue-063
   issue-062 --> issue-064
+  issue-065 --> issue-066
+  issue-066 --> issue-067
+  issue-067 --> issue-068
+  issue-068 --> issue-069
+  issue-068 --> issue-070
+  issue-069 --> issue-070
+  issue-070 --> issue-071
+  issue-071 --> issue-072
+  issue-072 --> issue-073
+  issue-073 --> issue-074
 ```
 
 ## Issues
@@ -169,3 +179,13 @@ flowchart TB
 | issue-062 | — | `issue/issue-062` | Expose the models each configured agent provides | api | — | [issue-062.md](./issue-062.md) |
 | issue-063 | — | `issue/issue-063` | Reject a session model the agent does not provide | api | issue-062 | [issue-063.md](./issue-063.md) |
 | issue-064 | — | `issue/issue-064` | Pick the session agent and model from dropdowns | ui | issue-062 | [issue-064.md](./issue-064.md) |
+| issue-065 | — | `issue/issue-065` | Probe exact ACP agent models and refresh discovered model lists | data | — | [issue-065.md](./issue-065.md) |
+| issue-066 | issue-065 | `issue/issue-065` | Auto-discover, persist YAML, and wire catalog on roam up | api | issue-065 | [issue-066.md](./issue-066.md) |
+| issue-067 | — | `issue/issue-067` | Support live catalog and provider reload in server and engine | api | issue-066 | [issue-067.md](./issue-067.md) |
+| issue-068 | issue-067 | `issue/issue-067` | Add POST /api/v1/capabilities/rescan and POST /api/v1/providers | api | issue-067 | [issue-068.md](./issue-068.md) |
+| issue-069 | — | `issue/issue-069` | Add one-tap Scan again and guided Connect model server UI | ui | issue-068 | [issue-069.md](./issue-069.md) |
+| issue-070 | — | `issue/issue-070` | Rebuild embedded PWA and add auto-discovery and connect E2E tests | test | issue-068, issue-069 | [issue-070.md](./issue-070.md) |
+| issue-071 | — | `issue/issue-071` | Remove internal/forge, MCP forge tools, and drone/go-scm dependency | infra | issue-070 | [issue-071.md](./issue-071.md) |
+| issue-072 | issue-071 | `issue/issue-071` | Remove forge probing and forge fields from discovery and server | api | issue-071 | [issue-072.md](./issue-072.md) |
+| issue-073 | — | `issue/issue-073` | Remove stale forge fields and copy from web/ and site/ | ui | issue-072 | [issue-073.md](./issue-073.md) |
+| issue-074 | issue-073 | `issue/issue-073` | Rebuild embedded PWA and verify clean build after forge removal | test | issue-073 | [issue-074.md](./issue-074.md) |

@@ -1,128 +1,120 @@
-# Session agent and model dropdowns — implementation plan
+# Remove unused forge code and lean out Roam — implementation plan
 
 ## 1. Executive summary and problem statement
 
-A person starting a session on the phone can type any agent id and any model id. The form also offers every configured provider's models under an agent that does not provide them. The session then stores that pair. Configured agents and providers already declare the ids that can run, and providers already declare `models`. This slice makes Agent and Model dropdowns of those configured values, and the server rejects a model the chosen agent does not provide.
+Roam's core value is a fast, voice-first phone-to-laptop bridge over Tailscale that lets you talk to and steer local coding agents and models. Because modern agents and models already connect to GitHub, GitLab, Slack, Telegram, and other external services through MCP, maintaining custom Forge drivers (`internal/forge`, `github.com/drone/go-scm`, `gh`/`glab`/`tea` CLI probes, and `forge.*` MCP tools) adds dead code, extra dependencies, and unnecessary complexity—none of `internal/forge` is even wired into `cmd/roam`. This plan cleanly removes all unused Forge code, probes, API fields, and stale site copy while preserving local `git` diff/worktree support and full backward compatibility with existing `roam.db` files.
 
-- Do not add a second catalog beside `agents.yaml` and `providers.yaml`.
-- Do not mount the handoff dialog. It already uses selects. This slice only stops create and handoff from accepting a model outside the configured list.
-- Do not change how a provider key is resolved or how ACP and PTY processes start.
+- Do not remove local `internal/vcs/` (`git` diff drawer and optional worktree isolation).
+- Do not drop or alter existing columns in `internal/store/migrations/0001_init.sql` so existing `roam.db` databases keep opening cleanly.
+- Do not remove `internal/mcp/` itself—only the unused `forge_tools.go` bindings; keep the local MCP registry used by `internal/agent/openai_loop.go`.
+- Do not add custom Slack, Telegram, or remote Git API integrations.
 - Do not merge to `main`. Land on `merge/progress-till-now`.
 
 ## 2. MVP scope vs later
 
 | capability | MVP | Later | Reason |
 |---|---|---|---|
-| Agent is a dropdown of configured agents and provider-only ids | yes | — | Typed ids are the reported failure |
-| Model is a dropdown of the models that selected entry provides | yes | — | Another provider's models are not that agent's models |
-| No text input for either field, including while capabilities are empty | yes | — | A fallback field is still arbitrary input |
-| Create and handoff reject a model outside the configured list | yes | — | A crafted request must not bypass the dropdown |
-| Agents may list `models` in `agents.yaml` | yes | — | That is how an agent provides models |
-| Discovering live model ids from a running CLI | no | yes | The file and the capabilities payload are the catalog |
-| A new handoff screen | no | no | The dialog already exists and is not the bug |
+| Delete `internal/forge/` and remove `github.com/drone/go-scm` from `go.mod` | yes | — | Completely unused by `cmd/roam`; heavy third-party dependency |
+| Remove `internal/mcp/forge_tools.go` and forge MCP tests | yes | — | External forge operations belong to user MCP servers |
+| Remove `probeForge`, `ForgeStatus`, and `gh`/`glab`/`tea` scanning from `internal/discovery/` | yes | — | Eliminates unnecessary subprocess probes on every scan |
+| Remove `forges` from `GET /api/v1/capabilities` and `forge_type`/`forge_remote` from HTTP/TS types | yes | — | Simplifies API contract and frontend types |
+| Update `site/` copy and tests from "any forge" to voice-first, MCP-first positioning | yes | — | Keeps public site aligned with updated `mvp.md` |
+| Dedicated hands-free voice command mode & local Whisper STT | no | yes | Tracked as v0.2 in `mvp.md` after core cleanup lands |
 
 ## 3. System architecture
 
-The phone reads `GET /api/v1/capabilities`. That payload is built from the same agent and provider specs the daemon loaded. The session form builds its two selects from that payload. `POST /api/v1/sessions` and `POST /api/v1/sessions/{id}/handoff` check the same catalog before the session engine starts or switches a provider.
+Removing the Forge layer leaves a clean, focused runtime topology: the phone/browser talks over Tailscale to the Go daemon, which bridges directly to local agents (ACP/PTY) and OpenAI-compatible model servers, plus optional local `git` diffs and SQLite session state. All external integrations (GitHub, GitLab, Slack, Telegram, etc.) live outside Roam as MCP servers attached to the agents/models.
 
 ```mermaid
 flowchart LR
-  yaml[agents.yaml and providers.yaml]
-  cap[GET /api/v1/capabilities]
-  form[Session form selects]
-  api[Create and handoff]
-  engine[Session engine]
-  yaml --> cap
-  cap --> form
-  form --> api
-  api --> engine
+  phone[Phone PWA: Voice + Text]
+  daemon[Roam Daemon: Auth + Sessions + Capabilities]
+  agents[Local Agents: ACP / PTY / OpenAI]
+  vcs[Local Git: Diff + Optional Worktree]
+  mcp[External MCP Servers: GitHub / GitLab / Slack / etc.]
+
+  phone -->|Tailscale HTTPS + WS| daemon
+  daemon --> agents
+  daemon --> vcs
+  agents -->|MCP| mcp
 ```
 
-Trust boundary: the browser is untrusted. The daemon is the authority for which agent ids and model ids exist. The YAML files stay on the machine. No new host and no new store.
+Trust boundaries remain unchanged: browser/phone is untrusted behind Tailscale `WhoIs` + paired device cookie + same-origin checks; the daemon runs locally on the user's machine; external APIs are never called directly by Roam for Git forges.
 
 ## 4. Tech stack and trade-offs
 
 | layer | choice | alternatives considered | why this one |
 |---|---|---|---|
-| Catalog | Existing `AgentSpec` and `ProviderSpec` | A new models table | The files already loaded at `roam up` are the source of truth |
-| Agent models | Optional `models` on `AgentSpec` | Require every agent id to match a provider id | An ACP agent is not an OpenAI provider, and it still needs a declared list |
-| Same id | Agent `models` win; otherwise the provider with that id | Always union every provider | The user asked for the models that agent provides |
-| Provider-only id | Remains a session agent option | Hide providers from the Agent dropdown | The engine already starts a session with a provider id |
-| Control | HTML `select` | A combobox that still allows custom text | A custom value is the bug |
-| Rejection | HTTP 400 problem+json before the engine | Engine-only `ErrProviderNotFound` | The engine does not know which model strings an agent listed |
+| External integrations | Rely on agent/model MCP servers | Keep `internal/forge` + `drone/go-scm` + CLI dialects | Zero custom maintenance; works for GitHub, GitLab, Slack, Telegram, and any future service automatically |
+| Local VCS | Keep `internal/vcs` (local `git` CLI) | Delete `internal/vcs` too | Phone diff viewer and optional worktree isolation are local-only and already lightweight |
+| SQLite schema | Leave `0001_init.sql` columns untouched; stop exposing `forge_*` in API/UI | Write a destructive `ALTER TABLE DROP COLUMN` migration | Avoids risky SQLite table-rebuild migrations while keeping existing `roam.db` files 100% compatible |
 
 ## 5. Data models
 
-`AgentSpec` gains `models`, a list of strings, optional in YAML. `ProviderSpec.models` stays as it is. Nothing is written to SQLite beyond the `agent_id` and `model_id` the session already stores. No migration.
+No database schema migration is required. `projects` rows in `0001_init.sql` keep their existing default-empty `forge_type` and `forge_remote` columns on disk for backward compatibility, while `store.Project`, `projectJSON`, `CapabilityResponse`, and `web/src/types/workspace.ts` stop exposing forge fields.
 
 ```mermaid
 erDiagram
-  AGENT {
+  PROJECT {
     string id
-    string protocol
-    string models
+    string name
+    string path
+    string vcs_type
   }
-  PROVIDER {
-    string id
-    string models
+  CAPABILITIES {
+    Agent[] agents
+    Provider[] providers
+    Skill[] skills
+    string[] workspace_roots
   }
-  SESSION {
-    string agent_id
-    string model_id
-  }
-  AGENT ||--o{ SESSION : "agent_id"
-  PROVIDER ||--o{ SESSION : "same id when no agent"
 ```
 
-Hot read is the capabilities payload, once per page load, already uncached beyond the existing client fetch. No new index and no pagination. The resolved model list is computed in memory from the specs mounted on the handler.
-
-Resolution for a configured id:
-
-- If an agent with that id lists one or more models, those are its models.
-- If that agent lists none and a provider has the same id, the provider's models are its models.
-- If only a provider has that id, the provider's models are its models.
-- Otherwise a configured agent provides no models.
-
-An id in neither list is not configured. Create and handoff leave that id to the existing engine check.
+No new indexes, pagination changes, or cache changes.
 
 ## 6. API and event contracts
 
-`GET /api/v1/capabilities` stays owner-authenticated. Each `agents[]` object gains `models`, always a JSON array, possibly empty. Provider objects are unchanged. `models` on an agent is the resolved list above, copied so the handler does not mutate the loaded spec.
+### `GET /api/v1/capabilities` (simplified)
+- **Response `200 OK`**: `{ agents: CapabilityAgent[], providers: CapabilityProvider[], skills: Skill[], workspace_roots: string[] }`
+- Removes the unused `forges` key.
 
-`POST /api/v1/sessions` body stays `project_id`, `agent_id`, `model_id`, optional `use_worktree`, optional `initial_prompt`. When `agent_id` is configured and `model_id` is not in its resolved list, the response is 400 problem+json (`BAD_REQUEST`) and the engine does not start. The detail says the model is not one that agent provides. An unconfigured `agent_id` is unchanged: the engine still returns its provider-not-found error.
-
-`POST /api/v1/sessions/{id}/handoff` uses the same rule for `target_agent_id` and `target_model_id`. A rejected handoff does not switch the session.
-
-Empty `project_id`, `agent_id`, or `model_id` stays the existing required-field 400. No new idempotency key. Create is still one new session per call.
+### `GET /api/v1/projects` and `POST /api/v1/projects` (simplified)
+- **Project JSON**: `{ id, name, path, root_id?, vcs_type?, updated_at? }`
+- Omits `forge_type` and `forge_remote`.
+- Auth, idempotency, and RFC 9457 error responses remain unchanged.
 
 ## 7. Errors and resilience
 
-Capabilities load failure: the form shows disabled selects and does not submit. It does not show text fields. A configured agent with an empty model list shows a disabled model select and the text "This agent has no models." No agents at all: "No agents configured." Submit stays disabled in both cases.
-
-A 400 from create or handoff is shown as the problem `detail`, which the form already does for create. No retry loop. The engine is not called for a rejected model, so a bad id does not start a process. Timeouts and resume behavior are unchanged.
+- Eliminating `probeForge` removes three external CLI subprocess checks (`gh auth status`, `glab auth status`, `tea login list`) from every discovery scan, reducing startup latency and eliminating subprocess timeout noise.
+- Existing `roam.db` files continue to open and read projects cleanly without migration errors.
 
 ## 8. Testing
 
-- Config load: `agents.yaml` `models` round-trips, and an unknown field is still rejected.
-- Capabilities: an agent with `models`, an agent that inherits a same-id provider's models, and an agent with none encode `models` as an array.
-- Create and handoff: a configured id rejects a model outside the list and accepts a model in the list. The existing handler fixture's unconfigured engine ids `agt` and `agt-target` stay on the engine path.
-- UI: the session form has a select named Agent and a select named Model, no text box for either, and the model options change with the agent. A model that belongs only to another provider is not an option.
-- Not in this slice: browser discovery of models, and a new handoff screen.
+- **Go unit & contract tests**:
+  - `go test -race ./...` and `go vet ./...` verifying zero remaining imports of `internal/forge` or `github.com/drone/go-scm`.
+  - Updated `internal/discovery/scanner_test.go`, `internal/discovery/cache_test.go`, `internal/mcp/vcs_forge_tools_test.go` (renamed/trimmed to VCS tools), `internal/server/handlers_test.go`, and `internal/server/capabilities_roots_test.go`.
+- **Frontend tests**:
+  - `npm --prefix web test` and `npm --prefix web run build` verifying updated `ProjectRecord` and `CapabilitiesResponse` parsers.
+- **Public site tests**:
+  - `npm --prefix site test` (or `node --test site/tests/site.test.mjs`) verifying updated voice-first / MCP-first copy.
+- **Embedded PWA build**:
+  - `make build-pwa` and `go test -tags embedweb ./cmd/roam/...`.
 
 ## 9. Task breakdown
 
 | id | title | deps | notes |
 |---|---|---|---|
-| task-001 | Expose models for each configured agent | — | YAML field and capabilities `agents[].models` |
-| task-002 | Reject a model the agent does not provide | task-001 | Create and handoff, before the engine |
-| task-003 | Use dropdowns on the session form | task-001 | Selects only; provider-only ids included |
+| task-001 | Remove internal/forge, MCP forge tools, and drone/go-scm dependency | — | Delete `internal/forge/`, `internal/mcp/forge_tools.go`, trim MCP tests, and tidy `go.mod`/`go.sum` |
+| task-002 | Remove forge probing and forge fields from discovery and server | task-001 | Clean `internal/discovery/` and `internal/server/` capabilities/projects payloads and tests |
+| task-003 | Remove stale forge fields and copy from web/ and site/ | task-002 | Clean `web/src/types/workspace.ts`, `web/src/api/client.ts`, `site/index.html`, and tests |
+| task-004 | Rebuild embedded PWA and run full verification suite | task-003 | Run `make build-pwa`, `go vet`, `go test -race ./...`, web tests, and site tests |
 
 ## 10. Security and compliance
 
-The threat in scope is a paired device submitting an agent or model the operator did not configure. Rejection happens on the daemon after the existing owner check. No new secret, no model list in logs beyond the existing request handling, and no PII. YAML still holds names, not API keys.
-
-Out of scope: a device that is already the owner starting a configured model, and an unconfigured test double the engine was given directly.
+- Deleting `internal/forge` and `github.com/drone/go-scm` reduces supply-chain attack surface and removes subprocess execution of `gh`/`glab`/`tea` during discovery.
+- Auth, Tailscale `WhoIs`, pairing, origin checks, and secret isolation remain completely unchanged.
 
 ## 11. Rollout and operations
 
-No flag, no migration, and no new process. `roam up` loads the same files. An existing `agents.yaml` without `models` still loads. Those agents provide no models unless a provider shares their id, and the form will not start them until a list exists. Rollback is reverting the merge on `merge/progress-till-now`. Do not merge to `main`.
+- **Branching**: Land on `merge/progress-till-now` via sequential issue branches (`issue-071`–`issue-074`) stacked after `issue-065`–`issue-070`. Do not merge to `main`.
+- **Compatibility**: Existing `roam.db` and YAML configs remain backward-compatible.
+- **Rollback**: Standard git revert restores deleted files if ever needed.

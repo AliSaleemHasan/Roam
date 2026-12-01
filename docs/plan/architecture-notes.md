@@ -62,3 +62,21 @@
 - Create and handoff reject a model that is not in that configured list. An id that is not in the configured catalog still follows the existing engine check, so test doubles keep working.
 - An empty catalog or an empty model list disables the controls and the submit button. There is no text fallback.
 - Do not merge to `main`.
+
+## Auto-discovery and guided setup on roam up
+
+- The session-pickers plan is kept at `docs/plan/plan-session-pickers.md`.
+- Every `roam up` runs a bounded discovery scan (local OpenAI-compatible servers Ollama and LM Studio, plus known CLI agents on `PATH`), merges with existing `agents.yaml`/`providers.yaml` without overwriting user overrides, persists the merged YAML atomically, and wires the result into both `GET /api/v1/capabilities` and `SessionEngine`.
+- Do not build per-agent model scrapers (no custom flags/parsers per CLI like `agy`, `grok`, `cursor`, `claude`, etc.). Instead, query exact model lists generically via the standard ACP handshake (`session/new` `models.availableModels`) and OpenAI `GET /v1/models`, and select the chosen model via ACP `session/set_model`. Do not invent a synthetic `"default"` model placeholder.
+- Existing local providers whose `base_url` matches a live discovered local server refresh their `models` list when the probe returns non-empty models, while preserving all other user-configured fields.
+- When nothing is auto-detected (or the user wants another local/remote OpenAI-compatible server), non-technical users can tap "Scan again" or use a guided preset card (Ollama, LM Studio, or Custom URL) in the UI without editing YAML or restarting `roam up`, backed by `POST /api/v1/capabilities/rescan` and `POST /api/v1/providers` with thread-safe live catalog reload.
+- Do not merge to `main`. Land on `merge/progress-till-now`.
+
+## Lean scope and unused code removal (MCP-first, voice-first)
+
+- The auto-discovery plan is kept at `docs/plan/plan-auto-discovery.md`.
+- Roam's core vision is a voice-first, Tailscale-locked phone-to-laptop bridge. External services (GitHub, GitLab, Slack, Telegram, Jira, etc.) are handled by the agents and models via MCP — not custom Roam integrations.
+- Voice runs directly over the local connection using the same chosen and connected model/agent (native audio pass-through when supported, or free on-device dictation / optional local offline Whisper for text-only CLIs) — never requiring any paid third-party speech-to-text or voice service.
+- Remove `internal/forge/`, `internal/mcp/forge_tools.go`, `github.com/drone/go-scm` from `go.mod`, forge CLI probing (`gh`, `glab`, `tea`) from `internal/discovery/`, forge capability/project fields from `internal/server/` and `web/src/`, and stale "any forge" copy from `site/`.
+- Keep `internal/vcs/` (local `git` diff and optional worktree isolation) and keep existing SQLite `0001_init.sql` columns untouched so existing `roam.db` files remain backward-compatible without a destructive migration.
+- Do not merge to `main`. Land on `merge/progress-till-now`.
