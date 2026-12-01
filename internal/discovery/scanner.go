@@ -22,6 +22,7 @@ type Options struct {
 	LMStudioBaseURL string
 	HTTPClient      *http.Client
 	ProbeTimeout    time.Duration
+	ACPProbeTimeout time.Duration
 	MaxRepoDepth    int
 }
 
@@ -42,6 +43,7 @@ type Scanner struct {
 	lmStudioBaseURL string
 	httpClient      *http.Client
 	probeTimeout    time.Duration
+	acpProbeTimeout time.Duration
 	maxRepoDepth    int
 }
 
@@ -66,6 +68,11 @@ func NewScanner(opts Options) *Scanner {
 		timeout = defaultProbeTimeout
 	}
 
+	acpTimeout := opts.ACPProbeTimeout
+	if acpTimeout <= 0 {
+		acpTimeout = defaultACPProbeTimeout
+	}
+
 	client := opts.HTTPClient
 	if client == nil {
 		client = &http.Client{Timeout: timeout}
@@ -82,6 +89,7 @@ func NewScanner(opts Options) *Scanner {
 		lmStudioBaseURL: lmStudioURL,
 		httpClient:      client,
 		probeTimeout:    timeout,
+		acpProbeTimeout: acpTimeout,
 		maxRepoDepth:    maxDepth,
 	}
 }
@@ -120,7 +128,7 @@ func (s *Scanner) Scan(ctx context.Context, workspaceRoots []string) (Result, er
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
-			agents[idx].Models = probeACPAgentModels(ctx, s.probeTimeout, agents[idx])
+			agents[idx].Models = probeACPAgentModels(ctx, s.acpProbeTimeout, agents[idx])
 		}(i)
 	}
 	repos := scanRepos(ctx, workspaceRoots, s.maxRepoDepth)
