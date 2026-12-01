@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from "react";
-import { ApiError } from "../api/client";
+import { formatApiError } from "../api/client";
 import { ConnectProviderCard } from "../components/ConnectProviderCard";
 import type { ProjectOption } from "../components/ProjectSwitcher";
 import {
@@ -51,18 +51,6 @@ function toSessionStatus(status: string): SessionStatus {
     default:
       return "paused_resumable";
   }
-}
-
-function formatStopError(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.problem.detail.length > 0
-      ? error.problem.detail
-      : error.problem.title;
-  }
-  if (error instanceof Error && error.message.length > 0) {
-    return error.message;
-  }
-  return "Could not stop session.";
 }
 
 function resolveVoiceModel(
@@ -141,7 +129,7 @@ export function SessionsPanel({
     try {
       await onEndSession(sessionId);
     } catch (err: unknown) {
-      setStopError(formatStopError(err));
+      setStopError(formatApiError(err, "Could not stop session."));
     } finally {
       setStopping(false);
     }

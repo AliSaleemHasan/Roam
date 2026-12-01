@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ApiError,
   connectProvider as connectProviderRequest,
   createProject,
   createSession,
+  formatApiError,
   getCapabilities,
   listProjects,
   listSessions,
@@ -39,18 +39,6 @@ export interface WorkspaceData {
     request: ConnectProviderRequest,
   ) => Promise<ConnectProviderResponse>;
   readonly refresh: () => Promise<void>;
-}
-
-function formatWorkspaceError(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.problem.detail.length > 0
-      ? error.problem.detail
-      : error.problem.title;
-  }
-  if (error instanceof Error && error.message.length > 0) {
-    return error.message;
-  }
-  return "Failed to load workspace data.";
 }
 
 export function useWorkspaceData(): WorkspaceData {
@@ -101,7 +89,7 @@ export function useWorkspaceData(): WorkspaceData {
         if (!mountedRef.current) {
           return;
         }
-        setError(formatWorkspaceError(err));
+        setError(formatApiError(err, "Failed to load workspace data."));
       } finally {
         inFlightRef.current = null;
         if (mountedRef.current) {

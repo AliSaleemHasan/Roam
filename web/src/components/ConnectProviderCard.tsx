@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent, type ReactElement } from "react";
-import { ApiError } from "../api/client";
+import { formatApiError } from "../api/client";
 import type {
   CapabilitiesResponse,
   ConnectProviderRequest,
@@ -51,18 +51,6 @@ const PROVIDER_PRESETS: readonly ProviderPreset[] = [
   },
 ];
 
-function formatConnectError(error: unknown, fallback: string): string {
-  if (error instanceof ApiError) {
-    return error.problem.detail.length > 0
-      ? error.problem.detail
-      : error.problem.title;
-  }
-  if (error instanceof Error && error.message.length > 0) {
-    return error.message;
-  }
-  return fallback;
-}
-
 export function ConnectProviderCard({
   onRescan,
   onConnectProvider,
@@ -104,7 +92,7 @@ export function ConnectProviderCard({
       onSuccess?.();
     } catch (err: unknown) {
       setError(
-        formatConnectError(
+        formatApiError(
           err,
           "Could not scan for local agents and model servers.",
         ),
@@ -135,7 +123,7 @@ export function ConnectProviderCard({
       onSuccess?.();
     } catch (err: unknown) {
       setError(
-        formatConnectError(
+        formatApiError(
           err,
           "Could not connect to the model server. Check that it is running and try again.",
         ),
