@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -67,7 +68,8 @@ func (a *PTYAdapter) StartSession(ctx context.Context, req StartRequest) (*Sessi
 		}
 	}
 
-	cmd := exec.Command(a.cfg.Agent.Command, a.cfg.Agent.Args...)
+	args := buildPTYArgs(a.cfg.Agent.Args, req.ModelID)
+	cmd := exec.Command(a.cfg.Agent.Command, args...)
 	if req.WorkDir != "" {
 		cmd.Dir = req.WorkDir
 	}
@@ -112,6 +114,24 @@ func (a *PTYAdapter) StartSession(ctx context.Context, req StartRequest) (*Sessi
 		SessionID: req.SessionID,
 		Events:    sess.events,
 	}, nil
+}
+
+func buildPTYArgs(baseArgs []string, modelID string) []string {
+	args := slices.Clone(baseArgs)
+	modelID = strings.TrimSpace(modelID)
+	if modelID == "" || hasModelFlag(args) {
+		return args
+	}
+	return append(args, "--model", modelID)
+}
+
+func hasModelFlag(args []string) bool {
+	for _, arg := range args {
+		if arg == "--model" || strings.HasPrefix(arg, "--model=") || arg == "-m" || strings.HasPrefix(arg, "-m=") {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *PTYAdapter) SendInput(ctx context.Context, sessionID string, input Input) error {
