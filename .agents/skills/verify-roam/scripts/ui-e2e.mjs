@@ -674,7 +674,10 @@ async function startRealRoamDaemon(scratchDir) {
   }
 }
 
-async function verifySessionsScenario(browser, { name, baseUrl, viewport, screenshotPath, expectAgy }) {
+async function verifySessionsScenario(
+  browser,
+  { name, baseUrl, viewport, screenshotPath, expectAgy, expectGrok = false },
+) {
   await browser.waitFor(
     `document.querySelector("h1")?.textContent?.trim() === "Sessions" && location.pathname === "/"`,
     `${name}: Sessions heading`,
@@ -790,6 +793,62 @@ async function verifySessionsScenario(browser, { name, baseUrl, viewport, screen
     10_000,
   );
 
+  let grokModels;
+  if (expectGrok) {
+    assert(
+      selectsAfterRescan.agentOptions.includes("grok (pty)"),
+      `${name}: expected agentOptions to include "grok (pty)", got ${JSON.stringify(selectsAfterRescan.agentOptions)}`,
+    );
+
+    const originalAgent = selectsAfterRescan.selectedAgent;
+    await browser.evalJS(`(() => {
+      const label = Array.from(document.querySelectorAll("label")).find(
+        (l) => l.textContent?.trim() === "Agent",
+      );
+      const agentSel = label && label.htmlFor ? document.getElementById(label.htmlFor) : null;
+      if (!agentSel) throw new Error("Agent select missing");
+      const grokOpt = Array.from(agentSel.options).find(
+        (o) => o.textContent?.trim() === "grok (pty)" || o.value === "grok",
+      );
+      if (!grokOpt) throw new Error("grok (pty) option missing");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, "value").set;
+      setter.call(agentSel, grokOpt.value);
+      agentSel.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
+
+    const grokState = await browser.waitFor(
+      `(() => {
+        const state = ${readSelectsExpr};
+        return state && !state.modelDisabled && state.modelOptions.some((m) => m.startsWith("grok-")) ? state : null;
+      })()`,
+      `${name}: grok models populated after selecting grok (pty)`,
+      10_000,
+    );
+    grokModels = grokState.modelOptions;
+
+    if (originalAgent && originalAgent !== grokState.selectedAgent) {
+      await browser.evalJS(`(() => {
+        const label = Array.from(document.querySelectorAll("label")).find(
+          (l) => l.textContent?.trim() === "Agent",
+        );
+        const agentSel = label && label.htmlFor ? document.getElementById(label.htmlFor) : null;
+        if (!agentSel) throw new Error("Agent select missing");
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, "value").set;
+        setter.call(agentSel, ${JSON.stringify(originalAgent)});
+        agentSel.dispatchEvent(new Event("change", { bubbles: true }));
+      })()`);
+
+      await browser.waitFor(
+        `(() => {
+          const state = ${readSelectsExpr};
+          return state && state.selectedAgent === ${JSON.stringify(originalAgent)} && !state.modelDisabled && state.modelOptions.length > 0 ? state : null;
+        })()`,
+        `${name}: original agent models restored`,
+        10_000,
+      );
+    }
+  }
+
   const targetModel =
     selectsAfterRescan.modelOptions.length > 1
       ? selectsAfterRescan.modelOptions[1]
@@ -856,6 +915,7 @@ async function verifySessionsScenario(browser, { name, baseUrl, viewport, screen
     pageExceptions: [...browser.pageExceptions],
     agentOptions: selectsAfterRescan.agentOptions,
     modelOptions: selectsAfterRescan.modelOptions,
+    ...(grokModels !== undefined ? { grokModels } : {}),
     selectedModel,
     rescanClicked: true,
     rescanStatus: rescanResp.status,
@@ -866,6 +926,7 @@ async function verifySessionsScenario(browser, { name, baseUrl, viewport, screen
 async function runWebScenarios(browser, evidenceDir, scratchDir) {
   const daemon = await startRealRoamDaemon(scratchDir);
   const expectAgy = hasCommandOnPath("agy");
+  const expectGrok = hasCommandOnPath("grok");
   const results = [];
 
   try {
@@ -998,6 +1059,127 @@ async function runWebScenarios(browser, evidenceDir, scratchDir) {
       10_000,
     );
 
+    // 3b. Missing-folder UX & non-git project creation on Projects tab
+    const plainNotesDir = path.join(daemon.workspaceRoot, "plain-notes");
+    assert(!fs.existsSync(plainNotesDir), `expected ${plainNotesDir} not to exist before test`);
+    browser.resetTrackers();
+
+    await browser.evalJS(`(() => {
+      const findInputByLabel = (text) => {
+        const label = Array.from(document.querySelectorAll("label")).find(
+          (l) => l.textContent?.trim() === text,
+        );
+        return label && label.htmlFor ? document.getElementById(label.htmlFor) : null;
+      };
+      const nameInput = findInputByLabel("Name");
+      const pathInput = findInputByLabel("Path");
+      const gitCheckbox = Array.from(document.querySelectorAll('input[type="checkbox"]'))[0];
+      if (!nameInput || !pathInput) throw new Error("Project form inputs missing");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      setter.call(nameInput, "plain-notes");
+      nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+      setter.call(pathInput, ${JSON.stringify(plainNotesDir)});
+      pathInput.dispatchEvent(new Event("input", { bubbles: true }));
+      if (gitCheckbox && gitCheckbox.checked) {
+        gitCheckbox.click();
+      }
+    })()`);
+
+    await browser.evalJS(`(() => {
+      const btn = Array.from(document.querySelectorAll('form button[type="submit"]')).find(
+        (b) => b.textContent?.includes("Add project"),
+      );
+      if (!btn) throw new Error("Add project button missing");
+      btn.click();
+    })()`);
+
+    const missingDirResp = await waitForResponse(
+      browser,
+      (r) => r.method === "POST" && r.url.includes("/api/v1/projects"),
+      "POST /api/v1/projects missing-dir 404 response",
+      10_000,
+    );
+    assert(
+      missingDirResp.status === 404,
+      `expected POST /api/v1/projects status 404 for missing dir, got ${missingDirResp.status}`,
+    );
+
+    await browser.waitFor(
+      `Boolean(document.querySelector('[role="alert"]') && Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Create folder & add project"))`,
+      "missing-folder alert and Create folder & add project button",
+      10_000,
+    );
+    const listedBeforeConfirm = await browser.evalJS(
+      `Boolean(document.querySelector('ul[aria-label="Projects"]')?.textContent?.includes("plain-notes"))`,
+    );
+    assert(!listedBeforeConfirm, "plain-notes must not be created before user confirms");
+    assert(!fs.existsSync(plainNotesDir), "plain-notes directory must not exist on disk before user confirms");
+
+    const projectPostsBeforeConfirm = browser.responses.filter(
+      (r) => r.method === "POST" && r.url.includes("/api/v1/projects"),
+    ).length;
+
+    await browser.evalJS(`(() => {
+      const btn = Array.from(document.querySelectorAll("button")).find(
+        (b) => b.textContent?.trim() === "Create folder & add project",
+      );
+      if (!btn) throw new Error("Create folder & add project button missing");
+      btn.click();
+    })()`);
+
+    const createNonGitResp = await new Promise((resolve, reject) => {
+      const deadline = Date.now() + 10_000;
+      const poll = () => {
+        const matches = browser.responses.filter(
+          (r) => r.method === "POST" && r.url.includes("/api/v1/projects"),
+        );
+        if (matches.length > projectPostsBeforeConfirm) {
+          resolve(matches[matches.length - 1]);
+          return;
+        }
+        if (Date.now() >= deadline) {
+          reject(new Error("Timed out waiting for POST /api/v1/projects create_dir=true response"));
+          return;
+        }
+        setTimeout(poll, 75);
+      };
+      poll();
+    });
+    assert(
+      createNonGitResp.status === 201,
+      `expected POST /api/v1/projects create_dir=true status 201, got ${createNonGitResp.status}`,
+    );
+
+    await browser.waitFor(
+      `document.querySelector('ul[aria-label="Projects"]')?.textContent?.includes("plain-notes")`,
+      "plain-notes listed under Configured projects after creation",
+      10_000,
+    );
+    assert(fs.existsSync(plainNotesDir), `expected ${plainNotesDir} to be created on disk`);
+    assert(
+      !fs.existsSync(path.join(plainNotesDir, ".git")),
+      `expected ${plainNotesDir} to be a plain non-git folder without .git`,
+    );
+    assert(browser.pageExceptions.length === 0, `page exceptions: ${browser.pageExceptions.join("; ")}`);
+
+    const missingDirFlow = {
+      path: plainNotesDir,
+      rejectedStatus: missingDirResp.status,
+      createdNonGitProject: true,
+    };
+    const projectsShot = path.join(evidenceDir, "web-projects-mobile.png");
+    await browser.captureScreenshot(projectsShot);
+    results.push({
+      name: "web-projects-missing-dir-mobile",
+      surface: "web",
+      url: `${daemon.baseUrl}/projects`,
+      viewport: { width: 390, height: 844, mobile: true },
+      status: "pass",
+      h1: "Projects",
+      missingDirFlow,
+      screenshot: projectsShot,
+    });
+
     // 4. Navigate back to Sessions on mobile, verify populated selects, rescan, select model
     browser.resetTrackers();
     await browser.evalJS(
@@ -1010,6 +1192,7 @@ async function runWebScenarios(browser, evidenceDir, scratchDir) {
         viewport: { width: 390, height: 844, mobile: true },
         screenshotPath: path.join(evidenceDir, "web-sessions-mobile.png"),
         expectAgy,
+        expectGrok,
       }),
     );
 
@@ -1061,8 +1244,70 @@ async function runWebScenarios(browser, evidenceDir, scratchDir) {
         viewport: { width: 1280, height: 800, mobile: false },
         screenshotPath: path.join(evidenceDir, "web-sessions-desktop.png"),
         expectAgy,
+        expectGrok,
       }),
     );
+
+    // 7. Start a real session on the plain non-git project ("plain-notes")
+    browser.resetTrackers();
+    await browser.evalJS(`(() => {
+      const label = Array.from(document.querySelectorAll("label")).find(
+        (l) => l.textContent?.trim() === "Project",
+      );
+      const projectSel = label && label.htmlFor ? document.getElementById(label.htmlFor) : null;
+      if (!projectSel) throw new Error("Project select missing");
+      const plainOpt = Array.from(projectSel.options).find(
+        (o) => o.textContent?.trim() === "plain-notes",
+      );
+      if (!plainOpt) throw new Error("plain-notes option missing from Project select");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, "value").set;
+      setter.call(projectSel, plainOpt.value);
+      projectSel.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
+
+    await browser.evalJS(`(() => {
+      const btn = Array.from(document.querySelectorAll('form button[type="submit"]')).find(
+        (b) => b.textContent?.trim() === "Start session",
+      );
+      if (!btn) throw new Error("Start session button missing");
+      if (btn.disabled) throw new Error("Start session button is disabled");
+      btn.click();
+    })()`);
+
+    const createSessionResp = await waitForResponse(
+      browser,
+      (r) => r.method === "POST" && r.url.includes("/api/v1/sessions"),
+      "POST /api/v1/sessions for non-git project",
+      15_000,
+    );
+    assert(
+      createSessionResp.status === 201,
+      `expected POST /api/v1/sessions status 201 for non-git project, got ${createSessionResp.status}`,
+    );
+
+    await new Promise((r) => setTimeout(r, 300));
+    const nonGitAlerts = await browser.evalJS(`Array.from(document.querySelectorAll('[role="alert"]')).map((el) => el.textContent?.trim() ?? "")`);
+    assert(
+      nonGitAlerts.length === 0,
+      `web-nongit-session-desktop: unexpected alert after starting non-git session: ${JSON.stringify(nonGitAlerts)}`,
+    );
+    assert(browser.consoleErrors.length === 0, `web-nongit-session-desktop: console errors: ${browser.consoleErrors.join("; ")}`);
+    assert(browser.pageExceptions.length === 0, `web-nongit-session-desktop: page exceptions: ${browser.pageExceptions.join("; ")}`);
+    assert(browser.failedResponses.length === 0, `web-nongit-session-desktop: failed HTTP responses: ${JSON.stringify(browser.failedResponses)}`);
+
+    const nonGitSessionShot = path.join(evidenceDir, "web-nongit-session-desktop.png");
+    await browser.captureScreenshot(nonGitSessionShot);
+    results.push({
+      name: "web-nongit-session-desktop",
+      surface: "web",
+      url: `${daemon.baseUrl}/`,
+      viewport: { width: 1280, height: 800, mobile: false },
+      status: "pass",
+      h1: "Sessions",
+      nonGitSessionStarted: true,
+      sessionCreateStatus: createSessionResp.status,
+      screenshot: nonGitSessionShot,
+    });
   } finally {
     await daemon.close();
   }
