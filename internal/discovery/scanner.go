@@ -136,6 +136,16 @@ func (s *Scanner) Scan(ctx context.Context, workspaceRoots []string) (Result, er
 	}
 
 	agents := scanAgents(s.lookPath)
+	for i := range agents {
+		if agents[i].Protocol != config.ProtocolACP {
+			continue
+		}
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			agents[idx].Models = probeACPAgentModels(ctx, s.probeTimeout, agents[idx])
+		}(i)
+	}
 	repos := scanRepos(ctx, workspaceRoots, s.maxRepoDepth)
 
 	wg.Wait()
