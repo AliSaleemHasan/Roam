@@ -80,6 +80,16 @@ func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt st
 		}
 	}
 
+	freshLease, err := e.holdWriterLease(ms)
+	if err != nil {
+		return store.Session{}, err
+	}
+	dropFreshLease := func() {
+		if freshLease {
+			e.dropWriterLease(ms)
+		}
+	}
+
 	var handle *agent.SessionHandle
 	if nativeID != "" {
 		handle, err = provider.Resume(ctx, agent.ResumeRequest{
@@ -102,10 +112,12 @@ func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt st
 		})
 	}
 	if err != nil {
+		dropFreshLease()
 		return store.Session{}, err
 	}
 
 	if err := e.transitionState(ctx, ms, agent.StateRunning); err != nil {
+		dropFreshLease()
 		stopErr := provider.Stop(context.Background(), sessionID)
 		if stopErr != nil {
 			return store.Session{}, errors.Join(err, stopErr)
@@ -116,6 +128,7 @@ func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt st
 	e.mu.Lock()
 	if e.closed {
 		e.mu.Unlock()
+		dropFreshLease()
 		return e.abortResume(ms, sessionID)
 	}
 	e.sessions[sessionID] = ms
