@@ -7,6 +7,7 @@ import {
   useState,
   type ChangeEvent,
   type FormEvent,
+  type KeyboardEvent,
   type PointerEvent as PressEvent,
   type ReactElement,
 } from "react";
@@ -214,6 +215,7 @@ export function VoiceInputBar({
   const holdRef = useRef<Hold>({ holding: false, capture: null, epoch: 0 });
   const abortRef = useRef<AbortController | null>(null);
   const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -256,23 +258,41 @@ export function VoiceInputBar({
   }
 
   async function sendPrompt(): Promise<void> {
-    if (sendingRef.current || text.length === 0) {
+    const sent = text;
+    if (sendingRef.current || sent.length === 0) {
       return;
     }
     sendingRef.current = true;
+    setSending(true);
     setFailure(null);
     try {
-      await apiPost(sessionInputPath(sessionId), { text }, parseAcceptedInput);
+      await apiPost(sessionInputPath(sessionId), { text: sent }, parseAcceptedInput);
+      setText((current) => (current === sent ? "" : current));
     } catch (error: unknown) {
       setFailure(errorMessage(error));
     } finally {
       sendingRef.current = false;
+      setSending(false);
     }
   }
 
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     void sendPrompt();
+  }
+
+  function onPromptKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
+    if (event.key !== "Enter" || event.shiftKey) {
+      return;
+    }
+    event.preventDefault();
+    if (event.nativeEvent.isComposing || event.keyCode === 229) {
+      return;
+    }
+    if (sendingRef.current || text.length === 0) {
+      return;
+    }
+    event.currentTarget.form?.requestSubmit();
   }
 
   async function uploadAudio(blob: Blob): Promise<void> {
@@ -457,8 +477,11 @@ export function VoiceInputBar({
         ref={promptRef}
         rows={1}
         value={text}
+        enterKeyHint="send"
         aria-describedby={microphoneDenied ? denialId : undefined}
+        aria-invalid={failure !== null ? true : undefined}
         onChange={onTextChange}
+        onKeyDown={onPromptKeyDown}
         className="max-h-40 min-h-11 w-full resize-none overflow-y-auto rounded-lg border border-border bg-surface px-3 py-2 text-fg"
       />
       {microphoneDenied ? (
@@ -491,9 +514,10 @@ export function VoiceInputBar({
         ) : null}
         <button
           type="submit"
+          disabled={sending}
           className={`${controlClass} bg-accent text-accent-fg hover:bg-accent-hover`}
         >
-          Send
+          {sending ? "Sending…" : "Send"}
         </button>
         {uploading ? (
           <button
