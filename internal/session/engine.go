@@ -156,6 +156,10 @@ func (e *SessionEngine) SetOnEventsPersisted(fn func([]store.Event)) {
 	e.persistMu.Unlock()
 }
 
+func (e *SessionEngine) PublishPersisted(ev store.Event) {
+	e.dispatchPersisted([]store.Event{ev})
+}
+
 func (e *SessionEngine) dispatchPersisted(events []store.Event) {
 	if len(events) == 0 {
 		return

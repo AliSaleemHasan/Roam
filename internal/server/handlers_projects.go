@@ -34,6 +34,7 @@ type APIDeps struct {
 	Skills          []skill.Skill
 	Rescan          RescanFunc
 	ConnectProvider ConnectProviderFunc
+	EventPublisher  func(store.Event)
 }
 
 type apiHandlers struct {
@@ -100,6 +101,9 @@ type pageJSON[T any] struct {
 // MountHandlers registers the /api/v1 project and session routes on r.
 // r is the authenticated router already mounted at /api/v1.
 func MountHandlers(r chi.Router, deps APIDeps) {
+	if deps.EventPublisher == nil && deps.Engine != nil {
+		deps.EventPublisher = deps.Engine.PublishPersisted
+	}
 	h := &apiHandlers{
 		deps:  deps,
 		cache: NewReadCache(deps.Git),

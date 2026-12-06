@@ -239,6 +239,12 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 	if err != nil {
 		return err
 	}
+	var hub *server.WSHub
+	publishEvent := func(ev store.Event) {
+		if hub != nil {
+			hub.Publish(ev)
+		}
+	}
 	router, err := server.NewRouter(server.RouterConfig{
 		Store:              st,
 		WhoIs:              who,
@@ -255,6 +261,7 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 				Catalog:         catalog,
 				Rescan:          catalogCtrl.Rescan,
 				ConnectProvider: catalogCtrl.ConnectProvider,
+				EventPublisher:  publishEvent,
 			})
 		},
 	})
@@ -263,7 +270,7 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 	}
 
 	web := webui.NewHandler(webui.Config{FS: webui.Dist, DevProxy: opts.devProxy})
-	hub := server.NewWSHub(server.WSHubConfig{
+	hub = server.NewWSHub(server.WSHubConfig{
 		Store:              st,
 		Engine:             eng,
 		WhoIs:              who,
@@ -274,7 +281,7 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 	})
 	eng.SetOnEventsPersisted(func(events []store.Event) {
 		for _, ev := range events {
-			hub.Publish(ev)
+			publishEvent(ev)
 		}
 	})
 	handler := rejectPairing(!opts.noPair, routePublic(router, web, hub))

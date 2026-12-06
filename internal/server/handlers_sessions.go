@@ -462,6 +462,9 @@ func (h *apiHandlers) appendInputEvent(ctx context.Context, sessionID string, in
 	if len(events) != 1 || events[0].ID <= 0 {
 		return 0, errors.New("server: accepted input was not stored")
 	}
+	if h.deps.EventPublisher != nil {
+		h.deps.EventPublisher(events[0])
+	}
 	return events[0].ID, nil
 }
 
