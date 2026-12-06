@@ -185,7 +185,7 @@ async function launchBrowser(profileDir) {
     "--disable-gpu",
     "--disable-dev-shm-usage",
     "--disable-background-networking",
-    "--window-size=1280,800",
+    "--window-size=1440,900",
     "about:blank",
   ];
 
@@ -237,6 +237,8 @@ async function launchBrowser(profileDir) {
   const responses = [];
   const failedResponses = [];
   const requestMethods = new Map();
+  const wsUrls = new Map();
+  const wsFrames = [];
 
   cdp.on("Runtime.consoleAPICalled", (params) => {
     if (params.type === "error") {
@@ -274,6 +276,20 @@ async function launchBrowser(profileDir) {
       });
     }
   });
+  cdp.on("Network.webSocketCreated", (params) => {
+    if (params.requestId) {
+      wsUrls.set(params.requestId, params.url ?? "");
+    }
+  });
+  cdp.on("Network.webSocketFrameReceived", (params) => {
+    const requestId = params.requestId ?? "";
+    wsFrames.push({
+      requestId,
+      url: wsUrls.get(requestId) ?? "",
+      opcode: params.response?.opcode,
+      payload: params.response?.payloadData ?? "",
+    });
+  });
 
   function resetTrackers() {
     consoleErrors.length = 0;
@@ -282,6 +298,8 @@ async function launchBrowser(profileDir) {
     responses.length = 0;
     failedResponses.length = 0;
     requestMethods.clear();
+    wsUrls.clear();
+    wsFrames.length = 0;
   }
 
   async function setViewport(width, height, mobile = false) {
@@ -375,6 +393,8 @@ async function launchBrowser(profileDir) {
     requests,
     responses,
     failedResponses,
+    wsUrls,
+    wsFrames,
     resetTrackers,
     setViewport,
     evalJS,
@@ -566,12 +586,22 @@ async function startRealRoamDaemon(scratchDir) {
     `workspace_roots:\n  - ${JSON.stringify(workspaceRoot)}\n`,
   );
 
+  const daemonPath = [
+    "/home/ash/.local/go/bin",
+    "/home/ash/.grok/bin",
+    "/home/ash/.local/bin",
+    process.env.PATH ?? "",
+  ].join(":");
   const proc = spawn(
     binPath,
     ["up", "--lan", "--addr", "127.0.0.1:0", "--owner", "e2e@roam.local", "--config-dir", configDir],
     {
       cwd: REPO_ROOT,
-      env: process.env,
+      env: {
+        ...process.env,
+        PATH: daemonPath,
+        TERM: process.env.TERM && process.env.TERM !== "dumb" ? process.env.TERM : "xterm-256color",
+      },
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
@@ -667,6 +697,12 @@ async function startRealRoamDaemon(scratchDir) {
       workspaceRoot,
       projectDir,
       close,
+      logs() {
+        return {
+          stdout: stdoutBuf.slice(-4000),
+          stderr: stderrBuf.slice(-4000),
+        };
+      },
     };
   } catch (err) {
     await close();
@@ -921,6 +957,606 @@ async function verifySessionsScenario(
     rescanStatus: rescanResp.status,
     screenshot: screenshotPath,
   };
+}
+
+const DESKTOP_VIEWPORT = { width: 1440, height: 900, mobile: false };
+const MOBILE_VIEWPORT = { width: 390, height: 844, mobile: true };
+const GROK_REPLY_MARKERS = ["Waiting for response", "Worked for", "Responding", "Thinking", "Thought"];
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function countResponses(browser, predicate) {
+  return browser.responses.filter(predicate).length;
+}
+
+async function waitForNewResponse(browser, predicate, previousCount, label, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const matches = browser.responses.filter(predicate);
+    if (matches.length > previousCount) {
+      return matches[matches.length - 1];
+    }
+    await sleep(75);
+  }
+  throw new Error(`Timed out waiting for ${label}`);
+}
+
+function visibleTerminalText(raw) {
+  return String(raw)
+    .replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, "")
+    .replace(/\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g, "")
+    .replace(/\u001b/g, "");
+}
+
+function roamWsPayload(browser, startIndex) {
+  return browser.wsFrames
+    .slice(startIndex)
+    .filter((frame) => {
+      const url = frame.url || browser.wsUrls.get(frame.requestId) || "";
+      if (url.includes("/ws")) {
+        return true;
+      }
+      return url.length === 0 && String(frame.payload).includes("session_id");
+    })
+    .map((frame) => frame.payload)
+    .join("\n");
+}
+
+async function pageAlerts(browser) {
+  return browser.evalJS(
+    `Array.from(document.querySelectorAll('[role="alert"]')).map((el) => el.textContent?.trim() ?? "").filter((text) => text.length > 0)`,
+  );
+}
+
+async function selectLabeledOption(browser, labelText, optionText) {
+  return browser.evalJS(`(() => {
+    const label = Array.from(document.querySelectorAll("label")).find(
+      (node) => node.textContent?.trim() === ${JSON.stringify(labelText)} && !node.closest("dialog"),
+    );
+    const select = label && label.htmlFor ? document.getElementById(label.htmlFor) : null;
+    if (!select) throw new Error("select missing for " + ${JSON.stringify(labelText)});
+    const option = Array.from(select.options).find(
+      (item) => item.textContent?.trim() === ${JSON.stringify(optionText)} || item.value === ${JSON.stringify(optionText)},
+    );
+    if (!option) {
+      throw new Error(
+        "option " + ${JSON.stringify(optionText)} + " missing; have " +
+        Array.from(select.options).map((item) => item.textContent?.trim() ?? "").join(" | "),
+      );
+    }
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, "value").set;
+    setter.call(select, option.value);
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return select.value;
+  })()`);
+}
+
+async function clickNamedButton(browser, label) {
+  const clicked = await browser.evalJS(`(() => {
+    const button = Array.from(document.querySelectorAll("button")).find(
+      (node) => node.textContent?.trim() === ${JSON.stringify(label)} && !node.disabled,
+    );
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`);
+  assert(clicked, `expected an enabled "${label}" button`);
+}
+
+async function clickNav(browser, label) {
+  const clicked = await browser.evalJS(`(() => {
+    const button = Array.from(document.querySelectorAll("nav button")).find(
+      (node) => node.textContent?.trim() === ${JSON.stringify(label)},
+    );
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`);
+  assert(clicked, `expected nav button "${label}"`);
+}
+
+async function readTerminal(browser) {
+  return browser.evalJS(`(() => {
+    const terminal = document.querySelector('[aria-label="Terminal"]');
+    if (!terminal) return null;
+    const pre = terminal.querySelector("pre")?.textContent ?? "";
+    const rows = terminal.querySelector(".xterm-rows")?.innerText ?? "";
+    return {
+      xterm: Boolean(terminal.querySelector(".xterm")),
+      text: pre + rows,
+    };
+  })()`);
+}
+
+async function fillVoiceComposer(browser, prompt) {
+  const value = await browser.evalJS(`(() => {
+    const form = Array.from(document.querySelectorAll("form")).find((candidate) =>
+      Array.from(candidate.querySelectorAll("button")).some((button) => {
+        const label = button.textContent?.trim() ?? "";
+        return label === "Send" || label === "Sending…";
+      }),
+    );
+    if (!form) throw new Error("VoiceInputBar form missing");
+    const textarea = form.querySelector("textarea");
+    if (!textarea) throw new Error("VoiceInputBar composer missing");
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value").set;
+    setter.call(textarea, ${JSON.stringify(prompt)});
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    return textarea.value;
+  })()`);
+  assert(value === prompt, `composer did not accept the prompt (got ${JSON.stringify(value)})`);
+}
+
+async function voiceComposerValue(browser) {
+  return browser.evalJS(`(() => {
+    const form = Array.from(document.querySelectorAll("form")).find((candidate) =>
+      Array.from(candidate.querySelectorAll("button")).some((button) => {
+        const label = button.textContent?.trim() ?? "";
+        return label === "Send" || label === "Sending…";
+      }),
+    );
+    return form?.querySelector("textarea")?.value ?? null;
+  })()`);
+}
+
+async function clickVoiceSend(browser) {
+  const clicked = await browser.evalJS(`(() => {
+    const form = Array.from(document.querySelectorAll("form")).find((candidate) =>
+      Array.from(candidate.querySelectorAll("button")).some((button) => {
+        const label = button.textContent?.trim() ?? "";
+        return label === "Send" || label === "Sending…";
+      }),
+    );
+    const button = form?.querySelector('button[type="submit"]');
+    if (!button || button.disabled) return false;
+    button.click();
+    return true;
+  })()`);
+  assert(clicked, "VoiceInputBar Send button was missing or disabled");
+}
+
+async function clickAllows(browser) {
+  return browser.evalJS(`(() => {
+    const buttons = Array.from(document.querySelectorAll("button")).filter(
+      (button) => button.textContent?.trim() === "Allow" && !button.disabled,
+    );
+    for (const button of buttons) button.click();
+    return buttons.length;
+  })()`);
+}
+
+async function activeSessionLine(browser) {
+  return browser.evalJS(`(() => {
+    const line = document.querySelector('p[aria-live="polite"]')?.textContent?.trim() ?? "";
+    const parts = line.split(" · ");
+    if (parts.length < 2 || !parts[0]) return null;
+    return { id: parts[0], status: parts.slice(1).join(" · "), line };
+  })()`);
+}
+
+async function startNamedSession(browser, { project, agentLabel, modelPrefix, timeoutMs }) {
+  await selectLabeledOption(browser, "Project", project);
+  await selectLabeledOption(browser, "Agent", agentLabel);
+  await browser.waitFor(
+    `(() => {
+      const label = Array.from(document.querySelectorAll("label")).find(
+        (node) => node.textContent?.trim() === "Model" && !node.closest("dialog"),
+      );
+      const select = label && label.htmlFor ? document.getElementById(label.htmlFor) : null;
+      if (!select || select.disabled) return null;
+      const models = Array.from(select.options).map((option) => option.value).filter((value) => value.length > 0);
+      if (models.length === 0) return null;
+      if (${JSON.stringify(modelPrefix)} && !models.some((model) => model.startsWith(${JSON.stringify(modelPrefix)}))) return null;
+      return models;
+    })()`,
+    `${agentLabel} models`,
+    15_000,
+  );
+  const before = countResponses(browser, isSessionCreate);
+  await clickNamedButton(browser, "Start session");
+  const created = await waitForNewResponse(
+    browser,
+    isSessionCreate,
+    before,
+    `POST /api/v1/sessions for ${agentLabel}`,
+    timeoutMs,
+  );
+  return created;
+}
+
+function isSessionCreate(response) {
+  if (response.method !== "POST") return false;
+  let pathname = "";
+  try {
+    pathname = new URL(response.url).pathname;
+  } catch {
+    return false;
+  }
+  return pathname === "/api/v1/sessions";
+}
+
+async function runLiveMvpScenario(browser, evidenceDir, daemon) {
+  assert(fs.existsSync("/home/ash/.grok/bin/grok"), "real grok binary missing at /home/ash/.grok/bin/grok");
+  assert(fs.existsSync("/home/ash/.local/bin/agy"), "real agy binary missing at /home/ash/.local/bin/agy");
+
+  browser.resetTrackers();
+  await browser.setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height, false);
+  await clickNav(browser, "Sessions");
+  await browser.waitFor(
+    `document.querySelector("h1")?.textContent?.trim() === "Sessions"`,
+    "Sessions heading before live agents",
+    10_000,
+  );
+
+  const grokFramesBefore = browser.wsFrames.length;
+  const grokCreate = await startNamedSession(browser, {
+    project: "demo-repo",
+    agentLabel: "grok (pty)",
+    modelPrefix: "grok-",
+    timeoutMs: 30_000,
+  });
+  assert(
+    grokCreate.status === 201,
+    `expected grok session 201, got ${grokCreate.status}; alerts=${JSON.stringify(await pageAlerts(browser))} logs=${JSON.stringify(daemon.logs())}`,
+  );
+
+  const grokReadyDeadline = Date.now() + 25_000;
+  let grokTerminal = null;
+  while (Date.now() < grokReadyDeadline) {
+    grokTerminal = await readTerminal(browser);
+    const headingIsGrok = await browser.evalJS(
+      `Array.from(document.querySelectorAll("h2")).some((node) => (node.textContent ?? "").includes("grok"))`,
+    );
+    const payload = visibleTerminalText(roamWsPayload(browser, grokFramesBefore));
+    const screen = visibleTerminalText(grokTerminal?.text ?? "");
+    if (headingIsGrok && grokTerminal?.xterm && screen.includes("Grok Build") && payload.includes("Grok Build")) {
+      break;
+    }
+    await sleep(100);
+  }
+  const grokScreen = visibleTerminalText(grokTerminal?.text ?? "");
+  const grokPayload = visibleTerminalText(roamWsPayload(browser, grokFramesBefore));
+  assert(grokTerminal?.xterm, "grok output did not mount in the xterm.js TerminalView");
+  assert(grokScreen.includes("Grok Build"), `xterm did not render a Grok Build frame: ${grokScreen.slice(0, 400)}`);
+  assert(
+    grokPayload.includes("Grok Build"),
+    `no /ws frame carried the Grok Build frame: ${grokPayload.slice(0, 400)}`,
+  );
+
+  await browser.evalJS(`document.querySelector('[aria-label="Terminal"]')?.scrollIntoView({ block: "center" })`);
+  await sleep(150);
+  const grokDesktopShot = path.join(evidenceDir, "web-grok-terminal-desktop.png");
+  await browser.captureScreenshot(grokDesktopShot);
+  await browser.setViewport(MOBILE_VIEWPORT.width, MOBILE_VIEWPORT.height, true);
+  await browser.evalJS(`document.querySelector('[aria-label="Terminal"]')?.scrollIntoView({ block: "center" })`);
+  await sleep(150);
+  const grokMobileOverflow = await browser.evalJS(`document.documentElement.scrollWidth > window.innerWidth`);
+  assert(!grokMobileOverflow, "grok terminal mobile horizontal overflow");
+  const grokMobileShot = path.join(evidenceDir, "web-grok-terminal-mobile.png");
+  await browser.captureScreenshot(grokMobileShot);
+  await browser.setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height, false);
+
+  const grokPrompt = "ping from roam";
+  await fillVoiceComposer(browser, grokPrompt);
+  const grokReplyFrames = browser.wsFrames.length;
+  await clickVoiceSend(browser);
+  const composerClearedDeadline = Date.now() + 20_000;
+  let composerCleared = false;
+  while (Date.now() < composerClearedDeadline) {
+    if ((await voiceComposerValue(browser)) === "") {
+      composerCleared = true;
+      break;
+    }
+    await sleep(75);
+  }
+  assert(
+    composerCleared,
+    `VoiceInputBar composer did not clear after sending to grok; alerts=${JSON.stringify(await pageAlerts(browser))}`,
+  );
+
+  const grokReplyDeadline = Date.now() + 35_000;
+  let grokReply = "";
+  while (Date.now() < grokReplyDeadline) {
+    await clickAllows(browser);
+    const screen = visibleTerminalText((await readTerminal(browser))?.text ?? "");
+    const payload = visibleTerminalText(roamWsPayload(browser, grokReplyFrames));
+    grokReply = `${screen}\n${payload}`;
+    if (GROK_REPLY_MARKERS.some((marker) => grokReply.includes(marker))) {
+      break;
+    }
+    await sleep(150);
+  }
+  assert(
+    GROK_REPLY_MARKERS.some((marker) => grokReply.includes(marker)),
+    `grok did not stream a reply over /ws into the terminal: ${grokReply.slice(-500)}`,
+  );
+  await browser.evalJS(`document.querySelector('[aria-label="Terminal"]')?.scrollIntoView({ block: "center" })`);
+  await sleep(150);
+  const grokReplyShot = path.join(evidenceDir, "web-grok-reply-desktop.png");
+  await browser.captureScreenshot(grokReplyShot);
+
+  const agyFramesBefore = browser.wsFrames.length;
+  const agyCreate = await startNamedSession(browser, {
+    project: "demo-repo",
+    agentLabel: "agy (acp)",
+    modelPrefix: "",
+    timeoutMs: 60_000,
+  });
+  assert(
+    agyCreate.status === 201,
+    `expected agy session 201, got ${agyCreate.status}; alerts=${JSON.stringify(await pageAlerts(browser))} logs=${JSON.stringify(daemon.logs())}`,
+  );
+  await browser.waitFor(
+    `Array.from(document.querySelectorAll("h2")).some((node) => (node.textContent ?? "").includes("agy"))`,
+    "active agy session heading",
+    15_000,
+  );
+
+  const agyPrompt = "Reply with only the word hi. Do not use tools.";
+  await fillVoiceComposer(browser, agyPrompt);
+  const agyStreamFrames = browser.wsFrames.length;
+  await clickVoiceSend(browser);
+  const agyDeadline = Date.now() + 90_000;
+  let agyCleared = false;
+  let agyStream = "";
+  while (Date.now() < agyDeadline) {
+    await clickAllows(browser);
+    if ((await voiceComposerValue(browser)) === "") {
+      agyCleared = true;
+    }
+    agyStream = roamWsPayload(browser, agyStreamFrames);
+    const chunked = agyStream.includes("event.chunk") && /"text"\s*:\s*"/.test(agyStream);
+    if (agyCleared && chunked) {
+      break;
+    }
+    await sleep(200);
+  }
+  assert(
+    agyCleared,
+    `VoiceInputBar composer did not clear after sending to agy; alerts=${JSON.stringify(await pageAlerts(browser))}`,
+  );
+  assert(
+    agyStream.includes("event.chunk") && /"text"\s*:\s*"/.test(agyStream),
+    `agy did not stream a chunk over /ws: ${agyStream.slice(-500)}`,
+  );
+  await browser.evalJS(`document.querySelector('[aria-label="Session stream"]')?.scrollIntoView({ block: "center" })`);
+  await sleep(150);
+  const agyDesktopShot = path.join(evidenceDir, "web-agy-stream-desktop.png");
+  await browser.captureScreenshot(agyDesktopShot);
+  await browser.setViewport(MOBILE_VIEWPORT.width, MOBILE_VIEWPORT.height, true);
+  await browser.evalJS(`document.querySelector('[aria-label="Session stream"]')?.scrollIntoView({ block: "center" })`);
+  await sleep(150);
+  const agyMobileOverflow = await browser.evalJS(`document.documentElement.scrollWidth > window.innerWidth`);
+  assert(!agyMobileOverflow, "agy stream mobile horizontal overflow");
+  const agyMobileShot = path.join(evidenceDir, "web-agy-stream-mobile.png");
+  await browser.captureScreenshot(agyMobileShot);
+  await browser.setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height, false);
+
+  await browser.evalJS(`document.querySelector("button") && Array.from(document.querySelectorAll("button")).find((node) => node.textContent?.trim() === "Press to speak")?.scrollIntoView({ block: "center" })`);
+  await browser.evalJS(`(() => {
+    const button = Array.from(document.querySelectorAll("button")).find(
+      (node) => node.textContent?.trim() === "Press to speak",
+    );
+    if (!button) throw new Error("Press to speak missing");
+    button.dispatchEvent(new PointerEvent("pointerdown", {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      pointerId: 1,
+      pointerType: "mouse",
+      isPrimary: true,
+    }));
+  })()`);
+  const dictationDeadline = Date.now() + 8_000;
+  let dictation = null;
+  while (Date.now() < dictationDeadline) {
+    dictation = await browser.evalJS(`(() => {
+      const text = document.body.innerText;
+      if (text.includes("Speech recognition is unavailable.")) return "unavailable";
+      if (text.includes("Speech recognition failed.")) return "failed";
+      if (text.includes("Microphone permission denied")) return "denied";
+      if (text.includes("Listening…")) return "listening";
+      if (document.querySelector('[role="timer"]')) return "recording";
+      return null;
+    })()`);
+    if (dictation) {
+      break;
+    }
+    await sleep(75);
+  }
+  await browser.evalJS(`(() => {
+    const button = Array.from(document.querySelectorAll("button")).find(
+      (node) => node.textContent?.trim() === "Press to speak",
+    );
+    button?.dispatchEvent(new PointerEvent("pointerup", {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      pointerId: 1,
+      pointerType: "mouse",
+      isPrimary: true,
+    }));
+  })()`);
+  if (!dictation) {
+    const visible = await browser.evalJS(`document.body.innerText.slice(0, 1200)`);
+    throw new Error(`dictation control did not react. page=${visible}`);
+  }
+
+  const session = await activeSessionLine(browser);
+  assert(session?.id, "active session id missing before audio validation");
+  const failedBeforeAudio = browser.failedResponses.length;
+  const audioResult = await browser.evalJS(`(async () => {
+    const blob = new Blob(["roam-mvp"], { type: "audio/wav" });
+    const form = new FormData();
+    form.append("audio", blob, "clip.wav");
+    const response = await fetch(${JSON.stringify("/api/v1/sessions/") } + ${JSON.stringify(session.id)} + "/input", {
+      method: "POST",
+      body: form,
+      credentials: "same-origin",
+    });
+    const body = await response.text();
+    return { status: response.status, body: body.slice(0, 500) };
+  })()`);
+  assert(
+    audioResult.status === 400 && /audio/i.test(audioResult.body),
+    `multipart audio endpoint did not validate unsupported audio (status=${audioResult.status} body=${audioResult.body})`,
+  );
+  const ignoredFailureIndexes = new Set();
+  for (let index = failedBeforeAudio; index < browser.failedResponses.length; index += 1) {
+    ignoredFailureIndexes.add(index);
+  }
+
+  await clickNamedButton(browser, "Diff");
+  const diffText = await browser.waitFor(
+    `(() => {
+      const region = document.querySelector('[aria-label="Project diff"]');
+      if (!region) return null;
+      const text = region.textContent?.trim() ?? "";
+      if (text.includes("Loading diff")) return null;
+      return text;
+    })()`,
+    "Diff drawer",
+    15_000,
+  );
+  assert(
+    /No changed files|additions/.test(diffText),
+    `Diff drawer did not show a stat result: ${diffText}`,
+  );
+  const diffShot = path.join(evidenceDir, "web-diff-desktop.png");
+  await browser.captureScreenshot(diffShot);
+
+  const stopsBefore = countResponses(
+    browser,
+    (response) => response.method === "POST" && response.url.includes("/stop"),
+  );
+  await clickNamedButton(browser, "Stop");
+  const stopResponse = await waitForNewResponse(
+    browser,
+    (response) => response.method === "POST" && response.url.includes("/stop"),
+    stopsBefore,
+    "POST session stop",
+    20_000,
+  );
+  assert(stopResponse.status === 200, `expected stop status 200, got ${stopResponse.status}`);
+  await browser.waitFor(
+    `document.body.innerText.includes("paused_resumable") && Array.from(document.querySelectorAll("button")).some((button) => button.textContent?.trim().startsWith("Resume")) && Array.from(document.querySelectorAll("button")).some((button) => button.textContent?.trim() === "Switch Model")`,
+    "Resume / Handoff modal",
+    15_000,
+  );
+  const handoffShot = path.join(evidenceDir, "web-handoff-desktop.png");
+  await browser.captureScreenshot(handoffShot);
+  await clickNamedButton(browser, "Switch Model");
+  await browser.waitFor(`Boolean(document.querySelector("dialog[open]"))`, "handoff dialog", 5_000);
+  const handoffsBefore = countResponses(
+    browser,
+    (response) => response.method === "POST" && response.url.includes("/handoff"),
+  );
+  await browser.evalJS(`(() => {
+    const dialog = document.querySelector("dialog[open]");
+    if (!dialog) throw new Error("handoff dialog missing");
+    const note = dialog.querySelector('[aria-label="Note"]');
+    if (!note) throw new Error("handoff note missing");
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value").set;
+    setter.call(note, "issue-089 live handoff");
+    note.dispatchEvent(new Event("input", { bubbles: true }));
+    const submit = Array.from(dialog.querySelectorAll("button")).find((node) => node.textContent?.trim() === "Handoff");
+    if (!submit || submit.disabled) throw new Error("Handoff button missing");
+    submit.click();
+  })()`);
+  const handoffResponse = await waitForNewResponse(
+    browser,
+    (response) => response.method === "POST" && response.url.includes("/handoff"),
+    handoffsBefore,
+    "POST session handoff",
+    45_000,
+  );
+  assert(
+    handoffResponse.status === 202,
+    `expected handoff status 202, got ${handoffResponse.status}; alerts=${JSON.stringify(await pageAlerts(browser))}`,
+  );
+
+  await browser.setViewport(MOBILE_VIEWPORT.width, MOBILE_VIEWPORT.height, true);
+  await clickNav(browser, "Projects");
+  await browser.waitFor(
+    `document.querySelector("h1")?.textContent?.trim() === "Projects" && document.body.innerText.includes("demo-repo") && document.body.innerText.includes("plain-notes")`,
+    "Projects tab still lists git and non-git projects",
+    10_000,
+  );
+  await clickNav(browser, "Sessions");
+  await browser.waitFor(
+    `document.querySelector("h1")?.textContent?.trim() === "Sessions"`,
+    "Sessions tab after live agents",
+    10_000,
+  );
+  await clickNav(browser, "Device");
+  await browser.waitFor(
+    `document.querySelector("h1")?.textContent?.trim() === "Device" && location.pathname === "/device"`,
+    "Device tab after live agents",
+    10_000,
+  );
+  const tabsOverflow = await browser.evalJS(`document.documentElement.scrollWidth > window.innerWidth`);
+  assert(!tabsOverflow, "mobile tabs horizontal overflow after live agents");
+  const ignored = ignoredFailureIndexes;
+  const unexpected = browser.failedResponses.filter((_, index) => !ignored.has(index));
+  assert(browser.consoleErrors.length === 0, `live MVP console errors: ${browser.consoleErrors.join("; ")}`);
+  assert(browser.pageExceptions.length === 0, `live MVP page exceptions: ${browser.pageExceptions.join("; ")}`);
+  assert(unexpected.length === 0, `live MVP failed HTTP responses: ${JSON.stringify(unexpected)}`);
+  const tabsShot = path.join(evidenceDir, "web-device-after-agents-mobile.png");
+  await browser.captureScreenshot(tabsShot);
+
+  return [
+    {
+      name: "web-grok-pty-desktop",
+      surface: "web",
+      url: `${daemon.baseUrl}/`,
+      viewport: DESKTOP_VIEWPORT,
+      status: "pass",
+      sessionCreateStatus: grokCreate.status,
+      composerCleared: true,
+      screenshot: grokReplyShot,
+    },
+    {
+      name: "web-grok-pty-mobile",
+      surface: "web",
+      url: `${daemon.baseUrl}/`,
+      viewport: MOBILE_VIEWPORT,
+      status: "pass",
+      screenshot: grokMobileShot,
+    },
+    {
+      name: "web-agy-acp-desktop",
+      surface: "web",
+      url: `${daemon.baseUrl}/`,
+      viewport: DESKTOP_VIEWPORT,
+      status: "pass",
+      sessionCreateStatus: agyCreate.status,
+      composerCleared: agyCleared,
+      screenshot: agyDesktopShot,
+    },
+    {
+      name: "web-live-controls-desktop",
+      surface: "web",
+      url: `${daemon.baseUrl}/`,
+      viewport: DESKTOP_VIEWPORT,
+      status: "pass",
+      dictation,
+      audioStatus: audioResult.status,
+      diff: diffText,
+      stopStatus: stopResponse.status,
+      handoffStatus: handoffResponse.status,
+      screenshot: handoffShot,
+    },
+    {
+      name: "web-tabs-after-agents-mobile",
+      surface: "web",
+      url: `${daemon.baseUrl}/device`,
+      viewport: MOBILE_VIEWPORT,
+      status: "pass",
+      screenshot: tabsShot,
+    },
+  ];
 }
 
 async function runWebScenarios(browser, evidenceDir, scratchDir) {
@@ -1233,7 +1869,7 @@ async function runWebScenarios(browser, evidenceDir, scratchDir) {
 
     // 6. Desktop sidebar layout check on Sessions, verify populated selects, rescan, select model
     browser.resetTrackers();
-    await browser.setViewport(1280, 800, false);
+    await browser.setViewport(1440, 900, false);
     await browser.evalJS(
       `Array.from(document.querySelectorAll("nav button")).find((b) => b.textContent.trim() === "Sessions").click()`,
     );
@@ -1241,7 +1877,7 @@ async function runWebScenarios(browser, evidenceDir, scratchDir) {
       await verifySessionsScenario(browser, {
         name: "web-sessions-desktop",
         baseUrl: daemon.baseUrl,
-        viewport: { width: 1280, height: 800, mobile: false },
+        viewport: { width: 1440, height: 900, mobile: false },
         screenshotPath: path.join(evidenceDir, "web-sessions-desktop.png"),
         expectAgy,
         expectGrok,
@@ -1301,13 +1937,15 @@ async function runWebScenarios(browser, evidenceDir, scratchDir) {
       name: "web-nongit-session-desktop",
       surface: "web",
       url: `${daemon.baseUrl}/`,
-      viewport: { width: 1280, height: 800, mobile: false },
+      viewport: { width: 1440, height: 900, mobile: false },
       status: "pass",
       h1: "Sessions",
       nonGitSessionStarted: true,
       sessionCreateStatus: createSessionResp.status,
       screenshot: nonGitSessionShot,
     });
+
+    results.push(...(await runLiveMvpScenario(browser, evidenceDir, daemon)));
   } finally {
     await daemon.close();
   }
