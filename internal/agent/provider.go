@@ -114,6 +114,13 @@ type Input struct {
 	Audio *AudioInput
 }
 
+func textlessAudioUnsupported(input Input) error {
+	if input.Audio != nil && input.Text == "" {
+		return &AgentError{Kind: ErrorProtocol, Message: "selected model does not support audio input"}
+	}
+	return nil
+}
+
 // PTYResizer updates the live terminal size of a running session.
 type PTYResizer interface {
 	Resize(ctx context.Context, sessionID string, rows, cols uint16) error

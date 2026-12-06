@@ -152,8 +152,8 @@ func (a *ACPAdapter) Resume(ctx context.Context, req ResumeRequest) (*SessionHan
 }
 
 func (a *ACPAdapter) SendInput(ctx context.Context, sessionID string, input Input) error {
-	if input.Audio != nil && input.Text == "" {
-		return &AgentError{Kind: ErrorProtocol, Message: "selected model does not support audio input"}
+	if err := textlessAudioUnsupported(input); err != nil {
+		return err
 	}
 	sess, ok := a.getSession(sessionID)
 	if !ok {
