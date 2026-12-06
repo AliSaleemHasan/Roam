@@ -1,22 +1,22 @@
 # Issue index
 
 Project: Roam
-Issues: 74  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065
+Issues: 89  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087
 
 ## Layers
 
 | layer | issues |
 |---|---|
-| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065 |
-| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-063, issue-064, issue-066 |
-| 2 | issue-003, issue-006, issue-008, issue-011, issue-029, issue-036, issue-053, issue-059, issue-067 |
+| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087 |
+| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-063, issue-064, issue-066, issue-076, issue-081, issue-085, issue-088 |
+| 2 | issue-003, issue-006, issue-008, issue-011, issue-029, issue-036, issue-053, issue-059, issue-067, issue-077, issue-089 |
 | 3 | issue-004, issue-007, issue-009, issue-012, issue-030, issue-037, issue-068 |
-| 4 | issue-005, issue-010, issue-013, issue-031, issue-069 |
-| 5 | issue-014, issue-015, issue-032, issue-070 |
-| 6 | issue-016, issue-017, issue-033, issue-071 |
-| 7 | issue-018, issue-026, issue-072 |
-| 8 | issue-019, issue-021, issue-073 |
-| 9 | issue-020, issue-022, issue-074 |
+| 4 | issue-005, issue-010, issue-013, issue-031, issue-070 |
+| 5 | issue-014, issue-015, issue-032, issue-072 |
+| 6 | issue-016, issue-017, issue-033, issue-073 |
+| 7 | issue-018, issue-026, issue-074 |
+| 8 | issue-019, issue-021 |
+| 9 | issue-020, issue-022 |
 | 10 | issue-023, issue-038 |
 | 11 | issue-024 |
 | 12 | issue-025 |
@@ -102,13 +102,23 @@ flowchart TB
   issue-065 --> issue-066
   issue-066 --> issue-067
   issue-067 --> issue-068
-  issue-068 --> issue-069
   issue-068 --> issue-070
   issue-069 --> issue-070
-  issue-070 --> issue-071
+  issue-070 --> issue-072
   issue-071 --> issue-072
   issue-072 --> issue-073
   issue-073 --> issue-074
+  issue-075 --> issue-076
+  issue-076 --> issue-077
+  issue-078 --> issue-081
+  issue-079 --> issue-081
+  issue-080 --> issue-081
+  issue-083 --> issue-085
+  issue-084 --> issue-085
+  issue-083 --> issue-088
+  issue-085 --> issue-089
+  issue-087 --> issue-089
+  issue-088 --> issue-089
 ```
 
 ## Issues
@@ -183,9 +193,24 @@ flowchart TB
 | issue-066 | issue-065 | `issue/issue-065` | Auto-discover, persist YAML, and wire catalog on roam up | api | issue-065 | [issue-066.md](./issue-066.md) |
 | issue-067 | — | `issue/issue-067` | Support live catalog and provider reload in server and engine | api | issue-066 | [issue-067.md](./issue-067.md) |
 | issue-068 | issue-067 | `issue/issue-067` | Add POST /api/v1/capabilities/rescan and POST /api/v1/providers | api | issue-067 | [issue-068.md](./issue-068.md) |
-| issue-069 | — | `issue/issue-069` | Add one-tap Scan again and guided Connect model server UI | ui | issue-068 | [issue-069.md](./issue-069.md) |
+| issue-069 | — | `issue/issue-069` | Add one-tap Scan again and guided Connect model server UI | ui | — | [issue-069.md](./issue-069.md) |
 | issue-070 | — | `issue/issue-070` | Rebuild embedded PWA and add auto-discovery and connect E2E tests | test | issue-068, issue-069 | [issue-070.md](./issue-070.md) |
-| issue-071 | — | `issue/issue-071` | Remove internal/forge, MCP forge tools, and drone/go-scm dependency | infra | issue-070 | [issue-071.md](./issue-071.md) |
-| issue-072 | issue-071 | `issue/issue-071` | Remove forge probing and forge fields from discovery and server | api | issue-071 | [issue-072.md](./issue-072.md) |
+| issue-071 | — | `issue/issue-071` | Remove internal/forge, MCP forge tools, and drone/go-scm dependency | infra | — | [issue-071.md](./issue-071.md) |
+| issue-072 | issue-071 | `issue/issue-071` | Remove forge probing and forge fields from discovery and server | api | issue-070, issue-071 | [issue-072.md](./issue-072.md) |
 | issue-073 | — | `issue/issue-073` | Remove stale forge fields and copy from web/ and site/ | ui | issue-072 | [issue-073.md](./issue-073.md) |
 | issue-074 | issue-073 | `issue/issue-073` | Rebuild embedded PWA and verify clean build after forge removal | test | issue-073 | [issue-074.md](./issue-074.md) |
+| issue-075 | — | `issue/issue-075` | Configure ACP subcommand args, realistic ACP probe timeout, and args refresh in discovery | data | — | [issue-075.md](./issue-075.md) |
+| issue-076 | issue-075 | `issue/issue-075` | Use realistic ACP scan budget in roam up startup and rescan | api | issue-075 | [issue-076.md](./issue-076.md) |
+| issue-077 | — | `issue/issue-077` | Drive real bin/roam up --lan daemon in browser UI E2E and verify populated Agent/Model selects | ui | issue-076 | [issue-077.md](./issue-077.md) |
+| issue-078 | — | `issue/issue-078` | Unify agent model discovery across all CLI agents and forward --model in PTYAdapter | data | — | [issue-078.md](./issue-078.md) |
+| issue-079 | — | `issue/issue-079` | Handle missing project folders explicitly (DIRECTORY_NOT_FOUND vs create_dir) in POST /api/v1/projects | api | — | [issue-079.md](./issue-079.md) |
+| issue-080 | — | `issue/issue-080` | Make VCS (.git) optional in SessionEngine workspace acquisition and checkpoints | api | — | [issue-080.md](./issue-080.md) |
+| issue-081 | — | `issue/issue-081` | Add missing-folder UX in ProjectsPanel, rebuild embedded PWA, and verify grok models and non-git projects live in browser E2E | ui | issue-078, issue-079, issue-080 | [issue-081.md](./issue-081.md) |
+| issue-082 | — | `issue/issue-082` | Wire SessionEngine and input events into WSHub.Publish | api | — | [issue-082.md](./issue-082.md) |
+| issue-083 | — | `issue/issue-083` | Handle input, error, stream, and structured frames in RoamWSClient | ui | — | [issue-083.md](./issue-083.md) |
+| issue-084 | — | `issue/issue-084` | Upgrade PTYAdapter to a universal real-terminal bridge with resize | api | — | [issue-084.md](./issue-084.md) |
+| issue-085 | — | `issue/issue-085` | Render PTY sessions in xterm.js and structured blocks in SessionStream | ui | issue-083, issue-084 | [issue-085.md](./issue-085.md) |
+| issue-086 | — | `issue/issue-086` | Forward uploaded audio clips through SessionEngine to audio adapters | api | — | [issue-086.md](./issue-086.md) |
+| issue-087 | — | `issue/issue-087` | Polish VoiceInputBar send feedback and speech dictation UX | ui | — | [issue-087.md](./issue-087.md) |
+| issue-088 | — | `issue/issue-088` | Mount PermissionCard, HandoffModal, and DiffDrawer in SessionsPanel | ui | issue-083 | [issue-088.md](./issue-088.md) |
+| issue-089 | — | `issue/issue-089` | Rebuild embedded PWA and verify full MVP live with real agents | test | issue-085, issue-087, issue-088 | [issue-089.md](./issue-089.md) |
