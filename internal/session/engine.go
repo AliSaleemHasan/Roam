@@ -80,6 +80,7 @@ type managedSession struct {
 	nextSubID         uint64
 	subsClosed        bool
 	released          bool
+	leaseHeld         bool
 	stopRequested     bool
 	stopCheckpointErr error
 
@@ -291,6 +292,7 @@ func (e *SessionEngine) Create(ctx context.Context, req CreateRequest) (store.Se
 		workDir:       workDir,
 		initialPrompt: req.InitialPrompt,
 		useWorktree:   effectiveUseWorktree,
+		leaseHeld:     !effectiveUseWorktree,
 		provider:      provider,
 		handle:        handle,
 		state:         agent.StateRunning,
@@ -390,6 +392,11 @@ func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
 
 	if err := e.transitionState(ctx, ms, agent.StatePausedResumable); err != nil && !errors.Is(err, ErrInvalidTransition) && stopErr == nil {
 		stopErr = err
+	}
+
+	if ms.getState() == agent.StatePausedResumable {
+		e.dropWriterLease(ms)
+		return stopErr
 	}
 
 	e.releaseSessionResources(ctx, ms)
@@ -681,6 +688,39 @@ func (e *SessionEngine) transitionState(ctx context.Context, ms *managedSession,
 	return nil
 }
 
+func (e *SessionEngine) holdWriterLease(ms *managedSession) (bool, error) {
+	if ms.useWorktree || e.cfg.Leases == nil {
+		return false, nil
+	}
+	ms.mu.Lock()
+	held := ms.leaseHeld
+	ms.mu.Unlock()
+	if held {
+		return false, nil
+	}
+	if err := e.cfg.Leases.Acquire(ms.projectPath, ms.id); err != nil {
+		return false, err
+	}
+	ms.mu.Lock()
+	already := ms.leaseHeld
+	ms.leaseHeld = true
+	ms.mu.Unlock()
+	if already {
+		return false, nil
+	}
+	return true, nil
+}
+
+func (e *SessionEngine) dropWriterLease(ms *managedSession) {
+	if ms.useWorktree || e.cfg.Leases == nil {
+		return
+	}
+	e.cfg.Leases.Release(ms.projectPath, ms.id)
+	ms.mu.Lock()
+	ms.leaseHeld = false
+	ms.mu.Unlock()
+}
+
 func (e *SessionEngine) releaseSessionResources(ctx context.Context, ms *managedSession) {
 	ms.mu.Lock()
 	if ms.released {
@@ -688,6 +728,7 @@ func (e *SessionEngine) releaseSessionResources(ctx context.Context, ms *managed
 		return
 	}
 	ms.released = true
+	ms.leaseHeld = false
 	ms.mu.Unlock()
 
 	if ms.useWorktree {
