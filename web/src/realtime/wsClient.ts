@@ -74,6 +74,7 @@ function isBlockKind(value: string): value is BlockKind {
 function readChunkStream(value: string): ChunkStream | null {
   switch (value) {
     case "terminal":
+    case "assistant":
       return value;
     default:
       return null;
