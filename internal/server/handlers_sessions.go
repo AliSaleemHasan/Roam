@@ -88,6 +88,7 @@ func mountSessionHandlers(r chi.Router, h *apiHandlers) {
 	r.Post("/sessions", h.createSession)
 	r.Get("/sessions/{id}", h.getSession)
 	r.Post("/sessions/{id}/input", h.postSessionInput)
+	r.Post("/sessions/{id}/resize", h.postSessionResize)
 	r.Post("/sessions/{id}/resume", h.postSessionResume)
 	r.Post("/sessions/{id}/handoff", h.postSessionHandoff)
 	r.Post("/sessions/{id}/permission/{perm_id}", h.postPermissionReply)
@@ -230,6 +231,31 @@ func (h *apiHandlers) postSessionInput(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeAcceptedEvent(w, eventID)
+}
+
+func (h *apiHandlers) postSessionResize(w http.ResponseWriter, r *http.Request) {
+	if h.deps.Engine == nil {
+		writeAPIError(w, r, errors.New("server: session engine is not configured"))
+		return
+	}
+	id := chi.URLParam(r, "id")
+	var req struct {
+		Rows uint16 `json:"rows"`
+		Cols uint16 `json:"cols"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeBadRequest(w, r, "request body must be JSON")
+		return
+	}
+	if err := h.deps.Engine.Resize(r.Context(), id, req.Rows, req.Cols); err != nil {
+		if errors.Is(err, agent.ErrWinsizeOutOfRange) {
+			writeBadRequest(w, r, err.Error())
+			return
+		}
+		writeAPIError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *apiHandlers) postSessionAudioInput(w http.ResponseWriter, r *http.Request) {

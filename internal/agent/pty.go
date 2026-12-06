@@ -514,6 +514,8 @@ func (s *ptySession) signalGroup(sig syscall.Signal) {
 
 func (s *ptySession) closePTY() {
 	s.closeOnce.Do(func() {
+		s.writeMu.Lock()
+		defer s.writeMu.Unlock()
 		_ = s.ptmx.Close()
 	})
 }

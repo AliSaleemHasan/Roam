@@ -296,6 +296,20 @@ func (e *SessionEngine) SendInput(ctx context.Context, sessionID string, input a
 	return ms.getProvider().SendInput(ctx, sessionID, input)
 }
 
+func (e *SessionEngine) Resize(ctx context.Context, sessionID string, rows, cols uint16) error {
+	e.mu.Lock()
+	ms, ok := e.sessions[sessionID]
+	e.mu.Unlock()
+	if !ok {
+		return ErrSessionNotFound
+	}
+	resizer, ok := ms.getProvider().(agent.PTYResizer)
+	if !ok || resizer == nil {
+		return fmt.Errorf("%w: resize", ErrProviderNotFound)
+	}
+	return resizer.Resize(ctx, sessionID, rows, cols)
+}
+
 func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
 	if ctx == nil {
 		ctx = context.Background()
