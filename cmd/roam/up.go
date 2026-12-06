@@ -272,6 +272,11 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 		AllowedOriginHost:  allowedOrigin,
 		AllowedOriginHosts: allowedOrigins,
 	})
+	eng.SetOnEventsPersisted(func(events []store.Event) {
+		for _, ev := range events {
+			hub.Publish(ev)
+		}
+	})
 	handler := rejectPairing(!opts.noPair, routePublic(router, web, hub))
 	srv = &http.Server{
 		Handler:           handler,

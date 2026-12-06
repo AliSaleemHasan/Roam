@@ -51,6 +51,7 @@ type EngineConfig struct {
 	Providers          map[string]agent.AgentProvider
 	FlushInterval      time.Duration
 	DefaultUseWorktree *bool
+	OnEventsPersisted  func([]store.Event)
 }
 
 type LiveEvent struct {
@@ -101,6 +102,9 @@ type SessionEngine struct {
 	cfg     EngineConfig
 	batcher *EventBatcher
 
+	persistMu   sync.RWMutex
+	onPersisted func([]store.Event)
+
 	providersMu sync.RWMutex
 	providers   map[string]agent.AgentProvider
 
@@ -130,9 +134,10 @@ func NewSessionEngine(cfg EngineConfig) *SessionEngine {
 	providers := cloneProviders(cfg.Providers)
 	cfg.Providers = nil
 
-	return &SessionEngine{
+	e := &SessionEngine{
 		cfg:          cfg,
 		batcher:      NewEventBatcher(cfg.Store, cfg.FlushInterval),
+		onPersisted:  cfg.OnEventsPersisted,
 		providers:    providers,
 		sessions:     make(map[string]*managedSession),
 		starting:     make(map[string]struct{}),
@@ -140,6 +145,26 @@ func NewSessionEngine(cfg EngineConfig) *SessionEngine {
 		permInflight: make(map[string]*permResolve),
 		permSent:     make(map[string]agent.PermissionDecision),
 		repoLock:     make(map[string]*sync.Mutex),
+	}
+	e.batcher.SetOnPersisted(e.dispatchPersisted)
+	return e
+}
+
+func (e *SessionEngine) SetOnEventsPersisted(fn func([]store.Event)) {
+	e.persistMu.Lock()
+	e.onPersisted = fn
+	e.persistMu.Unlock()
+}
+
+func (e *SessionEngine) dispatchPersisted(events []store.Event) {
+	if len(events) == 0 {
+		return
+	}
+	e.persistMu.RLock()
+	fn := e.onPersisted
+	e.persistMu.RUnlock()
+	if fn != nil {
+		fn(events)
 	}
 }
 

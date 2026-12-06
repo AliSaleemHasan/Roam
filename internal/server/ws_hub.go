@@ -63,11 +63,19 @@ type clientMessage struct {
 }
 
 func NewWSHub(cfg WSHubConfig) *WSHub {
-	return &WSHub{
+	h := &WSHub{
 		cfg:     cfg,
 		rings:   make(map[string]*RingBuffer),
 		clients: make(map[string][]*wsClient),
 	}
+	if cfg.Engine != nil {
+		cfg.Engine.SetOnEventsPersisted(func(events []store.Event) {
+			for _, ev := range events {
+				h.Publish(ev)
+			}
+		})
+	}
+	return h
 }
 
 // Publish records ev for replay and fan-out.
