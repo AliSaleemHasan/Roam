@@ -17,8 +17,9 @@ type OpenAIAdapterConfig struct {
 
 // OpenAIAdapter implements AgentProvider over an OpenAI-compatible chat completions endpoint.
 type OpenAIAdapter struct {
-	client       *OpenAIClient
-	defaultModel string
+	client        *OpenAIClient
+	defaultModel  string
+	supportsAudio bool
 
 	mu       sync.Mutex
 	sessions map[string]*openAISession
@@ -33,8 +34,9 @@ func NewOpenAIAdapter(cfg OpenAIAdapterConfig) *OpenAIAdapter {
 			APIKey:        cfg.APIKey,
 			SupportsAudio: cfg.SupportsAudio,
 		}),
-		defaultModel: strings.TrimSpace(cfg.DefaultModel),
-		sessions:     make(map[string]*openAISession),
+		defaultModel:  strings.TrimSpace(cfg.DefaultModel),
+		supportsAudio: cfg.SupportsAudio,
+		sessions:      make(map[string]*openAISession),
 	}
 }
 
@@ -57,6 +59,14 @@ func (a *OpenAIAdapter) SendInput(ctx context.Context, sessionID string, input I
 	if !ok {
 		return &AgentError{Kind: ErrorProtocol, Message: "unknown session " + sessionID}
 	}
+	message := ChatMessage{Role: "user", Content: input.Text}
+	if input.Audio != nil {
+		var buildErr error
+		message, buildErr = BuildAudioUserMessage(a.supportsAudio, input.Text, *input.Audio)
+		if buildErr != nil {
+			return buildErr
+		}
+	}
 	if !sess.track() {
 		return &AgentError{Kind: ErrorUserStopped, Message: "session stopped"}
 	}
@@ -66,7 +76,7 @@ func (a *OpenAIAdapter) SendInput(ctx context.Context, sessionID string, input I
 	}
 	turnCtx, cancel := sess.callerContext(ctx)
 	defer cancel()
-	_, err := a.stream(turnCtx, sess, sessionID, "", input.Text, sess.emit)
+	_, err := a.stream(turnCtx, sess, sessionID, "", message, sess.emit)
 	if err != nil && turnCtx.Err() == nil {
 		sess.emit(streamErrorEvent(sessionID, err))
 	}
@@ -92,7 +102,7 @@ func (a *OpenAIAdapter) complete(ctx context.Context, sessionID, modelID, prompt
 	}
 	turnCtx, cancel := sess.callerContext(ctx)
 	var queued []AgentEvent
-	_, err := a.stream(turnCtx, sess, sessionID, modelID, prompt, func(ev AgentEvent) {
+	_, err := a.stream(turnCtx, sess, sessionID, modelID, ChatMessage{Role: "user", Content: prompt}, func(ev AgentEvent) {
 		queued = append(queued, ev)
 	})
 	cancel()
@@ -117,7 +127,7 @@ func (a *OpenAIAdapter) complete(ctx context.Context, sessionID, modelID, prompt
 	}, nil
 }
 
-func (a *OpenAIAdapter) stream(ctx context.Context, sess *openAISession, sessionID, modelID, prompt string, onEvent func(AgentEvent)) (*StreamResult, error) {
+func (a *OpenAIAdapter) stream(ctx context.Context, sess *openAISession, sessionID, modelID string, message ChatMessage, onEvent func(AgentEvent)) (*StreamResult, error) {
 	sess.turnMu.Lock()
 	defer sess.turnMu.Unlock()
 	if sess.isClosed() {
@@ -133,10 +143,7 @@ func (a *OpenAIAdapter) stream(ctx context.Context, sess *openAISession, session
 	res, err := a.client.StreamChat(ctx, ChatCompletionRequest{
 		SessionID: sessionID,
 		Model:     model,
-		Messages: []ChatMessage{{
-			Role:    "user",
-			Content: prompt,
-		}},
+		Messages:  []ChatMessage{message},
 	}, func(ev AgentEvent) {
 		ev.SessionID = sessionID
 		if onEvent != nil {

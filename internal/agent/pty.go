@@ -135,6 +135,9 @@ func hasModelFlag(args []string) bool {
 }
 
 func (a *PTYAdapter) SendInput(ctx context.Context, sessionID string, input Input) error {
+	if input.Audio != nil && input.Text == "" {
+		return &AgentError{Kind: ErrorProtocol, Message: "selected model does not support audio input"}
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}

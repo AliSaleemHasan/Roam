@@ -108,7 +108,8 @@ type ResumeRequest struct {
 
 // Input carries a user turn submitted to an active session.
 type Input struct {
-	Text string
+	Text  string
+	Audio *AudioInput
 }
 
 // Chunk is a streamed text fragment from the agent or terminal.
