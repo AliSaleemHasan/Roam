@@ -7,6 +7,8 @@ import {
 } from "react";
 import { formatApiError } from "../api/client";
 import { ConnectProviderCard } from "../components/ConnectProviderCard";
+import { DiffDrawer } from "../components/DiffDrawer";
+import { PermissionCard } from "../components/PermissionCard";
 import type { ProjectOption } from "../components/ProjectSwitcher";
 import {
   SessionList,
@@ -29,6 +31,9 @@ import type {
   StopSessionResponse,
 } from "../types/workspace";
 import { NewSessionForm } from "./NewSessionForm";
+import { PausedSessionHandoff } from "./PausedSessionHandoff";
+import { useActiveSession } from "./useActiveSession";
+import { useSessionList } from "./useSessionList";
 
 export interface SessionsPanelProps {
   readonly capabilities: CapabilitiesResponse | null;
@@ -40,6 +45,7 @@ export interface SessionsPanelProps {
     request: CreateSessionRequest,
   ) => Promise<SessionRecord>;
   readonly onEndSession: (sessionId: string) => Promise<StopSessionResponse>;
+  readonly onSessionsChanged?: (sessions: readonly SessionRecord[]) => void;
   readonly onRescan: () => Promise<CapabilitiesResponse>;
   readonly onConnectProvider: (
     request: ConnectProviderRequest,
@@ -92,6 +98,7 @@ export function SessionsPanel({
   error,
   onStartSession,
   onEndSession,
+  onSessionsChanged,
   onRescan,
   onConnectProvider,
 }: SessionsPanelProps): ReactElement {
@@ -103,8 +110,14 @@ export function SessionsPanel({
   const [stopping, setStopping] = useState(false);
   const [stopError, setStopError] = useState<string | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
-  const sessionsRef = useRef(sessions);
-  sessionsRef.current = sessions;
+  const [diffOpen, setDiffOpen] = useState(false);
+  const { prompts, checkpointSummary, loadError, retry, noteEvent, dismiss } =
+    useActiveSession(activeSessionId);
+  const noteEventRef = useRef(noteEvent);
+  noteEventRef.current = noteEvent;
+  const listed = useSessionList(sessions, onSessionsChanged);
+  const sessionsRef = useRef(listed.sessions);
+  sessionsRef.current = listed.sessions;
   const clientRef = useRef<RoamWSClient | null>(null);
   const sendFrame = useCallback((payload: Record<string, unknown>): boolean => {
     const client = clientRef.current;
@@ -123,7 +136,12 @@ export function SessionsPanel({
   const activeSession =
     activeSessionId === null
       ? null
-      : (sessions.find((session) => session.id === activeSessionId) ?? null);
+      : (listed.sessions.find((session) => session.id === activeSessionId) ??
+        null);
+
+  useEffect(() => {
+    setDiffOpen(false);
+  }, [activeSessionId]);
 
   const activeProtocol =
     activeSession === null
@@ -143,6 +161,7 @@ export function SessionsPanel({
       sessionId: activeSessionId,
       onEvent: (event) => {
         setEvents((current) => [...current, event]);
+        noteEventRef.current(event);
         if (event.type !== "event.status" || event.statusState === undefined) {
           return;
         }
@@ -221,7 +240,7 @@ export function SessionsPanel({
     name: project.name,
   }));
 
-  const sessionThreads: readonly SessionThread[] = sessions.map((session) => ({
+  const sessionThreads: readonly SessionThread[] = listed.sessions.map((session) => ({
     id: session.id,
     projectId: session.project_id,
     title:
@@ -291,11 +310,19 @@ export function SessionsPanel({
         />
       )}
 
-      {projects.length > 0 && sessions.length > 0 ? (
+      {projects.length > 0 && listed.sessions.length > 0 ? (
         <div className="rounded-2xl border border-border bg-surface p-5">
           <h2 className="mb-3 text-base font-semibold text-fg">
             Active and recent sessions
           </h2>
+          {listed.reloadError !== null ? (
+            <p
+              role="alert"
+              className="mb-3 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-sm text-danger"
+            >
+              {listed.reloadError}
+            </p>
+          ) : null}
           <SessionList
             projects={projectOptions}
             sessions={sessionThreads}
@@ -318,17 +345,31 @@ export function SessionsPanel({
                 {activeSession.id} · {displayedStatus(activeSession)}
               </p>
             </div>
-            <button
-              type="button"
-              disabled={stopping}
-              onClick={() => {
-                void handleStopSession(activeSession.id);
-              }}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-danger-border bg-danger-bg px-4 py-2 text-sm font-medium text-danger transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
-            >
-              {stopping ? "Stopping…" : "Stop"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                aria-expanded={diffOpen}
+                onClick={() => {
+                  setDiffOpen((open) => !open);
+                }}
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-fg transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
+                Diff
+              </button>
+              <button
+                type="button"
+                disabled={stopping}
+                onClick={() => {
+                  void handleStopSession(activeSession.id);
+                }}
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-danger-border bg-danger-bg px-4 py-2 text-sm font-medium text-danger transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+              >
+                {stopping ? "Stopping…" : "Stop"}
+              </button>
+            </div>
           </div>
+
+          {diffOpen ? <DiffDrawer projectId={activeSession.project_id} /> : null}
 
           {stopError !== null ? (
             <p
@@ -337,6 +378,52 @@ export function SessionsPanel({
             >
               {stopError}
             </p>
+          ) : null}
+
+          {loadError !== null ? (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-sm text-danger"
+            >
+              <p>{loadError}</p>
+              <button
+                type="button"
+                onClick={retry}
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-danger-border bg-surface px-3 py-2 text-sm font-medium text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
+                Try again
+              </button>
+            </div>
+          ) : null}
+
+          {prompts.length > 0 ? (
+            <ul className="m-0 flex list-none flex-col gap-3 p-0">
+              {prompts.map((prompt) => (
+                <li key={prompt.id}>
+                  <PermissionCard
+                    sessionId={activeSession.id}
+                    permissionId={prompt.id}
+                    toolName={prompt.toolName}
+                    detail={prompt.detail}
+                    onResolved={() => {
+                      dismiss(prompt.id);
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          {displayedStatus(activeSession) === "paused_resumable" &&
+          checkpointSummary !== null ? (
+            <PausedSessionHandoff
+              session={activeSession}
+              capabilities={capabilities}
+              checkpointSummary={checkpointSummary}
+              onSessionUpdated={() => {
+                void listed.reload();
+              }}
+            />
           ) : null}
 
           <div className="rounded-xl border border-border bg-surface-subtle">
