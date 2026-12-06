@@ -235,6 +235,18 @@ export interface DictationSession {
   abort(): void;
 }
 
+export type DictationStart =
+  | {
+      readonly kind: "started";
+      readonly session: DictationSession;
+    }
+  | {
+      readonly kind: "unavailable";
+    }
+  | {
+      readonly kind: "denied";
+    };
+
 export interface DictationHandlers {
   readonly onTranscript: (transcript: string) => void;
   readonly onStart: () => void;
@@ -332,12 +344,10 @@ function isSpeechAborted(event: Event): boolean {
   return speechErrorCode(event) === "aborted";
 }
 
-export function startDictation(
-  handlers: DictationHandlers,
-): DictationSession | null {
+export function startDictation(handlers: DictationHandlers): DictationStart {
   const Recognition = speechConstructor();
   if (Recognition === null) {
-    return null;
+    return { kind: "unavailable" };
   }
   const recognition = new Recognition();
   recognition.continuous = false;
@@ -377,17 +387,20 @@ export function startDictation(
   } catch (error: unknown) {
     if (isDenied(error)) {
       handlers.onDenied();
-      return null;
+      return { kind: "denied" };
     }
     throw error;
   }
   announceStart();
   return {
-    stop() {
-      recognition.stop();
-    },
-    abort() {
-      recognition.abort();
+    kind: "started",
+    session: {
+      stop() {
+        recognition.stop();
+      },
+      abort() {
+        recognition.abort();
+      },
     },
   };
 }

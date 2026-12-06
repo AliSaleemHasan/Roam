@@ -27,6 +27,7 @@ import {
   startDictation,
   type ActiveRecording,
   type DictationSession,
+  type DictationStart,
   type RecordingStop,
 } from "../voice/recorder";
 
@@ -356,9 +357,9 @@ export function VoiceInputBar({
   }
 
   function beginSpeech(hold: Hold, epoch: number): void {
-    let dictation: DictationSession | null = null;
+    let started: DictationStart;
     try {
-      dictation = startDictation({
+      started = startDictation({
         onTranscript: (transcript) => {
           setText(transcript);
         },
@@ -391,20 +392,36 @@ export function VoiceInputBar({
       setDictationNotice(SPEECH_FAILED);
       return;
     }
-    if (dictation === null) {
-      hold.holding = false;
-      setListening(false);
-      setDictationNotice(SPEECH_UNAVAILABLE);
-      if (hold.epoch === epoch) {
-        promptRef.current?.focus();
+    switch (started.kind) {
+      case "started": {
+        const dictation = started.session;
+        if (!hold.holding || hold.epoch !== epoch) {
+          dictation.abort();
+          return;
+        }
+        hold.capture = { mode: "speech", dictation };
+        return;
       }
-      return;
+      case "unavailable":
+        hold.holding = false;
+        setListening(false);
+        setDictationNotice(SPEECH_UNAVAILABLE);
+        if (hold.epoch === epoch) {
+          promptRef.current?.focus();
+        }
+        return;
+      case "denied":
+        hold.holding = false;
+        setListening(false);
+        if (hold.epoch === epoch) {
+          promptRef.current?.focus();
+        }
+        return;
+      default: {
+        const _exhaustive: never = started;
+        return _exhaustive;
+      }
     }
-    if (!hold.holding || hold.epoch !== epoch) {
-      dictation.abort();
-      return;
-    }
-    hold.capture = { mode: "speech", dictation };
   }
 
   async function beginAudio(hold: Hold, epoch: number): Promise<void> {
