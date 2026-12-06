@@ -344,6 +344,10 @@ function isSpeechAborted(event: Event): boolean {
   return speechErrorCode(event) === "aborted";
 }
 
+function isSpeechSilence(event: Event): boolean {
+  return speechErrorCode(event) === "no-speech";
+}
+
 export function startDictation(handlers: DictationHandlers): DictationStart {
   const Recognition = speechConstructor();
   if (Recognition === null) {
@@ -374,7 +378,7 @@ export function startDictation(handlers: DictationHandlers): DictationStart {
       handlers.onDenied();
       return;
     }
-    if (isSpeechAborted(event)) {
+    if (isSpeechAborted(event) || isSpeechSilence(event)) {
       return;
     }
     handlers.onError();
