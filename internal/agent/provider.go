@@ -109,8 +109,9 @@ type ResumeRequest struct {
 // Input carries a user turn submitted to an active session.
 // Raw writes Text unchanged; otherwise the PTY submits Text with CR.
 type Input struct {
-	Text string
-	Raw  bool
+	Text  string
+	Raw   bool
+	Audio *AudioInput
 }
 
 // PTYResizer updates the live terminal size of a running session.
