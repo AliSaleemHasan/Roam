@@ -1,4 +1,10 @@
-import { useEffect, useState, type ReactElement } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
 import { formatApiError } from "../api/client";
 import { ConnectProviderCard } from "../components/ConnectProviderCard";
 import type { ProjectOption } from "../components/ProjectSwitcher";
@@ -40,17 +46,29 @@ export interface SessionsPanelProps {
   ) => Promise<ConnectProviderResponse>;
 }
 
-function toSessionStatus(status: string): SessionStatus {
+function isSessionStatus(status: string): status is SessionStatus {
   switch (status) {
     case "running":
     case "waiting_permission":
     case "paused_resumable":
     case "completed":
     case "failed":
-      return status;
+      return true;
     default:
-      return "paused_resumable";
+      return false;
   }
+}
+
+function toSessionStatus(status: string): SessionStatus {
+  if (isSessionStatus(status)) {
+    return status;
+  }
+  return "paused_resumable";
+}
+
+interface LiveSessionStatus {
+  readonly status: SessionStatus;
+  readonly base: string;
 }
 
 function resolveVoiceModel(
@@ -79,9 +97,22 @@ export function SessionsPanel({
 }: SessionsPanelProps): ReactElement {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [events, setEvents] = useState<readonly AppliedServerEvent[]>([]);
+  const [liveStatus, setLiveStatus] = useState<
+    Readonly<Record<string, LiveSessionStatus>>
+  >({});
   const [stopping, setStopping] = useState(false);
   const [stopError, setStopError] = useState<string | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
+  const sessionsRef = useRef(sessions);
+  sessionsRef.current = sessions;
+  const clientRef = useRef<RoamWSClient | null>(null);
+  const sendFrame = useCallback((payload: Record<string, unknown>): boolean => {
+    const client = clientRef.current;
+    if (client === null) {
+      return false;
+    }
+    return client.sendFrame(payload);
+  }, []);
 
   const hasConfiguredTarget =
     capabilities !== null &&
@@ -97,6 +128,7 @@ export function SessionsPanel({
   useEffect(() => {
     if (activeSessionId === null) {
       setEvents([]);
+      clientRef.current = null;
       return;
     }
 
@@ -105,14 +137,50 @@ export function SessionsPanel({
       sessionId: activeSessionId,
       onEvent: (event) => {
         setEvents((current) => [...current, event]);
+        if (event.type !== "event.status" || event.statusState === undefined) {
+          return;
+        }
+        if (!isSessionStatus(event.statusState)) {
+          return;
+        }
+        const nextStatus = event.statusState;
+        const base =
+          sessionsRef.current.find((session) => session.id === event.sessionId)
+            ?.status ?? "";
+        setLiveStatus((current) => {
+          const previous = current[event.sessionId];
+          if (
+            previous !== undefined &&
+            previous.status === nextStatus &&
+            previous.base === base
+          ) {
+            return current;
+          }
+          return {
+            ...current,
+            [event.sessionId]: { status: nextStatus, base },
+          };
+        });
       },
     });
+    clientRef.current = client;
     client.connect();
 
     return () => {
       client.disconnect();
+      if (clientRef.current === client) {
+        clientRef.current = null;
+      }
     };
   }, [activeSessionId]);
+
+  function displayedStatus(session: SessionRecord): SessionStatus {
+    const live = liveStatus[session.id];
+    if (live !== undefined && live.base === session.status) {
+      return live.status;
+    }
+    return toSessionStatus(session.status);
+  }
 
   async function handleStartSession(
     request: CreateSessionRequest,
@@ -147,7 +215,7 @@ export function SessionsPanel({
       session.branch !== undefined && session.branch.length > 0
         ? `${session.agent_id} (${session.branch})`
         : `${session.agent_id} · ${session.model_id}`,
-    status: toSessionStatus(session.status),
+    status: displayedStatus(session),
   }));
 
   return (
@@ -234,8 +302,8 @@ export function SessionsPanel({
               <h2 className="truncate text-base font-semibold text-fg">
                 {activeSession.agent_id} · {activeSession.model_id}
               </h2>
-              <p className="font-mono text-xs text-fg-muted">
-                {activeSession.id} · {activeSession.status}
+              <p className="font-mono text-xs text-fg-muted" aria-live="polite">
+                {activeSession.id} · {displayedStatus(activeSession)}
               </p>
             </div>
             <button
@@ -260,7 +328,11 @@ export function SessionsPanel({
           ) : null}
 
           <div className="rounded-xl border border-border bg-surface-subtle">
-            <SessionStream events={events} className="h-96" />
+            <SessionStream
+              events={events}
+              sendFrame={sendFrame}
+              className="h-96"
+            />
           </div>
 
           <VoiceInputBar

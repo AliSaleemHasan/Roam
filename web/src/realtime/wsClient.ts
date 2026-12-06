@@ -1,15 +1,31 @@
+import type { BlockKind, RichBlock } from "../components/RichBlockCard";
+
 export type ServerEventType =
   | "event.chunk"
   | "event.block"
   | "event.permission"
   | "event.checkpoint"
-  | "event.status";
+  | "event.status"
+  | "event.input"
+  | "event.error";
+
+export type ChunkStream = "terminal" | "assistant";
+
+export interface AppliedEventPermission {
+  readonly id: string;
+  readonly toolName?: string;
+  readonly prompt: string;
+}
 
 export interface AppliedServerEvent {
   readonly id: number;
   readonly sessionId: string;
   readonly type: ServerEventType;
   readonly text: string;
+  readonly stream?: ChunkStream;
+  readonly block?: RichBlock;
+  readonly permission?: AppliedEventPermission;
+  readonly statusState?: string;
 }
 
 export interface RoamWSClientOptions {
@@ -35,9 +51,33 @@ function isServerEventType(value: unknown): value is ServerEventType {
     case "event.permission":
     case "event.checkpoint":
     case "event.status":
+    case "event.input":
+    case "event.error":
       return true;
     default:
       return false;
+  }
+}
+
+function isBlockKind(value: string): value is BlockKind {
+  switch (value) {
+    case "markdown":
+    case "code_blob":
+    case "diff_hunk":
+    case "terminal":
+      return true;
+    default:
+      return false;
+  }
+}
+
+function readChunkStream(value: string): ChunkStream | null {
+  switch (value) {
+    case "terminal":
+    case "assistant":
+      return value;
+    default:
+      return null;
   }
 }
 
@@ -46,47 +86,167 @@ function readString(record: Record<string, unknown>, field: string): string | nu
   return typeof value === "string" ? value : null;
 }
 
-function readEventText(
+interface ParsedEventBody {
+  readonly text: string;
+  readonly stream?: ChunkStream;
+  readonly block?: RichBlock;
+  readonly permission?: AppliedEventPermission;
+  readonly statusState?: string;
+}
+
+function readRecord(
+  record: Record<string, unknown>,
+  field: string,
+): Record<string, unknown> | null {
+  const value = record[field];
+  return isRecord(value) ? value : null;
+}
+
+function parseInput(record: Record<string, unknown>): ParsedEventBody | null {
+  const input = readRecord(record, "input");
+  if (input === null) {
+    return null;
+  }
+  const text = readString(input, "text");
+  if (text === null) {
+    return null;
+  }
+  return { text };
+}
+
+function parseError(record: Record<string, unknown>): ParsedEventBody | null {
+  const error = readRecord(record, "error");
+  if (error === null) {
+    return null;
+  }
+  const text = readString(error, "message");
+  if (text === null) {
+    return null;
+  }
+  return { text };
+}
+
+function parseChunk(record: Record<string, unknown>): ParsedEventBody | null {
+  const chunk = readRecord(record, "chunk");
+  if (chunk === null) {
+    return null;
+  }
+  const text = readString(chunk, "text");
+  if (text === null) {
+    return null;
+  }
+  const rawStream = readString(chunk, "stream");
+  const stream = rawStream === null ? null : readChunkStream(rawStream);
+  if (stream === null) {
+    return { text };
+  }
+  return { text, stream };
+}
+
+function parseBlock(record: Record<string, unknown>): ParsedEventBody | null {
+  const raw = readRecord(record, "block");
+  if (raw === null) {
+    return null;
+  }
+  const content = readString(raw, "content");
+  if (content === null) {
+    return null;
+  }
+  const kind = readString(raw, "kind");
+  if (kind === null || !isBlockKind(kind)) {
+    return { text: content };
+  }
+  const title = readString(raw, "title");
+  const language = readString(raw, "language");
+  return {
+    text: content,
+    block: {
+      kind,
+      content,
+      ...(title !== null ? { title } : {}),
+      ...(language !== null ? { language } : {}),
+    },
+  };
+}
+
+function parsePermission(record: Record<string, unknown>): ParsedEventBody | null {
+  const raw = readRecord(record, "permission");
+  if (raw === null) {
+    return null;
+  }
+  const prompt = readString(raw, "prompt") ?? readString(raw, "title");
+  if (prompt === null) {
+    return null;
+  }
+  const id = readString(raw, "id");
+  if (id === null) {
+    return { text: prompt };
+  }
+  const toolName = readString(raw, "tool_name");
+  return {
+    text: prompt,
+    permission: {
+      id,
+      prompt,
+      ...(toolName !== null ? { toolName } : {}),
+    },
+  };
+}
+
+function parseCheckpoint(record: Record<string, unknown>): ParsedEventBody | null {
+  const checkpoint = readRecord(record, "checkpoint");
+  if (checkpoint !== null) {
+    const text =
+      readString(checkpoint, "summary") ??
+      readString(checkpoint, "checkpoint_id");
+    if (text === null) {
+      return null;
+    }
+    return { text };
+  }
+  const summary = readString(record, "summary");
+  if (summary === null) {
+    return null;
+  }
+  return { text: summary };
+}
+
+function parseStatus(record: Record<string, unknown>): ParsedEventBody | null {
+  const status = readRecord(record, "status");
+  if (status === null) {
+    return null;
+  }
+  const message = readString(status, "message");
+  const state = readString(status, "state");
+  const text = message !== null && message.length > 0 ? message : state;
+  if (text === null) {
+    return null;
+  }
+  if (state === null) {
+    return { text };
+  }
+  return { text, statusState: state };
+}
+
+function parseEventBody(
   type: ServerEventType,
   record: Record<string, unknown>,
-): string | null {
+): ParsedEventBody | null {
   switch (type) {
-    case "event.chunk": {
-      const chunk = record["chunk"];
-      return isRecord(chunk) ? readString(chunk, "text") : null;
-    }
-    case "event.block": {
-      const block = record["block"];
-      return isRecord(block) ? readString(block, "content") : null;
-    }
-    case "event.permission": {
-      const permission = record["permission"];
-      if (!isRecord(permission)) {
-        return null;
-      }
-      return readString(permission, "prompt") ?? readString(permission, "title");
-    }
-    case "event.checkpoint": {
-      const checkpoint = record["checkpoint"];
-      if (isRecord(checkpoint)) {
-        return (
-          readString(checkpoint, "summary") ??
-          readString(checkpoint, "checkpoint_id")
-        );
-      }
-      return readString(record, "summary");
-    }
-    case "event.status": {
-      const status = record["status"];
-      if (!isRecord(status)) {
-        return null;
-      }
-      const message = readString(status, "message");
-      if (message !== null && message.length > 0) {
-        return message;
-      }
-      return readString(status, "state");
-    }
+    case "event.input":
+      return parseInput(record);
+    case "event.error":
+      return parseError(record);
+    case "event.chunk":
+      return parseChunk(record);
+    case "event.block":
+      return parseBlock(record);
+    case "event.permission":
+      return parsePermission(record);
+    case "event.checkpoint":
+      return parseCheckpoint(record);
+    case "event.status":
+      return parseStatus(record);
     default: {
       const _exhaustive: never = type;
       return _exhaustive;
@@ -126,8 +286,8 @@ function parseIncomingFrame(data: unknown, sessionId: string): IncomingFrame | n
   if (frameSessionId !== sessionId) {
     return null;
   }
-  const text = readEventText(type, payload);
-  if (text === null) {
+  const body = parseEventBody(type, payload);
+  if (body === null) {
     return null;
   }
   return {
@@ -136,7 +296,11 @@ function parseIncomingFrame(data: unknown, sessionId: string): IncomingFrame | n
       id,
       sessionId,
       type,
-      text,
+      text: body.text,
+      ...(body.stream !== undefined ? { stream: body.stream } : {}),
+      ...(body.block !== undefined ? { block: body.block } : {}),
+      ...(body.permission !== undefined ? { permission: body.permission } : {}),
+      ...(body.statusState !== undefined ? { statusState: body.statusState } : {}),
     },
   };
 }
@@ -184,6 +348,15 @@ export class RoamWSClient {
     if (current !== null && current.readyState !== WebSocket.CLOSED) {
       current.close();
     }
+  }
+
+  sendFrame(payload: Record<string, unknown>): boolean {
+    const socket = this.socket;
+    if (socket === null || socket.readyState !== WebSocket.OPEN) {
+      return false;
+    }
+    socket.send(JSON.stringify(payload));
+    return true;
   }
 
   private openSocket(): void {

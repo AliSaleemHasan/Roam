@@ -1,6 +1,6 @@
 import { useRef, type ReactElement } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import type { AppliedServerEvent } from "../realtime/wsClient";
+import type { AppliedServerEvent, RoamWSClient } from "../realtime/wsClient";
 
 export { DiffDrawer } from "./DiffDrawer";
 export type { DiffDrawerProps } from "./DiffDrawer";
@@ -8,6 +8,7 @@ export type { DiffDrawerProps } from "./DiffDrawer";
 export interface SessionStreamProps {
   readonly events: readonly AppliedServerEvent[];
   readonly className?: string;
+  readonly sendFrame?: RoamWSClient["sendFrame"];
 }
 
 const ESTIMATED_ROW_PX = 48;

@@ -40,6 +40,7 @@ function appliedChunk(id: number, text: string): AppliedServerEvent {
     sessionId: SESSION_ID,
     type: "event.chunk",
     text,
+    stream: "assistant",
   };
 }
 
