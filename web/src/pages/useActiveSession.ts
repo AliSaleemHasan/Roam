@@ -17,6 +17,11 @@ interface PromptState {
   readonly prompts: readonly SessionPermissionPrompt[];
 }
 
+interface LoadedDetail {
+  readonly sessionId: string;
+  readonly detail: SessionDetailResponse;
+}
+
 const EMPTY_PROMPTS: PromptState = { sessionId: "", prompts: [] };
 
 const DETAIL_STALE_MS = 15_000;
@@ -107,12 +112,14 @@ function promptFromEvent(
 
 export interface ActiveSessionPermissions {
   readonly prompts: readonly SessionPermissionPrompt[];
+  readonly checkpointSummary: string | null;
   readonly noteEvent: (event: AppliedServerEvent) => void;
   readonly dismiss: (permissionId: string) => void;
 }
 
 export function useActiveSession(sessionId: string | null): ActiveSessionPermissions {
   const [promptState, setPromptState] = useState<PromptState>(EMPTY_PROMPTS);
+  const [loaded, setLoaded] = useState<LoadedDetail | null>(null);
   const sessionRef = useRef(sessionId);
   sessionRef.current = sessionId;
   const dismissedRef = useRef(new Set<string>());
@@ -125,6 +132,7 @@ export function useActiveSession(sessionId: string | null): ActiveSessionPermiss
     let cancelled = false;
     dismissedRef.current = new Set();
     const cached = readFreshDetail(requestedId);
+    setLoaded(cached === null ? null : { sessionId: requestedId, detail: cached });
     setPromptState({
       sessionId: requestedId,
       prompts: cached === null ? [] : promptsFromDetail(cached),
@@ -136,6 +144,7 @@ export function useActiveSession(sessionId: string | null): ActiveSessionPermiss
           return;
         }
         writeDetail(requestedId, next);
+        setLoaded({ sessionId: requestedId, detail: next });
         setPromptState((current) => {
           const fromServer = promptsFromDetail(next).filter(
             (prompt) => !dismissedRef.current.has(prompt.id),
@@ -197,6 +206,10 @@ export function useActiveSession(sessionId: string | null): ActiveSessionPermiss
     sessionId !== null && promptState.sessionId === sessionId
       ? promptState.prompts
       : EMPTY_PROMPTS.prompts;
+  const checkpointSummary =
+    sessionId !== null && loaded !== null && loaded.sessionId === sessionId
+      ? (loaded.detail.latest_checkpoint?.summary_brief ?? "")
+      : null;
 
-  return { prompts, noteEvent, dismiss };
+  return { prompts, checkpointSummary, noteEvent, dismiss };
 }

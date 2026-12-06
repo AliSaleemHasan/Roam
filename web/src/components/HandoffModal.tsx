@@ -18,6 +18,7 @@ interface SessionControls {
   readonly activeAgent: AgentOption;
   readonly activeModel: ModelOption;
   readonly agents: readonly AgentOption[];
+  readonly onSessionUpdated?: () => void;
 }
 
 export type HandoffModalProps =
@@ -123,6 +124,17 @@ function selectionFromReply(
   return { agent, model };
 }
 
+function closeDialog(dialog: HTMLDialogElement | null): void {
+  if (dialog === null || !dialog.open) {
+    return;
+  }
+  if (typeof dialog.close === "function") {
+    dialog.close();
+    return;
+  }
+  dialog.open = false;
+}
+
 function openDialog(dialog: HTMLDialogElement): void {
   if (typeof dialog.showModal === "function") {
     try {
@@ -155,6 +167,7 @@ function useEmptyPost<T>(
   sessionId: string,
   action: SessionAction,
   parse: (data: unknown) => T,
+  onSuccess?: () => void,
 ): EmptyPost {
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -169,6 +182,7 @@ function useEmptyPost<T>(
     setFailure(null);
     try {
       await apiPost(sessionActionPath(sessionId, action), {}, parse);
+      onSuccess?.();
     } catch (error: unknown) {
       pendingRef.current = false;
       setPending(false);
@@ -254,12 +268,14 @@ function HandoffDialog({
   activeAgent,
   activeModel,
   onHandedOff,
+  onSessionUpdated,
 }: {
   readonly sessionId: string;
   readonly agents: readonly AgentOption[];
   readonly activeAgent: AgentOption;
   readonly activeModel: ModelOption;
   readonly onHandedOff: (selection: ActiveSelection) => void;
+  readonly onSessionUpdated?: () => void;
 }): ReactElement {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -309,7 +325,10 @@ function HandoffDialog({
         },
         parseHandoffReply,
       );
-      onHandedOff(selectionFromReply(agents, reply));
+      const selection = selectionFromReply(agents, reply);
+      onHandedOff(selection);
+      onSessionUpdated?.();
+      closeDialog(dialogRef.current);
     } catch (error: unknown) {
       pendingRef.current = false;
       setPending(false);
@@ -416,6 +435,7 @@ function PausedControls({
   activeAgent,
   activeModel,
   onHandedOff,
+  onSessionUpdated,
 }: {
   readonly sessionId: string;
   readonly checkpointSummary: string;
@@ -423,8 +443,14 @@ function PausedControls({
   readonly activeAgent: AgentOption;
   readonly activeModel: ModelOption;
   readonly onHandedOff: (selection: ActiveSelection) => void;
+  readonly onSessionUpdated?: () => void;
 }): ReactElement {
-  const resume = useEmptyPost(sessionId, "resume", parseResumeReply);
+  const resume = useEmptyPost(
+    sessionId,
+    "resume",
+    parseResumeReply,
+    onSessionUpdated,
+  );
   return (
     <div className="flex flex-col gap-3">
       <p className="break-words whitespace-pre-wrap text-fg">
@@ -448,6 +474,7 @@ function PausedControls({
           activeAgent={activeAgent}
           activeModel={activeModel}
           onHandedOff={onHandedOff}
+          onSessionUpdated={onSessionUpdated}
         />
       </div>
     </div>
@@ -473,6 +500,7 @@ function SessionActions({
           activeAgent={session.activeAgent}
           activeModel={session.activeModel}
           onHandedOff={onHandedOff}
+          onSessionUpdated={session.onSessionUpdated}
         />
       );
     default: {

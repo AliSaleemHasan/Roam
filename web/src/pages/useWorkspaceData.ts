@@ -38,6 +38,7 @@ export interface WorkspaceData {
   readonly connectProvider: (
     request: ConnectProviderRequest,
   ) => Promise<ConnectProviderResponse>;
+  readonly replaceSessions: (sessions: readonly SessionRecord[]) => void;
   readonly refresh: () => Promise<void>;
 }
 
@@ -161,6 +162,12 @@ export function useWorkspaceData(): WorkspaceData {
     return nextCapabilities;
   }, []);
 
+  const replaceSessions = useCallback((next: readonly SessionRecord[]): void => {
+    if (mountedRef.current) {
+      setSessions(next);
+    }
+  }, []);
+
   const connectProvider = useCallback(
     async (
       request: ConnectProviderRequest,
@@ -186,6 +193,7 @@ export function useWorkspaceData(): WorkspaceData {
     endSession,
     rescan,
     connectProvider,
+    replaceSessions,
     refresh,
   };
 }
