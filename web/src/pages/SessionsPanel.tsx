@@ -125,6 +125,12 @@ export function SessionsPanel({
       ? null
       : (sessions.find((session) => session.id === activeSessionId) ?? null);
 
+  const activeProtocol =
+    activeSession === null
+      ? undefined
+      : capabilities?.agents.find((agent) => agent.id === activeSession.agent_id)
+          ?.protocol;
+
   useEffect(() => {
     if (activeSessionId === null) {
       setEvents([]);
@@ -182,12 +188,19 @@ export function SessionsPanel({
     return toSessionStatus(session.status);
   }
 
+  function showSession(sessionId: string): void {
+    setStopError(null);
+    if (sessionId !== activeSessionId) {
+      setEvents([]);
+    }
+    setActiveSessionId(sessionId);
+  }
+
   async function handleStartSession(
     request: CreateSessionRequest,
   ): Promise<SessionRecord> {
     const created = await onStartSession(request);
-    setStopError(null);
-    setActiveSessionId(created.id);
+    showSession(created.id);
     return created;
   }
 
@@ -288,8 +301,7 @@ export function SessionsPanel({
             sessions={sessionThreads}
             activeSessionId={activeSessionId}
             onSelectSession={(sessionId) => {
-              setStopError(null);
-              setActiveSessionId(sessionId);
+              showSession(sessionId);
             }}
           />
         </div>
@@ -329,8 +341,10 @@ export function SessionsPanel({
 
           <div className="rounded-xl border border-border bg-surface-subtle">
             <SessionStream
+              key={activeSession.id}
               events={events}
               sendFrame={sendFrame}
+              pty={activeProtocol === "pty"}
               className="h-96"
             />
           </div>
