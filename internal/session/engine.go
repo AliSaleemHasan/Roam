@@ -392,6 +392,13 @@ func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
 		stopErr = err
 	}
 
+	if ms.getState() == agent.StatePausedResumable {
+		if !ms.useWorktree && e.cfg.Leases != nil {
+			e.cfg.Leases.Release(ms.projectPath, ms.id)
+		}
+		return stopErr
+	}
+
 	e.releaseSessionResources(ctx, ms)
 
 	e.mu.Lock()
