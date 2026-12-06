@@ -224,17 +224,17 @@ func (h *apiHandlers) postSessionInput(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, err)
 		return
 	}
-	eventID, err := h.appendInputEvent(r.Context(), id, acceptedInput{Text: req.Text})
+	ev, err := h.appendInputEvent(r.Context(), id, acceptedInput{Text: req.Text})
 	if err != nil {
 		writeAPIError(w, r, err)
 		return
 	}
-	writeAcceptedEvent(w, eventID)
+	writeAcceptedEvent(w, ev.ID)
 }
 
 func (h *apiHandlers) postSessionAudioInput(w http.ResponseWriter, r *http.Request) {
-	if h.deps.Store == nil {
-		writeAPIError(w, r, errors.New("server: store is not configured"))
+	if h.deps.Engine == nil || h.deps.Store == nil {
+		writeAPIError(w, r, errors.New("server: session engine is not configured"))
 		return
 	}
 	id := chi.URLParam(r, "id")
@@ -271,11 +271,22 @@ func (h *apiHandlers) postSessionAudioInput(w http.ResponseWriter, r *http.Reque
 		writeBadRequest(w, r, "audio file must have an audio content type")
 		return
 	}
+	if err := h.deps.Engine.SendInput(r.Context(), id, agent.Input{
+		Audio: &agent.AudioInput{Data: data, Format: mimeType},
+	}); err != nil {
+		var agentErr *agent.AgentError
+		if errors.As(err, &agentErr) && agentErr != nil && agentErr.Kind == agent.ErrorProtocol && strings.Contains(strings.ToLower(agentErr.Message), "audio") {
+			writeBadRequest(w, r, agentErr.Message)
+			return
+		}
+		writeAPIError(w, r, err)
+		return
+	}
 	filename := ""
 	if header != nil {
 		filename = header.Filename
 	}
-	eventID, err := h.appendInputEvent(r.Context(), id, acceptedInput{
+	ev, err := h.appendInputEvent(r.Context(), id, acceptedInput{
 		Filename: filename,
 		MIME:     mimeType,
 		Size:     len(data),
@@ -284,7 +295,10 @@ func (h *apiHandlers) postSessionAudioInput(w http.ResponseWriter, r *http.Reque
 		writeAPIError(w, r, err)
 		return
 	}
-	writeAcceptedEvent(w, eventID)
+	if h.deps.Publish != nil {
+		h.deps.Publish(ev)
+	}
+	writeAcceptedEvent(w, ev.ID)
 }
 
 func (h *apiHandlers) postSessionResume(w http.ResponseWriter, r *http.Request) {
@@ -446,10 +460,10 @@ func (h *apiHandlers) latestCheckpointID(ctx context.Context, sessionID string) 
 	return cp.ID, nil
 }
 
-func (h *apiHandlers) appendInputEvent(ctx context.Context, sessionID string, input acceptedInput) (int64, error) {
+func (h *apiHandlers) appendInputEvent(ctx context.Context, sessionID string, input acceptedInput) (store.Event, error) {
 	payload, err := json.Marshal(input)
 	if err != nil {
-		return 0, err
+		return store.Event{}, err
 	}
 	events, err := h.deps.Store.AppendEvents(ctx, []store.Event{{
 		SessionID:   sessionID,
@@ -457,12 +471,12 @@ func (h *apiHandlers) appendInputEvent(ctx context.Context, sessionID string, in
 		PayloadJSON: string(payload),
 	}})
 	if err != nil {
-		return 0, err
+		return store.Event{}, err
 	}
 	if len(events) != 1 || events[0].ID <= 0 {
-		return 0, errors.New("server: accepted input was not stored")
+		return store.Event{}, errors.New("server: accepted input was not stored")
 	}
-	return events[0].ID, nil
+	return events[0], nil
 }
 
 func writeAcceptedEvent(w http.ResponseWriter, eventID int64) {

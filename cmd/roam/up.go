@@ -239,6 +239,15 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 	if err != nil {
 		return err
 	}
+	hub := server.NewWSHub(server.WSHubConfig{
+		Store:              st,
+		Engine:             eng,
+		WhoIs:              who,
+		OwnerLogin:         ownerLogin,
+		Pairing:            pairing,
+		AllowedOriginHost:  allowedOrigin,
+		AllowedOriginHosts: allowedOrigins,
+	})
 	router, err := server.NewRouter(server.RouterConfig{
 		Store:              st,
 		WhoIs:              who,
@@ -255,6 +264,7 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 				Catalog:         catalog,
 				Rescan:          catalogCtrl.Rescan,
 				ConnectProvider: catalogCtrl.ConnectProvider,
+				Publish:         hub.Publish,
 			})
 		},
 	})
@@ -263,15 +273,6 @@ func serveUp(ctx context.Context, opts upOptions, stdout, stderr io.Writer) erro
 	}
 
 	web := webui.NewHandler(webui.Config{FS: webui.Dist, DevProxy: opts.devProxy})
-	hub := server.NewWSHub(server.WSHubConfig{
-		Store:              st,
-		Engine:             eng,
-		WhoIs:              who,
-		OwnerLogin:         ownerLogin,
-		Pairing:            pairing,
-		AllowedOriginHost:  allowedOrigin,
-		AllowedOriginHosts: allowedOrigins,
-	})
 	handler := rejectPairing(!opts.noPair, routePublic(router, web, hub))
 	srv = &http.Server{
 		Handler:           handler,

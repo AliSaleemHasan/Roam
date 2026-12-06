@@ -34,6 +34,7 @@ type APIDeps struct {
 	Skills          []skill.Skill
 	Rescan          RescanFunc
 	ConnectProvider ConnectProviderFunc
+	Publish         func(store.Event)
 }
 
 type apiHandlers struct {
