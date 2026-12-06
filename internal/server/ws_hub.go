@@ -60,6 +60,9 @@ type clientMessage struct {
 	Type         string `json:"type"`
 	PermissionID string `json:"permission_id"`
 	Decision     string `json:"decision"`
+	Rows         uint16 `json:"rows"`
+	Cols         uint16 `json:"cols"`
+	Data         string `json:"data"`
 }
 
 func NewWSHub(cfg WSHubConfig) *WSHub {
@@ -184,6 +187,16 @@ func (h *WSHub) handleClientFrame(sessionID string, c *wsClient, data []byte) {
 			return
 		}
 		_ = h.cfg.Engine.ResolvePermission(context.Background(), sessionID, msg.PermissionID, agent.PermissionDecision(msg.Decision))
+	case "terminal.resize":
+		if h.cfg.Engine == nil {
+			return
+		}
+		_ = h.cfg.Engine.Resize(context.Background(), sessionID, msg.Rows, msg.Cols)
+	case "terminal.input":
+		if h.cfg.Engine == nil {
+			return
+		}
+		_ = h.cfg.Engine.SendInput(context.Background(), sessionID, agent.Input{Text: msg.Data, Raw: true})
 	}
 }
 

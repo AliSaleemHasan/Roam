@@ -677,7 +677,7 @@ func agentProviders(agents []config.AgentSpec) map[string]agent.AgentProvider {
 		case config.ProtocolACP:
 			out[spec.ID] = agent.NewACPAdapter(agent.ACPConfig{Agent: spec})
 		case config.ProtocolPTY:
-			out[spec.ID] = agent.NewPTYAdapter(agent.PTYConfig{Agent: spec, StripANSI: true})
+			out[spec.ID] = agent.NewPTYAdapter(agent.PTYConfig{Agent: spec, StripANSI: false})
 		}
 	}
 	return out

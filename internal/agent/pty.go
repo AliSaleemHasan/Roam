@@ -23,7 +23,17 @@ const (
 	ptyReadBufferSize    = 4096
 	ptyPromptBufferLimit = 4096
 	ptyStopGraceTimeout  = 500 * time.Millisecond
+	ptyDefaultRows       = 32
+	ptyDefaultCols       = 100
+	ptyMinWinsize        = 1
+	ptyMaxWinsize        = 500
+	ptyReadyTimeout      = 1500 * time.Millisecond
+	ptyReadySettle       = 100 * time.Millisecond
+	ptySubmitPause       = 50 * time.Millisecond
 )
+
+// ErrWinsizeOutOfRange is returned when rows or cols are outside 1..500.
+var ErrWinsizeOutOfRange = errors.New("terminal rows and cols must be between 1 and 500")
 
 type PTYConfig struct {
 	Agent     config.AgentSpec
@@ -36,7 +46,10 @@ type PTYAdapter struct {
 	sessions map[string]*ptySession
 }
 
-var _ AgentProvider = (*PTYAdapter)(nil)
+var (
+	_ AgentProvider = (*PTYAdapter)(nil)
+	_ PTYResizer    = (*PTYAdapter)(nil)
+)
 
 func NewPTYAdapter(cfg PTYConfig) *PTYAdapter {
 	return &PTYAdapter{
@@ -75,7 +88,7 @@ func (a *PTYAdapter) StartSession(ctx context.Context, req StartRequest) (*Sessi
 	}
 	cmd.Env = buildProcessEnv(a.cfg.Agent.EnvAllowlist)
 
-	ptmx, err := pty.StartWithAttrs(cmd, nil, &syscall.SysProcAttr{
+	ptmx, err := pty.StartWithAttrs(cmd, &pty.Winsize{Rows: ptyDefaultRows, Cols: ptyDefaultCols}, &syscall.SysProcAttr{
 		Setsid:  true,
 		Setctty: true,
 	})
@@ -92,6 +105,7 @@ func (a *PTYAdapter) StartSession(ctx context.Context, req StartRequest) (*Sessi
 		promptRe:     promptRe,
 		events:       make(chan AgentEvent, eventChannelBuffer),
 		pendingPerms: make(map[string]struct{}),
+		firstOutput:  make(chan struct{}),
 		stopCh:       make(chan struct{}),
 		done:         make(chan struct{}),
 	}
@@ -104,7 +118,11 @@ func (a *PTYAdapter) StartSession(ctx context.Context, req StartRequest) (*Sessi
 	}
 
 	if req.InitialPrompt != "" {
-		if err := sess.writeLine(req.InitialPrompt); err != nil {
+		if err := sess.waitForReady(ctx); err != nil {
+			_ = a.Stop(context.Background(), req.SessionID)
+			return nil, err
+		}
+		if err := sess.writeLine(ctx, req.InitialPrompt); err != nil {
 			_ = a.Stop(context.Background(), req.SessionID)
 			return nil, err
 		}
@@ -142,7 +160,24 @@ func (a *PTYAdapter) SendInput(ctx context.Context, sessionID string, input Inpu
 	if !ok {
 		return &AgentError{Kind: ErrorProtocol, Message: fmt.Sprintf("unknown session %q", sessionID)}
 	}
-	return sess.writeLine(input.Text)
+	if input.Raw {
+		return sess.writeRaw(input.Text)
+	}
+	return sess.writeLine(ctx, input.Text)
+}
+
+func (a *PTYAdapter) Resize(ctx context.Context, sessionID string, rows, cols uint16) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if rows < ptyMinWinsize || rows > ptyMaxWinsize || cols < ptyMinWinsize || cols > ptyMaxWinsize {
+		return ErrWinsizeOutOfRange
+	}
+	sess, ok := a.getSession(sessionID)
+	if !ok {
+		return &AgentError{Kind: ErrorProtocol, Message: fmt.Sprintf("unknown session %q", sessionID)}
+	}
+	return sess.resize(rows, cols)
 }
 
 func (a *PTYAdapter) Resume(ctx context.Context, req ResumeRequest) (*SessionHandle, error) {
@@ -157,7 +192,7 @@ func (a *PTYAdapter) RespondPermission(ctx context.Context, sessionID string, re
 	if !ok {
 		return &AgentError{Kind: ErrorProtocol, Message: fmt.Sprintf("unknown session %q", sessionID)}
 	}
-	return sess.respondPermission(reply)
+	return sess.respondPermission(ctx, reply)
 }
 
 func (a *PTYAdapter) Stop(ctx context.Context, sessionID string) error {
@@ -213,37 +248,122 @@ type ptySession struct {
 	stopping     bool
 	termErr      error
 
-	closeOnce sync.Once
-	stopOnce  sync.Once
-	stopCh    chan struct{}
-	done      chan struct{}
+	closeOnce   sync.Once
+	stopOnce    sync.Once
+	outputOnce  sync.Once
+	firstOutput chan struct{}
+	stopCh      chan struct{}
+	done        chan struct{}
 }
 
-func (s *ptySession) writeLine(text string) error {
+func (s *ptySession) closedErr() error {
 	s.mu.Lock()
-	if s.closed {
-		err := s.termErr
-		s.mu.Unlock()
-		if err != nil {
-			return err
+	defer s.mu.Unlock()
+	if !s.closed {
+		return nil
+	}
+	if s.termErr != nil {
+		return s.termErr
+	}
+	return &AgentError{Kind: ErrorProcessCrash, Message: "PTY session is closed"}
+}
+
+func (s *ptySession) noteOutput() {
+	s.outputOnce.Do(func() {
+		close(s.firstOutput)
+	})
+}
+
+func (s *ptySession) waitForReady(ctx context.Context) error {
+	deadline := time.Now().Add(ptyReadyTimeout)
+	timer := time.NewTimer(time.Until(deadline))
+	defer timer.Stop()
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-s.stopCh:
+		return &AgentError{Kind: ErrorUserStopped, Message: "session stopped"}
+	case <-s.firstOutput:
+	case <-timer.C:
+		return nil
+	}
+
+	remain := time.Until(deadline)
+	if remain <= 0 {
+		return nil
+	}
+	settle := ptyReadySettle
+	if remain < settle {
+		settle = remain
+	}
+	if !timer.Stop() {
+		select {
+		case <-timer.C:
+		default:
 		}
-		return &AgentError{Kind: ErrorProcessCrash, Message: "PTY session is closed"}
 	}
-	s.mu.Unlock()
-
-	if !strings.HasSuffix(text, "\n") && !strings.HasSuffix(text, "\r") {
-		text += "\n"
+	timer.Reset(settle)
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-s.stopCh:
+		return &AgentError{Kind: ErrorUserStopped, Message: "session stopped"}
+	case <-timer.C:
+		return nil
 	}
+}
 
+func (s *ptySession) writeRaw(text string) error {
+	if err := s.closedErr(); err != nil {
+		return err
+	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	if _, err := io.WriteString(s.ptmx, text); err != nil {
+	if _, err := s.ptmx.Write([]byte(text)); err != nil {
 		return &AgentError{Kind: ErrorProcessCrash, Message: "failed to write PTY input", Err: err}
 	}
 	return nil
 }
 
-func (s *ptySession) respondPermission(reply PermissionReply) error {
+func (s *ptySession) writeLine(ctx context.Context, text string) error {
+	if err := s.closedErr(); err != nil {
+		return err
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if _, err := io.WriteString(s.ptmx, text); err != nil {
+		return &AgentError{Kind: ErrorProcessCrash, Message: "failed to write PTY input", Err: err}
+	}
+	timer := time.NewTimer(ptySubmitPause)
+	select {
+	case <-timer.C:
+	case <-ctx.Done():
+		timer.Stop()
+		return ctx.Err()
+	case <-s.stopCh:
+		timer.Stop()
+		return &AgentError{Kind: ErrorUserStopped, Message: "session stopped"}
+	}
+	if _, err := s.ptmx.Write([]byte{'\r'}); err != nil {
+		return &AgentError{Kind: ErrorProcessCrash, Message: "failed to write PTY input", Err: err}
+	}
+	return nil
+}
+
+func (s *ptySession) resize(rows, cols uint16) error {
+	if err := s.closedErr(); err != nil {
+		return err
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if err := pty.Setsize(s.ptmx, &pty.Winsize{Rows: rows, Cols: cols}); err != nil {
+		return &AgentError{Kind: ErrorProcessCrash, Message: "failed to resize PTY", Err: err}
+	}
+	return nil
+}
+
+func (s *ptySession) respondPermission(ctx context.Context, reply PermissionReply) error {
 	payload, err := resolvePTYPermissionText(reply)
 	if err != nil {
 		return err
@@ -263,7 +383,7 @@ func (s *ptySession) respondPermission(reply PermissionReply) error {
 	delete(s.pendingPerms, reply.PermissionID)
 	s.mu.Unlock()
 
-	return s.writeLine(payload)
+	return s.writeLine(ctx, payload)
 }
 
 func resolvePTYPermissionText(reply PermissionReply) (string, error) {
@@ -293,6 +413,7 @@ func (s *ptySession) readLoop() {
 	for {
 		n, err := s.ptmx.Read(buf)
 		if n > 0 {
+			s.noteOutput()
 			raw := string(buf[:n])
 			var cleaned string
 			if s.stripANSI || s.promptRe != nil {
@@ -393,6 +514,8 @@ func (s *ptySession) signalGroup(sig syscall.Signal) {
 
 func (s *ptySession) closePTY() {
 	s.closeOnce.Do(func() {
+		s.writeMu.Lock()
+		defer s.writeMu.Unlock()
 		_ = s.ptmx.Close()
 	})
 }
