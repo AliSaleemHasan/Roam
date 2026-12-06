@@ -107,8 +107,15 @@ type ResumeRequest struct {
 }
 
 // Input carries a user turn submitted to an active session.
+// Raw writes Text unchanged; otherwise the PTY submits Text with CR.
 type Input struct {
 	Text string
+	Raw  bool
+}
+
+// PTYResizer updates the live terminal size of a running session.
+type PTYResizer interface {
+	Resize(ctx context.Context, sessionID string, rows, cols uint16) error
 }
 
 // Chunk is a streamed text fragment from the agent or terminal.
