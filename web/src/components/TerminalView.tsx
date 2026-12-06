@@ -32,6 +32,7 @@ const MIN_ROWS = 1;
 const MAX_DIMENSION = 500;
 const FALLBACK_CELL_WIDTH_PX = 9;
 const FALLBACK_CELL_HEIGHT_PX = 17;
+const RESIZE_RETRY_MS = 100;
 
 function clampDimension(value: number, min: number): number {
   return Math.min(MAX_DIMENSION, Math.max(min, value));
@@ -236,6 +237,43 @@ export function TerminalView({
     let resizeObserver: ResizeObserver | null = null;
     let dataSubscription: IDisposable | null = null;
     const lastGrid: { current: Grid | null } = { current: null };
+    let resizeTimer: number | null = null;
+    let resizeSent = false;
+
+    const clearResizeTimer = (): void => {
+      if (resizeTimer !== null) {
+        window.clearTimeout(resizeTimer);
+        resizeTimer = null;
+      }
+    };
+
+    const deliverResize = (grid: Grid): void => {
+      const send = sendFrameRef.current;
+      if (send === undefined || resizeTimer !== null) {
+        return;
+      }
+      const delivered = send({
+        type: "terminal.resize",
+        cols: grid.cols,
+        rows: grid.rows,
+      });
+      if (delivered) {
+        resizeSent = true;
+        return;
+      }
+      resizeSent = false;
+      resizeTimer = window.setTimeout(() => {
+        resizeTimer = null;
+        if (cancelled) {
+          return;
+        }
+        const latest = lastGrid.current;
+        if (latest === null) {
+          return;
+        }
+        deliverResize(latest);
+      }, RESIZE_RETRY_MS);
+    };
 
     const reportSize = (): void => {
       const grid =
@@ -244,27 +282,26 @@ export function TerminalView({
         return;
       }
       const previous = lastGrid.current;
-      if (
-        previous !== null &&
-        previous.cols === grid.cols &&
-        previous.rows === grid.rows
-      ) {
+      const changed =
+        previous === null ||
+        previous.cols !== grid.cols ||
+        previous.rows !== grid.rows;
+      if (!changed && resizeSent) {
         return;
       }
-      if (terminal !== null && fit !== null && gridFromFit(fit) !== null) {
-        fit.fit();
-      } else if (
-        terminal !== null &&
-        (terminal.cols !== grid.cols || terminal.rows !== grid.rows)
-      ) {
-        terminal.resize(grid.cols, grid.rows);
+      if (changed) {
+        if (terminal !== null && fit !== null && gridFromFit(fit) !== null) {
+          fit.fit();
+        } else if (
+          terminal !== null &&
+          (terminal.cols !== grid.cols || terminal.rows !== grid.rows)
+        ) {
+          terminal.resize(grid.cols, grid.rows);
+        }
+        lastGrid.current = grid;
+        resizeSent = false;
       }
-      lastGrid.current = grid;
-      sendFrameRef.current?.({
-        type: "terminal.resize",
-        cols: grid.cols,
-        rows: grid.rows,
-      });
+      deliverResize(grid);
     };
 
     const onWindowResize = (): void => {
@@ -298,6 +335,7 @@ export function TerminalView({
 
     return () => {
       cancelled = true;
+      clearResizeTimer();
       resizeObserver?.disconnect();
       window.removeEventListener("resize", onWindowResize);
       dataSubscription?.dispose();
