@@ -7,6 +7,7 @@ import {
   useState,
   type ChangeEvent,
   type FormEvent,
+  type KeyboardEvent,
   type PointerEvent as PressEvent,
   type ReactElement,
 } from "react";
@@ -26,6 +27,7 @@ import {
   startDictation,
   type ActiveRecording,
   type DictationSession,
+  type DictationStart,
   type RecordingStop,
 } from "../voice/recorder";
 
@@ -202,23 +204,30 @@ function holdPointer(event: PressEvent<HTMLButtonElement>): void {
 const controlClass =
   "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60";
 
+const SPEECH_UNAVAILABLE = "Speech recognition is unavailable.";
+const SPEECH_FAILED = "Speech recognition failed.";
+
 export function VoiceInputBar({
   sessionId,
   model,
 }: VoiceInputBarProps): ReactElement {
   const promptId = useId();
   const denialId = useId();
+  const noticeId = useId();
   const promptRef = useRef<HTMLTextAreaElement | null>(null);
   const sendingRef = useRef(false);
   const sessionIdRef = useRef(sessionId);
   const holdRef = useRef<Hold>({ holding: false, capture: null, epoch: 0 });
   const abortRef = useRef<AbortController | null>(null);
   const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [microphoneDenied, setMicrophoneDenied] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [dictationNotice, setDictationNotice] = useState<string | null>(null);
 
   sessionIdRef.current = sessionId;
 
@@ -256,23 +265,41 @@ export function VoiceInputBar({
   }
 
   async function sendPrompt(): Promise<void> {
-    if (sendingRef.current || text.length === 0) {
+    const sent = text;
+    if (sendingRef.current || sent.length === 0) {
       return;
     }
     sendingRef.current = true;
+    setSending(true);
     setFailure(null);
     try {
-      await apiPost(sessionInputPath(sessionId), { text }, parseAcceptedInput);
+      await apiPost(sessionInputPath(sessionId), { text: sent }, parseAcceptedInput);
+      setText((current) => (current === sent ? "" : current));
     } catch (error: unknown) {
       setFailure(errorMessage(error));
     } finally {
       sendingRef.current = false;
+      setSending(false);
     }
   }
 
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     void sendPrompt();
+  }
+
+  function onPromptKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
+    if (event.key !== "Enter" || event.shiftKey) {
+      return;
+    }
+    event.preventDefault();
+    if (event.nativeEvent.isComposing || event.keyCode === 229) {
+      return;
+    }
+    if (sendingRef.current || text.length === 0) {
+      return;
+    }
+    event.currentTarget.form?.requestSubmit();
   }
 
   async function uploadAudio(blob: Blob): Promise<void> {
@@ -330,37 +357,71 @@ export function VoiceInputBar({
   }
 
   function beginSpeech(hold: Hold, epoch: number): void {
-    let dictation: DictationSession | null = null;
+    let started: DictationStart;
     try {
-      dictation = startDictation({
+      started = startDictation({
         onTranscript: (transcript) => {
           setText(transcript);
         },
+        onStart: () => {
+          if (!hold.holding || hold.epoch !== epoch) {
+            return;
+          }
+          setDictationNotice(null);
+          setListening(true);
+        },
+        onEnd: () => {
+          setListening(false);
+        },
+        onError: () => {
+          setListening(false);
+          setDictationNotice(SPEECH_FAILED);
+        },
         onDenied: () => {
+          setListening(false);
           setMicrophoneDenied(true);
         },
       });
     } catch (error: unknown) {
       hold.holding = false;
+      setListening(false);
       if (error instanceof MicrophonePermissionDenied) {
         setMicrophoneDenied(true);
         return;
       }
-      setFailure(errorMessage(error));
+      setDictationNotice(SPEECH_FAILED);
       return;
     }
-    if (dictation === null) {
-      hold.holding = false;
-      if (hold.epoch === epoch) {
-        promptRef.current?.focus();
+    switch (started.kind) {
+      case "started": {
+        const dictation = started.session;
+        if (!hold.holding || hold.epoch !== epoch) {
+          dictation.abort();
+          return;
+        }
+        hold.capture = { mode: "speech", dictation };
+        return;
       }
-      return;
+      case "unavailable":
+        hold.holding = false;
+        setListening(false);
+        setDictationNotice(SPEECH_UNAVAILABLE);
+        if (hold.epoch === epoch) {
+          promptRef.current?.focus();
+        }
+        return;
+      case "denied":
+        hold.holding = false;
+        setListening(false);
+        if (hold.epoch === epoch) {
+          promptRef.current?.focus();
+        }
+        return;
+      default: {
+        const _exhaustive: never = started;
+        return _exhaustive;
+      }
     }
-    if (!hold.holding || hold.epoch !== epoch) {
-      dictation.abort();
-      return;
-    }
-    hold.capture = { mode: "speech", dictation };
   }
 
   async function beginAudio(hold: Hold, epoch: number): Promise<void> {
@@ -435,6 +496,10 @@ export function VoiceInputBar({
     }
     holdPointer(event);
     void beginPress();
+    const composer = promptRef.current;
+    if (composer !== null && document.activeElement === composer) {
+      event.preventDefault();
+    }
   }
 
   function onPointerUp(event: PressEvent<HTMLButtonElement>): void {
@@ -443,6 +508,11 @@ export function VoiceInputBar({
     }
     void endPress();
   }
+
+  const describedBy = [
+    microphoneDenied ? denialId : null,
+    dictationNotice !== null ? noticeId : null,
+  ].filter((id): id is string => id !== null);
 
   return (
     <form
@@ -457,8 +527,13 @@ export function VoiceInputBar({
         ref={promptRef}
         rows={1}
         value={text}
-        aria-describedby={microphoneDenied ? denialId : undefined}
+        enterKeyHint="send"
+        aria-describedby={
+          describedBy.length > 0 ? describedBy.join(" ") : undefined
+        }
+        aria-invalid={failure !== null ? true : undefined}
         onChange={onTextChange}
+        onKeyDown={onPromptKeyDown}
         className="max-h-40 min-h-11 w-full resize-none overflow-y-auto rounded-lg border border-border bg-surface px-3 py-2 text-fg"
       />
       {microphoneDenied ? (
@@ -469,6 +544,16 @@ export function VoiceInputBar({
       {failure !== null ? (
         <p role="alert" className="text-danger">
           {failure}
+        </p>
+      ) : null}
+      {dictationNotice !== null ? (
+        <p id={noticeId} role="alert" className="text-danger">
+          {dictationNotice}
+        </p>
+      ) : null}
+      {listening ? (
+        <p role="status" className="min-h-11 text-fg-muted">
+          Listening…
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
@@ -491,9 +576,10 @@ export function VoiceInputBar({
         ) : null}
         <button
           type="submit"
+          disabled={sending}
           className={`${controlClass} bg-accent text-accent-fg hover:bg-accent-hover`}
         >
-          Send
+          {sending ? "Sending…" : "Send"}
         </button>
         {uploading ? (
           <button
