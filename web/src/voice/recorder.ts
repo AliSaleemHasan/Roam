@@ -237,6 +237,9 @@ export interface DictationSession {
 
 export interface DictationHandlers {
   readonly onTranscript: (transcript: string) => void;
+  readonly onStart: () => void;
+  readonly onEnd: () => void;
+  readonly onError: () => void;
   readonly onDenied: () => void;
 }
 
@@ -248,6 +251,8 @@ interface SpeechRecognitionLike extends EventTarget {
   abort(): void;
   onresult: ((event: Event) => void) | null;
   onerror: ((event: Event) => void) | null;
+  onstart: ((event: Event) => void) | null;
+  onend: ((event: Event) => void) | null;
 }
 
 interface SpeechRecognitionConstructor {
@@ -313,9 +318,18 @@ function transcriptFrom(event: Event): string {
   return text;
 }
 
-function isSpeechDenied(event: Event): boolean {
+function speechErrorCode(event: Event): string {
   const code = readField(event, "error");
+  return typeof code === "string" ? code : "";
+}
+
+function isSpeechDenied(event: Event): boolean {
+  const code = speechErrorCode(event);
   return code === "not-allowed" || code === "service-not-allowed";
+}
+
+function isSpeechAborted(event: Event): boolean {
+  return speechErrorCode(event) === "aborted";
 }
 
 export function startDictation(
@@ -328,6 +342,17 @@ export function startDictation(
   const recognition = new Recognition();
   recognition.continuous = false;
   recognition.interimResults = true;
+  let announcedStart = false;
+  function announceStart(): void {
+    if (announcedStart) {
+      return;
+    }
+    announcedStart = true;
+    handlers.onStart();
+  }
+  recognition.onstart = () => {
+    announceStart();
+  };
   recognition.onresult = (event) => {
     const transcript = transcriptFrom(event);
     if (transcript.length > 0) {
@@ -337,7 +362,15 @@ export function startDictation(
   recognition.onerror = (event) => {
     if (isSpeechDenied(event)) {
       handlers.onDenied();
+      return;
     }
+    if (isSpeechAborted(event)) {
+      return;
+    }
+    handlers.onError();
+  };
+  recognition.onend = () => {
+    handlers.onEnd();
   };
   try {
     recognition.start();
@@ -348,6 +381,7 @@ export function startDictation(
     }
     throw error;
   }
+  announceStart();
   return {
     stop() {
       recognition.stop();
