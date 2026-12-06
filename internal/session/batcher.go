@@ -16,10 +16,11 @@ type EventBatcher struct {
 	st       store.Store
 	interval time.Duration
 
-	flushMu sync.Mutex
-	mu      sync.Mutex
-	buf     []store.Event
-	closed  bool
+	flushMu     sync.Mutex
+	mu          sync.Mutex
+	buf         []store.Event
+	closed      bool
+	onPersisted func([]store.Event)
 
 	armCh  chan struct{}
 	stopCh chan struct{}
@@ -39,6 +40,20 @@ func NewEventBatcher(st store.Store, flushInterval time.Duration) *EventBatcher 
 	}
 	go b.run()
 	return b
+}
+
+func (b *EventBatcher) SetOnPersisted(fn func([]store.Event)) {
+	b.mu.Lock()
+	b.onPersisted = fn
+	b.mu.Unlock()
+}
+
+// withFlushLock runs fn while Flush cannot commit or publish.
+// fn must not enqueue, flush, close the batcher, or take this lock again.
+func (b *EventBatcher) withFlushLock(fn func() error) error {
+	b.flushMu.Lock()
+	defer b.flushMu.Unlock()
+	return fn()
 }
 
 func (b *EventBatcher) Enqueue(ctx context.Context, ev store.Event) error {
@@ -83,8 +98,17 @@ func (b *EventBatcher) Flush(ctx context.Context) error {
 	b.buf = nil
 	b.mu.Unlock()
 
-	_, err := b.st.AppendEvents(ctx, batch)
-	return err
+	persisted, err := b.st.AppendEvents(ctx, batch)
+	if err != nil {
+		return err
+	}
+	b.mu.Lock()
+	fn := b.onPersisted
+	b.mu.Unlock()
+	if fn != nil && len(persisted) > 0 {
+		fn(persisted)
+	}
+	return nil
 }
 
 func (b *EventBatcher) Close(ctx context.Context) error {

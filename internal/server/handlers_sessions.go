@@ -451,16 +451,32 @@ func (h *apiHandlers) appendInputEvent(ctx context.Context, sessionID string, in
 	if err != nil {
 		return 0, err
 	}
-	events, err := h.deps.Store.AppendEvents(ctx, []store.Event{{
-		SessionID:   sessionID,
-		Kind:        inputEventKind,
-		PayloadJSON: string(payload),
-	}})
+	var events []store.Event
+	write := func() error {
+		var err error
+		events, err = h.deps.Store.AppendEvents(ctx, []store.Event{{
+			SessionID:   sessionID,
+			Kind:        inputEventKind,
+			PayloadJSON: string(payload),
+		}})
+		if err != nil {
+			return err
+		}
+		if len(events) != 1 || events[0].ID <= 0 {
+			return errors.New("server: accepted input was not stored")
+		}
+		if h.deps.EventPublisher != nil {
+			h.deps.EventPublisher(events[0])
+		}
+		return nil
+	}
+	if h.deps.Engine != nil {
+		err = h.deps.Engine.WithFlushLock(write)
+	} else {
+		err = write()
+	}
 	if err != nil {
 		return 0, err
-	}
-	if len(events) != 1 || events[0].ID <= 0 {
-		return 0, errors.New("server: accepted input was not stored")
 	}
 	return events[0].ID, nil
 }
