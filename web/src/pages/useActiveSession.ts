@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getSession } from "../api/client";
+import { formatApiError, getSession } from "../api/client";
 import type { AppliedServerEvent } from "../realtime/wsClient";
 import type {
   PendingPermission,
@@ -20,6 +20,11 @@ interface PromptState {
 interface LoadedDetail {
   readonly sessionId: string;
   readonly detail: SessionDetailResponse;
+}
+
+interface DetailFailure {
+  readonly sessionId: string;
+  readonly message: string;
 }
 
 const EMPTY_PROMPTS: PromptState = { sessionId: "", prompts: [] };
@@ -113,6 +118,8 @@ function promptFromEvent(
 export interface ActiveSessionPermissions {
   readonly prompts: readonly SessionPermissionPrompt[];
   readonly checkpointSummary: string | null;
+  readonly loadError: string | null;
+  readonly retry: () => void;
   readonly noteEvent: (event: AppliedServerEvent) => void;
   readonly dismiss: (permissionId: string) => void;
 }
@@ -120,23 +127,32 @@ export interface ActiveSessionPermissions {
 export function useActiveSession(sessionId: string | null): ActiveSessionPermissions {
   const [promptState, setPromptState] = useState<PromptState>(EMPTY_PROMPTS);
   const [loaded, setLoaded] = useState<LoadedDetail | null>(null);
+  const [failure, setFailure] = useState<DetailFailure | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const sessionRef = useRef(sessionId);
   sessionRef.current = sessionId;
   const dismissedRef = useRef(new Set<string>());
+  const previousIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (sessionId === null) {
+      previousIdRef.current = null;
       return;
     }
     const requestedId = sessionId;
+    const sessionChanged = previousIdRef.current !== requestedId;
+    previousIdRef.current = requestedId;
     let cancelled = false;
-    dismissedRef.current = new Set();
-    const cached = readFreshDetail(requestedId);
-    setLoaded(cached === null ? null : { sessionId: requestedId, detail: cached });
-    setPromptState({
-      sessionId: requestedId,
-      prompts: cached === null ? [] : promptsFromDetail(cached),
-    });
+    if (sessionChanged) {
+      dismissedRef.current = new Set();
+      const cached = readFreshDetail(requestedId);
+      setLoaded(cached === null ? null : { sessionId: requestedId, detail: cached });
+      setPromptState({
+        sessionId: requestedId,
+        prompts: cached === null ? [] : promptsFromDetail(cached),
+      });
+    }
+    setFailure(null);
 
     void getSession(requestedId)
       .then((next) => {
@@ -145,6 +161,7 @@ export function useActiveSession(sessionId: string | null): ActiveSessionPermiss
         }
         writeDetail(requestedId, next);
         setLoaded({ sessionId: requestedId, detail: next });
+        setFailure(null);
         setPromptState((current) => {
           const fromServer = promptsFromDetail(next).filter(
             (prompt) => !dismissedRef.current.has(prompt.id),
@@ -164,12 +181,24 @@ export function useActiveSession(sessionId: string | null): ActiveSessionPermiss
           };
         });
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        if (cancelled) {
+          return;
+        }
+        setFailure({
+          sessionId: requestedId,
+          message: formatApiError(error, "Could not load the session."),
+        });
+      });
 
     return () => {
       cancelled = true;
     };
-  }, [sessionId]);
+  }, [sessionId, attempt]);
+
+  const retry = useCallback((): void => {
+    setAttempt((current) => current + 1);
+  }, []);
 
   const noteEvent = useCallback((event: AppliedServerEvent): void => {
     const prompt = promptFromEvent(event);
@@ -210,6 +239,10 @@ export function useActiveSession(sessionId: string | null): ActiveSessionPermiss
     sessionId !== null && loaded !== null && loaded.sessionId === sessionId
       ? (loaded.detail.latest_checkpoint?.summary_brief ?? "")
       : null;
+  const loadError =
+    sessionId !== null && failure !== null && failure.sessionId === sessionId
+      ? failure.message
+      : null;
 
-  return { prompts, checkpointSummary, noteEvent, dismiss };
+  return { prompts, checkpointSummary, loadError, retry, noteEvent, dismiss };
 }

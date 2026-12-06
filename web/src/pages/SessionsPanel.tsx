@@ -111,7 +111,7 @@ export function SessionsPanel({
   const [stopError, setStopError] = useState<string | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
   const [diffOpen, setDiffOpen] = useState(false);
-  const { prompts, checkpointSummary, noteEvent, dismiss } =
+  const { prompts, checkpointSummary, loadError, retry, noteEvent, dismiss } =
     useActiveSession(activeSessionId);
   const noteEventRef = useRef(noteEvent);
   noteEventRef.current = noteEvent;
@@ -366,6 +366,22 @@ export function SessionsPanel({
             >
               {stopError}
             </p>
+          ) : null}
+
+          {loadError !== null ? (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-sm text-danger"
+            >
+              <p>{loadError}</p>
+              <button
+                type="button"
+                onClick={retry}
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-danger-border bg-surface px-3 py-2 text-sm font-medium text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
+                Try again
+              </button>
+            </div>
           ) : null}
 
           {prompts.length > 0 ? (
