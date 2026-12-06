@@ -7,6 +7,7 @@ export interface PermissionCardProps {
   readonly permissionId: string;
   readonly toolName: string;
   readonly detail: string;
+  readonly onResolved?: () => void;
 }
 
 type PermissionDecision = "allow" | "deny";
@@ -49,6 +50,7 @@ export function PermissionCard({
   permissionId,
   toolName,
   detail,
+  onResolved,
 }: PermissionCardProps): ReactElement {
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -67,6 +69,7 @@ export function PermissionCard({
         { decision },
         parsePermissionReply,
       );
+      onResolved?.();
     } catch (error: unknown) {
       pendingRef.current = false;
       setPending(false);

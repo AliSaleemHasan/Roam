@@ -7,6 +7,7 @@ import {
 } from "react";
 import { formatApiError } from "../api/client";
 import { ConnectProviderCard } from "../components/ConnectProviderCard";
+import { PermissionCard } from "../components/PermissionCard";
 import type { ProjectOption } from "../components/ProjectSwitcher";
 import {
   SessionList,
@@ -29,6 +30,7 @@ import type {
   StopSessionResponse,
 } from "../types/workspace";
 import { NewSessionForm } from "./NewSessionForm";
+import { useActiveSession } from "./useActiveSession";
 
 export interface SessionsPanelProps {
   readonly capabilities: CapabilitiesResponse | null;
@@ -103,6 +105,9 @@ export function SessionsPanel({
   const [stopping, setStopping] = useState(false);
   const [stopError, setStopError] = useState<string | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
+  const { prompts, noteEvent, dismiss } = useActiveSession(activeSessionId);
+  const noteEventRef = useRef(noteEvent);
+  noteEventRef.current = noteEvent;
   const sessionsRef = useRef(sessions);
   sessionsRef.current = sessions;
   const clientRef = useRef<RoamWSClient | null>(null);
@@ -137,6 +142,7 @@ export function SessionsPanel({
       sessionId: activeSessionId,
       onEvent: (event) => {
         setEvents((current) => [...current, event]);
+        noteEventRef.current(event);
         if (event.type !== "event.status" || event.statusState === undefined) {
           return;
         }
@@ -325,6 +331,24 @@ export function SessionsPanel({
             >
               {stopError}
             </p>
+          ) : null}
+
+          {prompts.length > 0 ? (
+            <ul className="m-0 flex list-none flex-col gap-3 p-0">
+              {prompts.map((prompt) => (
+                <li key={prompt.id}>
+                  <PermissionCard
+                    sessionId={activeSession.id}
+                    permissionId={prompt.id}
+                    toolName={prompt.toolName}
+                    detail={prompt.detail}
+                    onResolved={() => {
+                      dismiss(prompt.id);
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
           ) : null}
 
           <div className="rounded-xl border border-border bg-surface-subtle">
