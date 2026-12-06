@@ -48,6 +48,14 @@ func (b *EventBatcher) SetOnPersisted(fn func([]store.Event)) {
 	b.mu.Unlock()
 }
 
+// withFlushLock runs fn while Flush cannot commit or publish.
+// fn must not enqueue, flush, close the batcher, or take this lock again.
+func (b *EventBatcher) withFlushLock(fn func() error) error {
+	b.flushMu.Lock()
+	defer b.flushMu.Unlock()
+	return fn()
+}
+
 func (b *EventBatcher) Enqueue(ctx context.Context, ev store.Event) error {
 	b.mu.Lock()
 	if b.closed {
