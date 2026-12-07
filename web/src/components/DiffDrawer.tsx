@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { apiGet, formatApiError, isRecord } from "../api/client";
+import { apiGet, isRecord } from "../api/client";
 import { rejectUnsafePathId } from "../api/pathId";
 
 export interface DiffDrawerProps {
@@ -80,6 +80,8 @@ function parseDiffHunk(data: unknown): DiffHunk {
   return { path, hunk, truncated };
 }
 
+const projectDiffError = "Could not read the project diff.";
+
 function projectDiffPath(
   projectId: string,
   query: Readonly<Record<string, string>>,
@@ -138,8 +140,8 @@ export function DiffDrawer({ projectId }: DiffDrawerProps): ReactElement {
     let statPath: string;
     try {
       statPath = projectDiffPath(projectId, { stat: "1" });
-    } catch (error: unknown) {
-      setFiles({ kind: "error", message: formatApiError(error, "Could not load the diff.") });
+    } catch {
+      setFiles({ kind: "error", message: projectDiffError });
       return;
     }
 
@@ -150,9 +152,9 @@ export function DiffDrawer({ projectId }: DiffDrawerProps): ReactElement {
           setFiles({ kind: "ready", files: nextFiles });
         }
       })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (!cancelled) {
-          setFiles({ kind: "error", message: formatApiError(error, "Could not load the diff.") });
+          setFiles({ kind: "error", message: projectDiffError });
         }
       });
 
@@ -170,10 +172,10 @@ export function DiffDrawer({ projectId }: DiffDrawerProps): ReactElement {
     let hunkPath: string;
     try {
       hunkPath = projectDiffPath(projectId, { file: path });
-    } catch (error: unknown) {
+    } catch {
       hunksRef.current = {
         ...hunksRef.current,
-        [path]: { kind: "error", message: formatApiError(error, "Could not load the diff.") },
+        [path]: { kind: "error", message: projectDiffError },
       };
       setHunks(hunksRef.current);
       return;
@@ -192,13 +194,13 @@ export function DiffDrawer({ projectId }: DiffDrawerProps): ReactElement {
         };
         setHunks(hunksRef.current);
       })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (projectRef.current !== requestedProject) {
           return;
         }
         hunksRef.current = {
           ...hunksRef.current,
-          [path]: { kind: "error", message: formatApiError(error, "Could not load the diff.") },
+          [path]: { kind: "error", message: projectDiffError },
         };
         setHunks(hunksRef.current);
       });

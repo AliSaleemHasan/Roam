@@ -1484,7 +1484,7 @@ async function runLiveMvpScenario(browser, evidenceDir, daemon) {
   );
   assert(stopResponse.status === 200, `expected stop status 200, got ${stopResponse.status}`);
   await browser.waitFor(
-    `document.body.innerText.includes("paused_resumable") && Array.from(document.querySelectorAll("button")).some((button) => button.textContent?.trim().startsWith("Resume")) && Array.from(document.querySelectorAll("button")).some((button) => button.textContent?.trim() === "Switch Model")`,
+    `document.body.innerText.includes("Paused") && Array.from(document.querySelectorAll("button")).some((button) => button.textContent?.trim().startsWith("Resume")) && Array.from(document.querySelectorAll("button")).some((button) => button.textContent?.trim() === "Switch Model")`,
     "Resume / Handoff modal",
     15_000,
   );
