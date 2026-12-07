@@ -191,8 +191,10 @@ describe("SessionStream thinking progress", () => {
     render(streamView("running", []));
 
     const progress = screen.getByRole("progressbar", { name: "Thinking" });
-    expect(progress).toHaveTextContent("Thinking");
     expect(progress).not.toHaveAttribute("aria-live");
+    const word = screen.getByText("Thinking");
+    expect(word.tagName).not.toBe("PROGRESS");
+    expect(progress.contains(word)).toBe(false);
   });
 
   it("hides Thinking while an assistant chunk is younger than 400ms and shows it after 400ms", () => {
