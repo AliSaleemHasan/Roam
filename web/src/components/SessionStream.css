@@ -1,0 +1,12 @@
+/* One 2s opacity cycle stays under three flashes per second. */
+.response-pulse {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: response-pulse 2s ease-in-out infinite;
+  }
+}
+
+@keyframes response-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
