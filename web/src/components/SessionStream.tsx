@@ -4,6 +4,7 @@ import type { AppliedServerEvent, RoamWSClient } from "../realtime/wsClient";
 import { RichBlockCard } from "./RichBlockCard";
 import type { SessionStatus } from "./SessionList";
 import { TerminalView } from "./TerminalView";
+import "./SessionStream.css";
 
 export { DiffDrawer } from "./DiffDrawer";
 export type { DiffDrawerProps } from "./DiffDrawer";
@@ -30,6 +31,42 @@ type SessionDisplayRow =
 
 function isAssistantChunk(event: AppliedServerEvent): boolean {
   return event.type === "event.chunk" && event.stream === "assistant";
+}
+
+function isTerminalChunk(event: AppliedServerEvent): boolean {
+  return event.stream === "terminal";
+}
+
+function isSettleChunk(event: AppliedServerEvent): boolean {
+  return isAssistantChunk(event) || isTerminalChunk(event);
+}
+
+interface ResponseTurn {
+  readonly inputId: number | null;
+  readonly settleId: number | null;
+}
+
+function responseTurn(events: readonly AppliedServerEvent[]): ResponseTurn {
+  let inputId: number | null = null;
+  let settleId: number | null = null;
+  for (const event of events) {
+    if (event.type === "event.input") {
+      inputId = event.id;
+      settleId = null;
+      continue;
+    }
+    if (inputId !== null && isSettleChunk(event)) {
+      settleId = event.id;
+    }
+  }
+  return { inputId, settleId };
+}
+
+function allowsMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return true;
+  }
+  return window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
 }
 
 function sessionDisplayRows(
@@ -96,26 +133,19 @@ function displayEvent(row: SessionDisplayRow): AppliedServerEvent {
   }
 }
 
-function assistantMark(events: readonly AppliedServerEvent[]): number | null {
-  let mark: number | null = null;
-  for (const event of events) {
-    if (isAssistantChunk(event)) {
-      mark = event.id;
-    }
-  }
-  return mark;
-}
-
-function ThinkingMark(): ReactElement {
+function ResponseMark(): ReactElement {
+  const wordClass = allowsMotion()
+    ? "response-pulse mt-1 block text-sm text-fg"
+    : "mt-1 block text-sm text-fg";
   return (
     <div className="px-3 py-2">
       <progress
-        aria-label="Thinking"
+        aria-label="Responding"
         max={1}
         value={1}
         className="block h-px w-full appearance-none border-0 bg-transparent text-fg accent-fg [&::-moz-progress-bar]:bg-current [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-current"
       />
-      <span className="mt-1 block text-sm text-fg">Thinking</span>
+      <span className={wordClass}>Responding</span>
     </div>
   );
 }
@@ -123,7 +153,7 @@ function ThinkingMark(): ReactElement {
 function terminalChunks(events: readonly AppliedServerEvent[]): readonly string[] {
   const chunks: string[] = [];
   for (const event of events) {
-    if (event.stream === "terminal") {
+    if (isTerminalChunk(event)) {
       chunks.push(event.text);
     }
   }
@@ -175,11 +205,11 @@ function StreamEventBody({
 function StructuredSessionStream({
   events,
   className,
-  thinking,
+  responding,
 }: {
   readonly events: readonly AppliedServerEvent[];
   readonly className: string;
-  readonly thinking: ReactElement | null;
+  readonly responding: ReactElement | null;
 }): ReactElement {
   const parentRef = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => sessionDisplayRows(events), [events]);
@@ -190,7 +220,7 @@ function StructuredSessionStream({
     overscan: 4,
     anchorTo: "end",
     followOnAppend: true,
-    paddingEnd: thinking === null ? 0 : THINKING_BAND_PX,
+    paddingEnd: responding === null ? 0 : THINKING_BAND_PX,
     getItemKey: (index) => displayItemKey(rows, index),
   });
   const items = virtualizer.getVirtualItems();
@@ -220,8 +250,8 @@ function StructuredSessionStream({
             );
           })}
         </ul>
-        {thinking === null ? null : (
-          <div className="absolute inset-x-0 bottom-0">{thinking}</div>
+        {responding === null ? null : (
+          <div className="absolute inset-x-0 bottom-0">{responding}</div>
         )}
       </div>
     </div>
@@ -236,43 +266,37 @@ export function SessionStream({
   status,
 }: SessionStreamProps): ReactElement {
   const chunks = useMemo(() => terminalChunks(events), [events]);
-  const mark = assistantMark(events);
-  const [quiet, setQuiet] = useState(false);
-  const [armedMark, setArmedMark] = useState<number | null>(null);
+  const turn = useMemo(() => responseTurn(events), [events]);
+  const [quietSettleId, setQuietSettleId] = useState<number | null>(null);
 
   useEffect(() => {
-    if (status !== "running") {
-      setQuiet(false);
+    if (status !== "running" || turn.inputId === null || turn.settleId === null) {
       return;
     }
-    if (mark === null) {
-      setQuiet(true);
-      setArmedMark(null);
-      return;
-    }
-    setQuiet(false);
-    setArmedMark(mark);
+    const settleId = turn.settleId;
     const timer = window.setTimeout(() => {
-      setQuiet(true);
+      setQuietSettleId(settleId);
     }, QUIET_MS);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [status, mark]);
+  }, [status, turn.inputId, turn.settleId]);
 
-  const showThinking =
-    status === "running" && (mark === null || (quiet && armedMark === mark));
-  const thinking = showThinking ? <ThinkingMark /> : null;
+  const showResponding =
+    status === "running" &&
+    turn.inputId !== null &&
+    (turn.settleId === null || quietSettleId !== turn.settleId);
+  const responding = showResponding ? <ResponseMark /> : null;
 
   if (pty || chunks.length > 0) {
     const terminal = <TerminalView chunks={chunks} sendFrame={sendFrame} />;
-    if (thinking === null) {
+    if (responding === null) {
       return <div className={`${className} min-h-0`}>{terminal}</div>;
     }
     return (
       <div className={`${className} flex min-h-0 flex-col [&>:first-child]:h-auto! [&>:first-child]:min-h-0 [&>:first-child]:flex-1`}>
         {terminal}
-        {thinking}
+        {responding}
       </div>
     );
   }
@@ -280,7 +304,7 @@ export function SessionStream({
     <StructuredSessionStream
       events={events}
       className={className}
-      thinking={thinking}
+      responding={responding}
     />
   );
 }
