@@ -5,7 +5,6 @@ import {
   useState,
   type ReactElement,
 } from "react";
-import { formatApiError } from "../api/client";
 import { ConnectProviderCard } from "../components/ConnectProviderCard";
 import { DiffDrawer } from "../components/DiffDrawer";
 import { PermissionCard } from "../components/PermissionCard";
@@ -74,6 +73,12 @@ function toSessionStatus(status: string): SessionStatus {
   }
   return "paused_resumable";
 }
+
+function sessionCanStop(status: SessionStatus): boolean {
+  return status === "running" || status === "waiting_permission";
+}
+
+const stopFailure = "Could not stop this session.";
 
 interface LiveSessionStatus {
   readonly status: SessionStatus;
@@ -244,8 +249,8 @@ export function SessionsPanel({
     setStopError(null);
     try {
       await onEndSession(sessionId);
-    } catch (err: unknown) {
-      setStopError(formatApiError(err, "Could not stop session."));
+    } catch {
+      setStopError(stopFailure);
     } finally {
       setStopping(false);
     }
@@ -267,6 +272,13 @@ export function SessionsPanel({
   }));
 
   const sessionOpen = activeSession !== null;
+  const activeProject =
+    activeSession === null
+      ? undefined
+      : projects.find((project) => project.id === activeSession.project_id);
+  const showDiff = activeProject?.vcs_type === "git";
+  const showStop =
+    activeSession !== null && sessionCanStop(displayedStatus(activeSession));
 
   function sessionCatalog(close: (() => void) | null): ReactElement {
     return (
@@ -403,30 +415,36 @@ export function SessionsPanel({
               <SessionsMenu closedTargets={closedTargets}>
                 {(menu) => sessionCatalog(menu.close)}
               </SessionsMenu>
-              <button
-                type="button"
-                aria-expanded={diffOpen}
-                onClick={() => {
-                  setDiffOpen((open) => !open);
-                }}
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
-              >
-                Diff
-              </button>
-              <button
-                type="button"
-                disabled={stopping}
-                onClick={() => {
-                  void handleStopSession(activeSession.id);
-                }}
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
-              >
-                {stopping ? "Stopping…" : "Stop"}
-              </button>
+              {showDiff ? (
+                <button
+                  type="button"
+                  aria-expanded={diffOpen}
+                  onClick={() => {
+                    setDiffOpen((open) => !open);
+                  }}
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+                >
+                  Diff
+                </button>
+              ) : null}
+              {showStop ? (
+                <button
+                  type="button"
+                  disabled={stopping}
+                  onClick={() => {
+                    void handleStopSession(activeSession.id);
+                  }}
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
+                >
+                  {stopping ? "Stopping…" : "Stop"}
+                </button>
+              ) : null}
             </div>
           </div>
 
-          {diffOpen ? <DiffDrawer projectId={activeSession.project_id} /> : null}
+          {diffOpen && showDiff ? (
+            <DiffDrawer projectId={activeSession.project_id} />
+          ) : null}
 
           {stopError !== null ? (
             <p

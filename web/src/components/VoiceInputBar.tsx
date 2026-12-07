@@ -505,25 +505,60 @@ export function VoiceInputBar({
   return (
     <form
       onSubmit={onSubmit}
-      className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-3 text-fg"
+      className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-surface p-3 text-fg"
     >
       <label htmlFor={promptId} className="sr-only">
         Prompt
       </label>
-      <textarea
-        id={promptId}
-        ref={promptRef}
-        rows={1}
-        value={text}
-        enterKeyHint="send"
-        aria-describedby={
-          describedBy.length > 0 ? describedBy.join(" ") : undefined
-        }
-        aria-invalid={failure !== null ? true : undefined}
-        onChange={onTextChange}
-        onKeyDown={onPromptKeyDown}
-        className="max-h-40 min-h-11 w-full resize-none overflow-y-auto rounded border border-border bg-surface px-3 py-2 text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
-      />
+      <div className="flex min-w-0 items-end gap-2">
+        <button
+          type="button"
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+          onPointerCancel={cancelPress}
+          className={`${controlClass} shrink-0 touch-none border border-border bg-canvas text-fg`}
+        >
+          Press to speak
+        </button>
+        <textarea
+          id={promptId}
+          ref={promptRef}
+          rows={1}
+          value={text}
+          enterKeyHint="send"
+          aria-describedby={
+            describedBy.length > 0 ? describedBy.join(" ") : undefined
+          }
+          aria-invalid={failure !== null ? true : undefined}
+          onChange={onTextChange}
+          onKeyDown={onPromptKeyDown}
+          className="max-h-40 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto rounded border border-border bg-surface px-3 py-2 text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+        />
+        <button
+          type="submit"
+          disabled={sending}
+          className={`${controlClass} shrink-0 border border-fg bg-fg text-canvas`}
+        >
+          {sending ? "Sending…" : "Send"}
+        </button>
+        {recording ? (
+          <span
+            role="timer"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center text-fg-muted"
+          >
+            {formatRecordingClock(elapsedMs)}
+          </span>
+        ) : null}
+        {uploading ? (
+          <button
+            type="button"
+            onClick={cancelUpload}
+            className={`${controlClass} shrink-0 border border-border bg-canvas text-fg`}
+          >
+            Cancel
+          </button>
+        ) : null}
+      </div>
       {microphoneDenied ? (
         <p id={denialId} className="border-t border-border pt-3 text-sm text-fg">
           {MICROPHONE_DENIED_MESSAGE}
@@ -544,41 +579,6 @@ export function VoiceInputBar({
           Listening…
         </p>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onPointerDown={onPointerDown}
-          onPointerUp={onPointerUp}
-          onPointerCancel={cancelPress}
-          className={`${controlClass} touch-none border border-border bg-canvas text-fg`}
-        >
-          Press to speak
-        </button>
-        {recording ? (
-          <span
-            role="timer"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center text-fg-muted"
-          >
-            {formatRecordingClock(elapsedMs)}
-          </span>
-        ) : null}
-        <button
-          type="submit"
-          disabled={sending}
-          className={`${controlClass} border border-fg bg-fg text-canvas`}
-        >
-          {sending ? "Sending…" : "Send"}
-        </button>
-        {uploading ? (
-          <button
-            type="button"
-            onClick={cancelUpload}
-            className={`${controlClass} border border-border bg-canvas text-fg`}
-          >
-            Cancel
-          </button>
-        ) : null}
-      </div>
     </form>
   );
 }
