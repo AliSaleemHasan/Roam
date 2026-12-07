@@ -99,6 +99,31 @@ class FakeWebSocket extends EventTarget {
   }
 }
 
+// jsdom has no HTMLDialogElement.showModal. Opening sets the open attribute.
+function installModalDialog(): () => void {
+  const proto = HTMLDialogElement.prototype;
+  const previousShowModal = proto.showModal;
+  const previousClose = proto.close;
+  proto.showModal = function showModal(this: HTMLDialogElement): void {
+    this.open = true;
+  };
+  proto.close = function close(this: HTMLDialogElement): void {
+    this.open = false;
+  };
+  return () => {
+    if (typeof previousShowModal === "function") {
+      proto.showModal = previousShowModal;
+    } else {
+      Reflect.deleteProperty(proto, "showModal");
+    }
+    if (typeof previousClose === "function") {
+      proto.close = previousClose;
+    } else {
+      Reflect.deleteProperty(proto, "close");
+    }
+  };
+}
+
 function sessionButton(): HTMLElement {
   return within(screen.getByRole("list", { name: "Sessions" })).getByRole("button", {
     name: /claude-code \(main\)/,
@@ -106,13 +131,18 @@ function sessionButton(): HTMLElement {
 }
 
 describe("SessionsPanel live status", () => {
+  let restoreModalDialog: (() => void) | null = null;
+
   beforeEach(() => {
     FakeWebSocket.sockets = [];
     vi.stubGlobal("WebSocket", FakeWebSocket);
+    restoreModalDialog = installModalDialog();
   });
 
   afterEach(() => {
     cleanup();
+    restoreModalDialog?.();
+    restoreModalDialog = null;
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -145,7 +175,13 @@ describe("SessionsPanel live status", () => {
 
     fireEvent.click(sessionButton());
 
-    expect(sessionButton()).toHaveTextContent("Thinking");
+    const sessionsButton = screen.getByRole("button", { name: "Sessions" });
+    expect(sessionsButton).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(sessionsButton);
+    const row = within(screen.getByRole("dialog", { name: "Sessions" })).getByRole("button", {
+      name: /claude-code \(main\)/,
+    });
+    expect(row).toHaveTextContent("Thinking");
     expect(screen.getByText("sess_live · Thinking")).toBeInTheDocument();
 
     const socket = FakeWebSocket.sockets[0];
@@ -161,10 +197,10 @@ describe("SessionsPanel live status", () => {
     });
 
     await waitFor(() => {
-      expect(sessionButton()).toHaveTextContent("Waiting for you");
+      expect(row).toHaveTextContent("Waiting for you");
       expect(screen.getByText("sess_live · Waiting for you")).toBeInTheDocument();
     });
-    expect(sessionButton()).not.toHaveTextContent("Thinking");
+    expect(row).not.toHaveTextContent("Thinking");
     expect(screen.queryByText("sess_live · Thinking")).not.toBeInTheDocument();
   });
 });

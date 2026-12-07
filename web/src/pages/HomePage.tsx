@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import type { PairResponse } from "../types/device";
 import { ProjectsPanel } from "./ProjectsPanel";
 import { SessionsPanel } from "./SessionsPanel";
@@ -38,6 +38,13 @@ export function HomePage({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const meta = SECTION_META[section];
   const workspace = useWorkspaceData();
+  const [sessionOpen, setSessionOpen] = useState(false);
+  const [sectionStamp, setSectionStamp] = useState(section);
+  if (sectionStamp !== section) {
+    setSectionStamp(section);
+    setSessionOpen(false);
+  }
+  const conversation = section === "sessions" && sessionOpen;
 
   useEffect(() => {
     document.title = `${meta.title} — Roam`;
@@ -45,37 +52,46 @@ export function HomePage({
   }, [meta.title]);
 
   return (
-    <section aria-labelledby="section-heading" className="space-y-6">
-      <header className="space-y-1">
-        <div className="flex items-center justify-between gap-3">
-          <h1
-            id="section-heading"
-            ref={headingRef}
-            tabIndex={-1}
-            className="text-2xl font-semibold tracking-tight text-fg focus:outline-none"
-          >
-            {meta.title}
-          </h1>
-          {section === "device" ? (
-            <span className="text-sm text-fg">Paired</span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-success-border bg-success-bg px-2.5 py-1 text-xs font-medium text-success">
-              <span
-                aria-hidden="true"
-                className="h-2 w-2 rounded-full bg-success"
-              />
-              Paired
-            </span>
-          )}
-        </div>
-        <p className="text-sm text-fg-muted">{meta.subtitle}</p>
-        {section !== "device" ? (
-          <p className="text-xs text-fg-muted">
-            Connected as{" "}
-            <span className="font-mono text-fg">{device.tailscale_user}</span>.
-          </p>
-        ) : null}
-      </header>
+    <section
+      aria-labelledby={conversation ? undefined : "section-heading"}
+      className={
+        conversation
+          ? "flex h-[calc(100dvh-7.5rem)] min-h-0 flex-col md:h-[calc(100dvh-8rem)]"
+          : "space-y-6"
+      }
+    >
+      {conversation ? null : (
+        <header className="space-y-1">
+          <div className="flex items-center justify-between gap-3">
+            <h1
+              id="section-heading"
+              ref={headingRef}
+              tabIndex={-1}
+              className="text-2xl font-semibold tracking-tight text-fg focus:outline-none"
+            >
+              {meta.title}
+            </h1>
+            {section === "device" ? (
+              <span className="text-sm text-fg">Paired</span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-success-border bg-success-bg px-2.5 py-1 text-xs font-medium text-success">
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 rounded-full bg-success"
+                />
+                Paired
+              </span>
+            )}
+          </div>
+          <p className="text-sm text-fg-muted">{meta.subtitle}</p>
+          {section !== "device" ? (
+            <p className="text-xs text-fg-muted">
+              Connected as{" "}
+              <span className="font-mono text-fg">{device.tailscale_user}</span>.
+            </p>
+          ) : null}
+        </header>
+      )}
 
       {section === "device" ? (
         <dl className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
@@ -120,6 +136,7 @@ export function HomePage({
           onSessionsChanged={workspace.replaceSessions}
           onRescan={workspace.rescan}
           onConnectProvider={workspace.connectProvider}
+          onConversationChange={setSessionOpen}
         />
       )}
     </section>
