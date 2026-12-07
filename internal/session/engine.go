@@ -83,6 +83,10 @@ type managedSession struct {
 	leaseHeld         bool
 	stopRequested     bool
 	stopCheckpointErr error
+	// releaseLeaseOnExit is set when Stop leaves an already paused session
+	// whose run has not exited. That run still owns the in-place tree until
+	// it leaves; it then drops the writer lease. Stop does not call the provider.
+	releaseLeaseOnExit bool
 	// providerStop carries the result of AgentProvider.Stop to runSession.
 	// A non-nil error means the process did not pause.
 	providerStop chan error
@@ -364,6 +368,9 @@ func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
 	}
 
 	if state := ms.getState(); isTerminal(state) || state == agent.StatePausedResumable {
+		if state == agent.StatePausedResumable {
+			e.releasePausedLease(ms)
+		}
 		return nil
 	}
 
@@ -379,6 +386,7 @@ func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
 	select {
 	case <-done:
 	case <-ctx.Done():
+		e.releasePausedLease(ms)
 		return ctx.Err()
 	}
 
@@ -532,7 +540,13 @@ func (e *SessionEngine) runSession(ms *managedSession) {
 			close(ch)
 			delete(ms.subs, id)
 		}
+		releaseLease := ms.releaseLeaseOnExit
+		ms.releaseLeaseOnExit = false
+		state := ms.state
 		ms.mu.Unlock()
+		if releaseLease && state == agent.StatePausedResumable {
+			e.dropWriterLease(ms)
+		}
 	}()
 
 	if ms.handle != nil && ms.handle.Events != nil {
@@ -763,6 +777,22 @@ func (e *SessionEngine) holdWriterLease(ms *managedSession) (bool, error) {
 		return false, nil
 	}
 	return true, nil
+}
+
+// releasePausedLease frees the in-place writer lease after a stop that must
+// not call the provider. A run that is still reading events keeps the lease
+// until it exits, so a new session cannot write the same tree underneath it.
+func (e *SessionEngine) releasePausedLease(ms *managedSession) {
+	ms.mu.Lock()
+	exited := ms.subsClosed
+	paused := ms.state == agent.StatePausedResumable
+	if !exited {
+		ms.releaseLeaseOnExit = true
+	}
+	ms.mu.Unlock()
+	if exited && paused {
+		e.dropWriterLease(ms)
+	}
 }
 
 func (e *SessionEngine) dropWriterLease(ms *managedSession) {
