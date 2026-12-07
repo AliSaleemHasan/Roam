@@ -369,7 +369,7 @@ func (h *apiHandlers) getProjectDiff(w http.ResponseWriter, r *http.Request) {
 		}
 		stats, err := h.cache.DiffStat(r.Context(), project.ID, project.Path)
 		if err != nil {
-			writeAPIError(w, r, err)
+			writeCouldNotReadDiff(w, r)
 			return
 		}
 		files := make([]diffStatJSON, 0, len(stats))
@@ -397,7 +397,7 @@ func (h *apiHandlers) getProjectDiff(w http.ResponseWriter, r *http.Request) {
 	}
 	diff, err := h.deps.Git.DiffFile(r.Context(), project.Path, file, 0)
 	if err != nil {
-		writeAPIError(w, r, err)
+		writeCouldNotReadDiff(w, r)
 		return
 	}
 	writeJSON(w, http.StatusOK, diffFileJSON{
@@ -405,6 +405,19 @@ func (h *apiHandlers) getProjectDiff(w http.ResponseWriter, r *http.Request) {
 		Hunk:      diff.Hunk,
 		Truncated: diff.Truncated,
 	})
+}
+
+const couldNotReadDiffDetail = "Could not read the project diff."
+
+func writeCouldNotReadDiff(w http.ResponseWriter, r *http.Request) {
+	WriteProblem(
+		w,
+		http.StatusInternalServerError,
+		"INTERNAL_ERROR",
+		http.StatusText(http.StatusInternalServerError),
+		couldNotReadDiffDetail,
+		requestIDFromRequest(r),
+	)
 }
 
 func projectToJSON(project store.Project, rootID string) projectJSON {
