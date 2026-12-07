@@ -119,6 +119,19 @@ export function readRequiredString(
   return value;
 }
 
+function readPresentString(
+  record: Record<string, unknown>,
+  field: string,
+): string {
+  const value = record[field];
+  if (typeof value !== "string") {
+    throw new Error(
+      `Invalid response payload: expected string for "${field}"`,
+    );
+  }
+  return value;
+}
+
 function readOptionalString(
   record: Record<string, unknown>,
   field: string,
@@ -540,7 +553,7 @@ function parseStopSessionResponse(data: unknown): StopSessionResponse {
   return {
     session_id: readRequiredString(data, "session_id"),
     status: readRequiredString(data, "status"),
-    checkpoint_id: readRequiredString(data, "checkpoint_id"),
+    checkpoint_id: readPresentString(data, "checkpoint_id"),
   };
 }
 

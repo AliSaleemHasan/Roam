@@ -83,6 +83,9 @@ type managedSession struct {
 	leaseHeld         bool
 	stopRequested     bool
 	stopCheckpointErr error
+	// providerStop carries the result of AgentProvider.Stop to runSession.
+	// A non-nil error means the process did not pause.
+	providerStop chan error
 
 	done chan struct{}
 }
@@ -297,6 +300,7 @@ func (e *SessionEngine) Create(ctx context.Context, req CreateRequest) (store.Se
 		handle:        handle,
 		state:         agent.StateRunning,
 		subs:          make(map[uint64]chan LiveEvent),
+		providerStop:  make(chan error, 1),
 		done:          make(chan struct{}),
 	}
 
@@ -356,12 +360,10 @@ func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
 	ms, ok := e.sessions[sessionID]
 	e.mu.Unlock()
 	if !ok {
-		if _, err := e.cfg.Store.GetSession(ctx, sessionID); err != nil {
-			if errors.Is(err, store.ErrNotFound) {
-				return ErrSessionNotFound
-			}
-			return err
-		}
+		return e.stopStoredSession(ctx, sessionID)
+	}
+
+	if state := ms.getState(); isTerminal(state) || state == agent.StatePausedResumable {
 		return nil
 	}
 
@@ -372,6 +374,7 @@ func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
 	ms.mu.Unlock()
 
 	stopErr := provider.Stop(ctx, sessionID)
+	ms.publishProviderStop(stopErr)
 
 	select {
 	case <-done:
@@ -390,8 +393,14 @@ func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
 		stopErr = err
 	}
 
-	if err := e.transitionState(ctx, ms, agent.StatePausedResumable); err != nil && !errors.Is(err, ErrInvalidTransition) && stopErr == nil {
-		stopErr = err
+	if stopErr == nil {
+		if err := e.transitionState(ctx, ms, agent.StatePausedResumable); err != nil && !errors.Is(err, ErrInvalidTransition) {
+			stopErr = err
+		}
+	}
+
+	if stopErr != nil && ms.getState() != agent.StatePausedResumable {
+		return stopErr
 	}
 
 	if ms.getState() == agent.StatePausedResumable {
@@ -406,6 +415,27 @@ func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
 	e.mu.Unlock()
 
 	return stopErr
+}
+
+// stopStoredSession pauses a row whose process is already gone.
+// Terminal and already paused rows are left as they are.
+func (e *SessionEngine) stopStoredSession(ctx context.Context, sessionID string) error {
+	if e.cfg.Store == nil {
+		return errors.New("session: store is required")
+	}
+	sess, err := e.cfg.Store.GetSession(ctx, sessionID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return ErrSessionNotFound
+		}
+		return err
+	}
+	switch agent.SessionState(sess.Status) {
+	case agent.StateRunning, agent.StateWaitingPermission:
+		return e.cfg.Store.UpdateSessionStatus(ctx, sessionID, string(agent.StatePausedResumable))
+	default:
+		return nil
+	}
 }
 
 func (e *SessionEngine) Get(ctx context.Context, sessionID string) (store.Session, error) {
@@ -511,7 +541,8 @@ func (e *SessionEngine) runSession(ms *managedSession) {
 		}
 	}
 
-	if e.shouldCheckpointStop(ms) {
+	// A refused provider stop must not checkpoint or persist paused_resumable.
+	if e.shouldCheckpointStop(ms) && ms.providerStopResult() == nil {
 		if err := e.saveFailureCheckpoint(context.Background(), ms, agent.ErrorUserStopped, ""); err != nil {
 			ms.noteStopCheckpointErr(err)
 		}
@@ -650,6 +681,29 @@ func (ms *managedSession) stopWasRequested() bool {
 	ms.mu.Lock()
 	defer ms.mu.Unlock()
 	return ms.stopRequested
+}
+
+func (ms *managedSession) publishProviderStop(err error) {
+	ms.mu.Lock()
+	ch := ms.providerStop
+	ms.mu.Unlock()
+	if ch == nil {
+		return
+	}
+	select {
+	case ch <- err:
+	default:
+	}
+}
+
+func (ms *managedSession) providerStopResult() error {
+	ms.mu.Lock()
+	ch := ms.providerStop
+	ms.mu.Unlock()
+	if ch == nil {
+		return nil
+	}
+	return <-ch
 }
 
 func (ms *managedSession) noteStopCheckpointErr(err error) {
