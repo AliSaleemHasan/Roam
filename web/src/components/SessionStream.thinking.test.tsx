@@ -8,29 +8,52 @@ import { SessionStream } from "./SessionStream";
 const SESSION_ID = "sess_stream";
 const VIEW_WIDTH_PX = 390;
 const VIEW_HEIGHT_PX = 640;
+const FIRST_PROMPT = "fix the parser";
+const SECOND_PROMPT = "ship the mark";
 const HELLO_CHUNK = "Hello";
-const ERROR_TEXT = "context full";
+const TAIL_CHUNK = "tail";
 const TERMINAL_CHUNK = "pty-chunk";
 const QUIET_BEFORE_MS = 399;
 const QUIET_REST_MS = 1;
+const HIDDEN_STATUSES: readonly SessionStatus[] = [
+  "waiting_permission",
+  "paused_resumable",
+  "completed",
+  "failed",
+];
+
+const firstInput: AppliedServerEvent = {
+  id: 1,
+  sessionId: SESSION_ID,
+  type: "event.input",
+  text: FIRST_PROMPT,
+};
 
 const helloChunk: AppliedServerEvent = {
-  id: 1,
+  id: 2,
   sessionId: SESSION_ID,
   type: "event.chunk",
   stream: "assistant",
   text: HELLO_CHUNK,
 };
 
-const errorEvent: AppliedServerEvent = {
-  id: 2,
+const tailChunk: AppliedServerEvent = {
+  id: 3,
   sessionId: SESSION_ID,
-  type: "event.error",
-  text: ERROR_TEXT,
+  type: "event.chunk",
+  stream: "assistant",
+  text: TAIL_CHUNK,
+};
+
+const secondInput: AppliedServerEvent = {
+  id: 4,
+  sessionId: SESSION_ID,
+  type: "event.input",
+  text: SECOND_PROMPT,
 };
 
 const terminalChunk: AppliedServerEvent = {
-  id: 3,
+  id: 5,
   sessionId: SESSION_ID,
   type: "event.chunk",
   stream: "terminal",
@@ -122,7 +145,7 @@ class ReducedMotionQuery extends EventTarget implements MediaQueryList {
   constructor(query: string) {
     super();
     this.media = query;
-    this.matches = query.includes("prefers-reduced-motion") && query.includes("reduce");
+    this.matches = /\bprefers-reduced-motion:\s*reduce\b/.test(query);
   }
 
   addListener(): void {}
@@ -163,7 +186,32 @@ function advanceQuiet(ms: number): void {
   });
 }
 
-describe("SessionStream thinking progress", () => {
+function expectNoResponseMark(): void {
+  expect(screen.queryByRole("progressbar", { name: "Responding" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("progressbar", { name: "Thinking" })).not.toBeInTheDocument();
+}
+
+function expectResponding(): HTMLElement {
+  const progress = screen.getByRole("progressbar", { name: "Responding" });
+  expect(progress.tagName).toBe("PROGRESS");
+  expect(progress).not.toHaveAttribute("aria-live");
+  const word = screen.getByText("Responding");
+  expect(word.tagName).not.toBe("PROGRESS");
+  expect(progress.contains(word)).toBe(false);
+  expect(word.parentElement).toBe(progress.parentElement);
+  expect(screen.queryByRole("progressbar", { name: "Thinking" })).not.toBeInTheDocument();
+  return progress;
+}
+
+function expectRespondingOutsideTerminal(): void {
+  const progress = expectResponding();
+  const word = screen.getByText("Responding");
+  const terminal = screen.getByRole("region", { name: "Terminal" });
+  expect(terminal.contains(progress)).toBe(false);
+  expect(terminal.contains(word)).toBe(false);
+}
+
+describe("SessionStream response mark", () => {
   let restoreViewport: (() => void) | null = null;
   let restoreMotion: (() => void) | null = null;
 
@@ -187,53 +235,74 @@ describe("SessionStream thinking progress", () => {
     vi.useRealTimers();
   });
 
-  it("shows Thinking on a progress element while running with no events", () => {
-    render(streamView("running", []));
-
-    const progress = screen.getByRole("progressbar", { name: "Thinking" });
-    expect(progress).not.toHaveAttribute("aria-live");
-    const word = screen.getByText("Thinking");
-    expect(word.tagName).not.toBe("PROGRESS");
-    expect(progress.contains(word)).toBe(false);
-  });
-
-  it("hides Thinking while an assistant chunk is younger than 400ms and shows it after 400ms", () => {
+  it("hides the response mark while running with no input", () => {
     const { rerender } = render(streamView("running", []));
-    expect(screen.getByRole("progressbar", { name: "Thinking" })).toBeInTheDocument();
+
+    expectNoResponseMark();
 
     rerender(streamView("running", [helloChunk]));
-    expect(screen.queryByRole("progressbar", { name: "Thinking" })).not.toBeInTheDocument();
-
     advanceQuiet(QUIET_BEFORE_MS);
-    expect(screen.queryByRole("progressbar", { name: "Thinking" })).not.toBeInTheDocument();
-
+    expectNoResponseMark();
     advanceQuiet(QUIET_REST_MS);
-    expect(screen.getByRole("progressbar", { name: "Thinking" })).toBeInTheDocument();
+    expectNoResponseMark();
   });
 
-  it("hides Thinking immediately when status leaves running", () => {
-    const { rerender } = render(streamView("running", []));
-    expect(screen.getByRole("progressbar", { name: "Thinking" })).toBeInTheDocument();
+  it("shows Responding after an input until an assistant chunk stays quiet for 400ms", () => {
+    const { rerender } = render(streamView("running", [firstInput]));
+    expectResponding();
 
-    rerender(streamView("waiting_permission", []));
-    expect(screen.queryByRole("progressbar", { name: "Thinking" })).not.toBeInTheDocument();
+    rerender(streamView("running", [firstInput, helloChunk]));
+    expectResponding();
+    advanceQuiet(QUIET_BEFORE_MS);
+    expectResponding();
 
-    rerender(streamView("running", [errorEvent]));
-    expect(screen.getByRole("progressbar", { name: "Thinking" })).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT);
+    rerender(streamView("running", [firstInput, helloChunk, tailChunk]));
+    expectResponding();
+    advanceQuiet(QUIET_BEFORE_MS);
+    expectResponding();
+    advanceQuiet(QUIET_REST_MS);
+    expectNoResponseMark();
 
-    rerender(streamView("failed", [errorEvent]));
-    expect(screen.queryByRole("progressbar", { name: "Thinking" })).not.toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT);
+    rerender(
+      streamView("running", [firstInput, helloChunk, tailChunk, secondInput]),
+    );
+    expectResponding();
   });
 
-  it("keeps Thinking outside the terminal and does not animate it", () => {
+  it("hides Responding 400ms after a terminal chunk and keeps it outside the terminal", () => {
+    const { rerender } = render(streamView("running", [firstInput], true));
+    expectRespondingOutsideTerminal();
+
+    rerender(streamView("running", [firstInput, terminalChunk], true));
+    expectRespondingOutsideTerminal();
+    advanceQuiet(QUIET_BEFORE_MS);
+    expectRespondingOutsideTerminal();
+    advanceQuiet(QUIET_REST_MS);
+    expectNoResponseMark();
+
+    rerender(streamView("running", [firstInput, terminalChunk, secondInput], true));
+    expectRespondingOutsideTerminal();
+  });
+
+  it("hides Responding immediately when status is not running", () => {
+    const { rerender } = render(streamView("running", [firstInput]));
+    expectResponding();
+
+    for (const status of HIDDEN_STATUSES) {
+      rerender(streamView("running", [firstInput]));
+      expectResponding();
+      rerender(streamView(status, [firstInput]));
+      expectNoResponseMark();
+      advanceQuiet(QUIET_BEFORE_MS + QUIET_REST_MS);
+      expectNoResponseMark();
+    }
+  });
+
+  it("does not animate the response progress under reduced motion", () => {
     restoreMotion = installReducedMotion();
-    render(streamView("running", [terminalChunk], true));
+    render(streamView("running", [firstInput]));
 
-    const terminal = screen.getByRole("region", { name: "Terminal" });
-    const progress = screen.getByRole("progressbar", { name: "Thinking" });
-    expect(terminal.contains(progress)).toBe(false);
+    const progress = expectResponding();
     expect(animateTokens(progress)).toEqual([]);
   });
 });
