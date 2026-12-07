@@ -428,14 +428,17 @@ func (h *apiHandlers) postPermissionReply(w http.ResponseWriter, r *http.Request
 	})
 }
 
+const couldNotStopDetail = "Could not stop this session."
+
 func (h *apiHandlers) postSessionStop(w http.ResponseWriter, r *http.Request) {
 	if h.deps.Engine == nil || h.deps.Store == nil {
 		writeAPIError(w, r, errors.New("server: session engine is not configured"))
 		return
 	}
 	id := chi.URLParam(r, "id")
-	if err := h.deps.Engine.Stop(r.Context(), id); err != nil {
-		writeAPIError(w, r, err)
+	stopErr := h.deps.Engine.Stop(r.Context(), id)
+	if errors.Is(stopErr, session.ErrSessionNotFound) {
+		writeAPIError(w, r, stopErr)
 		return
 	}
 	sess, err := h.deps.Store.GetSession(r.Context(), id)
@@ -443,7 +446,13 @@ func (h *apiHandlers) postSessionStop(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, err)
 		return
 	}
-	cp, err := h.deps.Store.LatestCheckpoint(r.Context(), id)
+	// An engine error after the session is already paused or terminal is still success.
+	// A process that did not pause gets one fixed sentence, never the raw Go error.
+	if !stopStatusSettled(sess.Status) {
+		writeCouldNotStop(w, r)
+		return
+	}
+	checkpointID, err := h.latestCheckpointID(r.Context(), id)
 	if err != nil {
 		writeAPIError(w, r, err)
 		return
@@ -455,8 +464,28 @@ func (h *apiHandlers) postSessionStop(w http.ResponseWriter, r *http.Request) {
 	}{
 		SessionID:    sess.ID,
 		Status:       sess.Status,
-		CheckpointID: cp.ID,
+		CheckpointID: checkpointID,
 	})
+}
+
+func stopStatusSettled(status string) bool {
+	switch agent.SessionState(status) {
+	case agent.StatePausedResumable, agent.StateCompleted, agent.StateFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+func writeCouldNotStop(w http.ResponseWriter, r *http.Request) {
+	WriteProblem(
+		w,
+		http.StatusInternalServerError,
+		"INTERNAL_ERROR",
+		http.StatusText(http.StatusInternalServerError),
+		couldNotStopDetail,
+		requestIDFromRequest(r),
+	)
 }
 
 func (h *apiHandlers) rejectUnprovidedModel(w http.ResponseWriter, r *http.Request, agentID, modelID string) bool {

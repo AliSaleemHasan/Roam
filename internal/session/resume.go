@@ -141,6 +141,8 @@ func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt st
 	ms.subsClosed = false
 	ms.stopRequested = false
 	ms.stopCheckpointErr = nil
+	ms.releaseLeaseOnExit = false
+	ms.providerStop = make(chan error, 1)
 	ms.mu.Unlock()
 
 	go e.runSession(ms)

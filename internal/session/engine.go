@@ -83,6 +83,13 @@ type managedSession struct {
 	leaseHeld         bool
 	stopRequested     bool
 	stopCheckpointErr error
+	// releaseLeaseOnExit is set when Stop leaves an already paused session
+	// whose run has not exited. That run still owns the in-place tree until
+	// it leaves; it then drops the writer lease. Stop does not call the provider.
+	releaseLeaseOnExit bool
+	// providerStop carries the result of AgentProvider.Stop to runSession.
+	// A non-nil error means the process did not pause.
+	providerStop chan error
 
 	done chan struct{}
 }
@@ -297,6 +304,7 @@ func (e *SessionEngine) Create(ctx context.Context, req CreateRequest) (store.Se
 		handle:        handle,
 		state:         agent.StateRunning,
 		subs:          make(map[uint64]chan LiveEvent),
+		providerStop:  make(chan error, 1),
 		done:          make(chan struct{}),
 	}
 
@@ -356,11 +364,12 @@ func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
 	ms, ok := e.sessions[sessionID]
 	e.mu.Unlock()
 	if !ok {
-		if _, err := e.cfg.Store.GetSession(ctx, sessionID); err != nil {
-			if errors.Is(err, store.ErrNotFound) {
-				return ErrSessionNotFound
-			}
-			return err
+		return e.stopStoredSession(ctx, sessionID)
+	}
+
+	if state := ms.getState(); isTerminal(state) || state == agent.StatePausedResumable {
+		if state == agent.StatePausedResumable {
+			e.releasePausedLease(ms)
 		}
 		return nil
 	}
@@ -372,10 +381,12 @@ func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
 	ms.mu.Unlock()
 
 	stopErr := provider.Stop(ctx, sessionID)
+	ms.publishProviderStop(stopErr)
 
 	select {
 	case <-done:
 	case <-ctx.Done():
+		e.releasePausedLease(ms)
 		return ctx.Err()
 	}
 
@@ -390,8 +401,14 @@ func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
 		stopErr = err
 	}
 
-	if err := e.transitionState(ctx, ms, agent.StatePausedResumable); err != nil && !errors.Is(err, ErrInvalidTransition) && stopErr == nil {
-		stopErr = err
+	if stopErr == nil {
+		if err := e.transitionState(ctx, ms, agent.StatePausedResumable); err != nil && !errors.Is(err, ErrInvalidTransition) {
+			stopErr = err
+		}
+	}
+
+	if stopErr != nil && ms.getState() != agent.StatePausedResumable {
+		return stopErr
 	}
 
 	if ms.getState() == agent.StatePausedResumable {
@@ -406,6 +423,27 @@ func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
 	e.mu.Unlock()
 
 	return stopErr
+}
+
+// stopStoredSession pauses a row whose process is already gone.
+// Terminal and already paused rows are left as they are.
+func (e *SessionEngine) stopStoredSession(ctx context.Context, sessionID string) error {
+	if e.cfg.Store == nil {
+		return errors.New("session: store is required")
+	}
+	sess, err := e.cfg.Store.GetSession(ctx, sessionID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return ErrSessionNotFound
+		}
+		return err
+	}
+	switch agent.SessionState(sess.Status) {
+	case agent.StateRunning, agent.StateWaitingPermission:
+		return e.cfg.Store.UpdateSessionStatus(ctx, sessionID, string(agent.StatePausedResumable))
+	default:
+		return nil
+	}
 }
 
 func (e *SessionEngine) Get(ctx context.Context, sessionID string) (store.Session, error) {
@@ -502,7 +540,13 @@ func (e *SessionEngine) runSession(ms *managedSession) {
 			close(ch)
 			delete(ms.subs, id)
 		}
+		releaseLease := ms.releaseLeaseOnExit
+		ms.releaseLeaseOnExit = false
+		state := ms.state
 		ms.mu.Unlock()
+		if releaseLease && state == agent.StatePausedResumable {
+			e.dropWriterLease(ms)
+		}
 	}()
 
 	if ms.handle != nil && ms.handle.Events != nil {
@@ -511,7 +555,8 @@ func (e *SessionEngine) runSession(ms *managedSession) {
 		}
 	}
 
-	if e.shouldCheckpointStop(ms) {
+	// A refused provider stop must not checkpoint or persist paused_resumable.
+	if e.shouldCheckpointStop(ms) && ms.providerStopResult() == nil {
 		if err := e.saveFailureCheckpoint(context.Background(), ms, agent.ErrorUserStopped, ""); err != nil {
 			ms.noteStopCheckpointErr(err)
 		}
@@ -652,6 +697,29 @@ func (ms *managedSession) stopWasRequested() bool {
 	return ms.stopRequested
 }
 
+func (ms *managedSession) publishProviderStop(err error) {
+	ms.mu.Lock()
+	ch := ms.providerStop
+	ms.mu.Unlock()
+	if ch == nil {
+		return
+	}
+	select {
+	case ch <- err:
+	default:
+	}
+}
+
+func (ms *managedSession) providerStopResult() error {
+	ms.mu.Lock()
+	ch := ms.providerStop
+	ms.mu.Unlock()
+	if ch == nil {
+		return nil
+	}
+	return <-ch
+}
+
 func (ms *managedSession) noteStopCheckpointErr(err error) {
 	if err == nil {
 		return
@@ -709,6 +777,22 @@ func (e *SessionEngine) holdWriterLease(ms *managedSession) (bool, error) {
 		return false, nil
 	}
 	return true, nil
+}
+
+// releasePausedLease frees the in-place writer lease after a stop that must
+// not call the provider. A run that is still reading events keeps the lease
+// until it exits, so a new session cannot write the same tree underneath it.
+func (e *SessionEngine) releasePausedLease(ms *managedSession) {
+	ms.mu.Lock()
+	exited := ms.subsClosed
+	paused := ms.state == agent.StatePausedResumable
+	if !exited {
+		ms.releaseLeaseOnExit = true
+	}
+	ms.mu.Unlock()
+	if exited && paused {
+		e.dropWriterLease(ms)
+	}
 }
 
 func (e *SessionEngine) dropWriterLease(ms *managedSession) {
