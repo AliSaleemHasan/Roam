@@ -176,14 +176,14 @@ export function NewSessionForm({
       onSubmit={(event) => {
         void handleSubmit(event);
       }}
-      className="space-y-4 rounded-2xl border border-border bg-surface p-5"
+      className="space-y-4 border-b border-border pb-5"
     >
       <h2 className="text-base font-semibold text-fg">Start a session</h2>
 
       {submitError !== null ? (
         <p
           role="alert"
-          className="rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-sm text-danger"
+          className="border border-border px-3 py-2 text-sm text-fg"
         >
           {submitError}
         </p>
@@ -203,7 +203,7 @@ export function NewSessionForm({
             onChange={(event) => {
               setProjectId(event.currentTarget.value);
             }}
-            className="min-h-11 w-full rounded-lg border border-border bg-canvas px-3 py-2 text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="min-h-11 w-full rounded border border-border bg-canvas px-3 py-2 text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
           >
             {projects.map((project) => (
               <option key={project.id} value={project.id}>
@@ -230,7 +230,7 @@ export function NewSessionForm({
             aria-describedby={
               notice === "No agents configured." ? noticeField : undefined
             }
-            className="min-h-11 w-full rounded-lg border border-border bg-canvas px-3 py-2 text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+            className="min-h-11 w-full rounded border border-border bg-canvas px-3 py-2 text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
           >
             {agentOptions.length === 0 ? <option value="" /> : null}
             {agentOptions.map((option) => (
@@ -256,7 +256,7 @@ export function NewSessionForm({
               setModelId(event.currentTarget.value);
             }}
             aria-describedby={notice !== null ? noticeField : undefined}
-            className="min-h-11 w-full rounded-lg border border-border bg-canvas px-3 py-2 text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+            className="min-h-11 w-full rounded border border-border bg-canvas px-3 py-2 text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
           >
             {modelOptions.length === 0 ? <option value="" /> : null}
             {modelOptions.map((model) => (
@@ -289,7 +289,7 @@ export function NewSessionForm({
             setPrompt(event.currentTarget.value);
           }}
           placeholder="Describe what the agent should work on…"
-          className="min-h-11 w-full rounded-lg border border-border bg-canvas px-3 py-2 text-sm text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="min-h-11 w-full rounded border border-border bg-canvas px-3 py-2 text-sm text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
         />
       </div>
 
@@ -303,7 +303,7 @@ export function NewSessionForm({
             effectiveAgentId.length === 0 ||
             effectiveModelId.length === 0
           }
-          className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60 sm:w-auto"
+          className="inline-flex min-h-11 w-full items-center justify-center rounded border border-fg bg-fg px-4 py-2 text-sm font-medium text-canvas motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60 sm:w-auto"
         >
           {submitting ? "Starting session…" : "Start session"}
         </button>

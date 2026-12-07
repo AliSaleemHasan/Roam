@@ -12,6 +12,7 @@ import { PermissionCard } from "../components/PermissionCard";
 import type { ProjectOption } from "../components/ProjectSwitcher";
 import {
   SessionList,
+  statusLabel,
   type SessionStatus,
   type SessionThread,
 } from "../components/SessionList";
@@ -255,7 +256,7 @@ export function SessionsPanel({
       {error !== null ? (
         <div
           role="alert"
-          className="rounded-xl border border-danger-border bg-danger-bg p-4 text-sm text-danger"
+          className="border border-border px-3 py-2 text-sm text-fg"
         >
           {error}
         </div>
@@ -269,7 +270,7 @@ export function SessionsPanel({
             onClick={() => {
               setSetupOpen((current) => !current);
             }}
-            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface px-3.5 py-2 text-sm font-medium text-fg transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="inline-flex min-h-11 items-center justify-center rounded border border-border bg-canvas px-3.5 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
           >
             Connect / Scan
           </button>
@@ -290,12 +291,12 @@ export function SessionsPanel({
         <div
           role="status"
           aria-live="polite"
-          className="rounded-2xl border border-border bg-surface p-5 text-sm text-fg-muted"
+          className="border-b border-border py-5 text-sm text-fg-muted"
         >
           Loading workspace…
         </div>
       ) : projects.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-surface p-6 text-center">
+        <div className="border-b border-border py-6">
           <p className="text-base font-medium text-fg">No projects yet</p>
           <p className="mt-1 text-sm text-fg-muted">
             Add a project in the Projects tab before starting a coding agent
@@ -311,14 +312,14 @@ export function SessionsPanel({
       )}
 
       {projects.length > 0 && listed.sessions.length > 0 ? (
-        <div className="rounded-2xl border border-border bg-surface p-5">
+        <div className="border-b border-border py-5">
           <h2 className="mb-3 text-base font-semibold text-fg">
             Active and recent sessions
           </h2>
           {listed.reloadError !== null ? (
             <p
               role="alert"
-              className="mb-3 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-sm text-danger"
+              className="mb-3 border border-border px-3 py-2 text-sm text-fg"
             >
               {listed.reloadError}
             </p>
@@ -335,14 +336,14 @@ export function SessionsPanel({
       ) : null}
 
       {activeSession !== null ? (
-        <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
+        <div className="space-y-4 border-b border-border py-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="truncate text-base font-semibold text-fg">
                 {activeSession.agent_id} · {activeSession.model_id}
               </h2>
               <p className="font-mono text-xs text-fg-muted" aria-live="polite">
-                {activeSession.id} · {displayedStatus(activeSession)}
+                {activeSession.id} · {statusLabel(displayedStatus(activeSession))}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -352,7 +353,7 @@ export function SessionsPanel({
                 onClick={() => {
                   setDiffOpen((open) => !open);
                 }}
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-fg transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
               >
                 Diff
               </button>
@@ -362,7 +363,7 @@ export function SessionsPanel({
                 onClick={() => {
                   void handleStopSession(activeSession.id);
                 }}
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-danger-border bg-danger-bg px-4 py-2 text-sm font-medium text-danger transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
               >
                 {stopping ? "Stopping…" : "Stop"}
               </button>
@@ -374,7 +375,7 @@ export function SessionsPanel({
           {stopError !== null ? (
             <p
               role="alert"
-              className="rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-sm text-danger"
+              className="border border-border px-3 py-2 text-sm text-fg"
             >
               {stopError}
             </p>
@@ -383,13 +384,13 @@ export function SessionsPanel({
           {loadError !== null ? (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-sm text-danger"
+              className="flex flex-wrap items-center justify-between gap-3 border border-border px-3 py-2 text-sm text-fg"
             >
               <p>{loadError}</p>
               <button
                 type="button"
                 onClick={retry}
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-danger-border bg-surface px-3 py-2 text-sm font-medium text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-3 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
               >
                 Try again
               </button>
@@ -426,7 +427,7 @@ export function SessionsPanel({
             />
           ) : null}
 
-          <div className="rounded-xl border border-border bg-surface-subtle">
+          <div className="border border-border">
             <SessionStream
               key={activeSession.id}
               events={events}

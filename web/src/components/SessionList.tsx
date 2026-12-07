@@ -22,17 +22,18 @@ export interface SessionListProps {
   readonly onSelectSession?: (sessionId: string) => void;
 }
 
-function statusClass(status: SessionStatus): string {
+export function statusLabel(status: SessionStatus): string {
   switch (status) {
     case "running":
-    case "completed":
-      return "border-success-border bg-success-bg text-success";
+      return "Thinking";
     case "waiting_permission":
-      return "border-accent bg-surface-subtle text-accent";
+      return "Waiting for you";
     case "paused_resumable":
-      return "border-border bg-surface-subtle text-fg";
+      return "Paused";
+    case "completed":
+      return "Done";
     case "failed":
-      return "border-danger-border bg-danger-bg text-danger";
+      return "Failed";
     default: {
       const _exhaustive: never = status;
       return _exhaustive;
@@ -93,30 +94,28 @@ export function SessionList({
         activeProjectId={effectiveProjectId}
         onSelectProject={setActiveProjectId}
       />
-      <ul aria-label="Sessions" className="flex list-none flex-col gap-2 p-0">
+      <ul aria-label="Sessions" className="flex list-none flex-col p-0">
         {visibleSessions.map((session) => {
           const current = session.id === currentSessionId;
           return (
-            <li key={session.id}>
+            <li key={session.id} className="border-b border-border">
               <button
                 type="button"
                 aria-current={current ? "true" : undefined}
                 onClick={() => {
                   selectSession(session.id);
                 }}
-                className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                className={`flex min-h-11 w-full items-center justify-between gap-3 px-1 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg ${
                   current
-                    ? "border-accent bg-surface-subtle"
-                    : "border-border bg-surface"
+                    ? "font-[650] text-fg underline decoration-2 underline-offset-[0.28rem]"
+                    : "text-fg"
                 }`}
               >
-                <span className="min-w-0 truncate text-sm font-medium text-fg">
+                <span className="min-w-0 truncate text-sm">
                   {session.title}
                 </span>
-                <span
-                  className={`shrink-0 rounded-full border px-2 py-1 text-xs font-medium ${statusClass(session.status)}`}
-                >
-                  {session.status}
+                <span className="shrink-0 text-sm">
+                  {statusLabel(session.status)}
                 </span>
               </button>
             </li>

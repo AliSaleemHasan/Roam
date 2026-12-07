@@ -136,7 +136,7 @@ export function ConnectProviderCard({
   return (
     <section
       aria-label="Connect model server or scan for agents"
-      className="space-y-4 rounded-2xl border border-border bg-surface p-5"
+      className="space-y-4 border-b border-border pb-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
@@ -155,7 +155,7 @@ export function ConnectProviderCard({
           onClick={() => {
             void handleRescan();
           }}
-          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
         >
           {scanning ? "Scanning…" : "Scan again"}
         </button>
@@ -164,7 +164,7 @@ export function ConnectProviderCard({
       {error !== null ? (
         <p
           role="alert"
-          className="rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-sm text-danger"
+          className="border border-border px-3 py-2 text-sm text-fg"
         >
           {error}
         </p>
@@ -186,11 +186,11 @@ export function ConnectProviderCard({
               onClick={() => {
                 applyPreset(preset);
               }}
-              className={
+              className={`inline-flex min-h-11 items-center justify-center px-3 py-2 text-sm motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60 ${
                 isSelected
-                  ? "inline-flex min-h-11 items-center justify-center rounded-lg border border-accent bg-accent px-3.5 py-2 text-sm font-medium text-accent-fg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
-                  : "inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-canvas px-3.5 py-2 text-sm font-medium text-fg transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
-              }
+                  ? "font-[650] text-fg underline decoration-2 underline-offset-[0.28rem]"
+                  : "text-fg-muted"
+              }`}
             >
               {preset.label}
             </button>
@@ -225,7 +225,7 @@ export function ConnectProviderCard({
                 setProviderId(event.currentTarget.value);
               }}
               placeholder="ollama"
-              className="min-h-11 w-full rounded-lg border border-border bg-canvas px-3 py-2 text-sm text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+              className="min-h-11 w-full rounded border border-border bg-canvas px-3 py-2 text-sm text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
             />
           </div>
 
@@ -245,7 +245,7 @@ export function ConnectProviderCard({
                 setBaseUrl(event.currentTarget.value);
               }}
               placeholder="http://127.0.0.1:11434/v1"
-              className="min-h-11 w-full rounded-lg border border-border bg-canvas px-3 py-2 text-sm text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+              className="min-h-11 w-full rounded border border-border bg-canvas px-3 py-2 text-sm text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
             />
           </div>
         </div>
@@ -258,7 +258,7 @@ export function ConnectProviderCard({
               providerId.trim().length === 0 ||
               baseUrl.trim().length === 0
             }
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60 sm:w-auto"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded border border-fg bg-fg px-4 py-2 text-sm font-medium text-canvas motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60 sm:w-auto"
           >
             {connecting ? "Connecting…" : "Connect server"}
           </button>

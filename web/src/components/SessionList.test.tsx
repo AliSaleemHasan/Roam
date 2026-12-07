@@ -22,6 +22,18 @@ const sessions: readonly SessionThread[] = [
     status: "paused_resumable",
   },
   {
+    id: "sess_a3",
+    projectId: "proj_alpha",
+    title: "Close notes",
+    status: "completed",
+  },
+  {
+    id: "sess_a4",
+    projectId: "proj_alpha",
+    title: "Break build",
+    status: "failed",
+  },
+  {
     id: "sess_b1",
     projectId: "proj_beta",
     title: "Ship switcher",
@@ -56,18 +68,22 @@ describe("SessionList", () => {
     render(<SessionList projects={projects} sessions={sessions} />);
 
     expect(screen.getByRole("tablist", { name: "Projects" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /^alpha$/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    const currentProject = screen.getByRole("tab", { name: /^alpha$/ });
+    expect(currentProject).toHaveAttribute("aria-selected", "true");
+    expect(currentProject).toHaveClass("underline");
+    expect(currentProject).toHaveClass("font-[650]");
+    expect(currentProject).not.toHaveClass("bg-accent");
+    expect(currentProject).not.toHaveClass("text-accent");
     expect(screen.getByRole("tab", { name: /^beta$/ })).toHaveAttribute(
       "aria-selected",
       "false",
     );
 
     expect(sessionButton(/Fix parser/)).toHaveAttribute("aria-current", "true");
-    expect(sessionButton(/Fix parser/)).toHaveTextContent("running");
-    expect(sessionButton(/Add coverage/)).toHaveTextContent("paused_resumable");
+    expect(sessionButton(/Fix parser/)).toHaveTextContent("Thinking");
+    expect(sessionButton(/Add coverage/)).toHaveTextContent("Paused");
+    expect(sessionButton(/Close notes/)).toHaveTextContent("Done");
+    expect(sessionButton(/Break build/)).toHaveTextContent("Failed");
     expect(sessionButton(/Add coverage/)).not.toHaveAttribute(
       "aria-current",
       "true",
@@ -88,8 +104,8 @@ describe("SessionList", () => {
     expect(querySessionButton(/Fix parser/)).not.toBeInTheDocument();
     expect(querySessionButton(/Add coverage/)).not.toBeInTheDocument();
     expect(sessionButton(/Ship switcher/)).toHaveAttribute("aria-current", "true");
-    expect(sessionButton(/Ship switcher/)).toHaveTextContent("running");
-    expect(sessionButton(/Review diff/)).toHaveTextContent("waiting_permission");
+    expect(sessionButton(/Ship switcher/)).toHaveTextContent("Thinking");
+    expect(sessionButton(/Review diff/)).toHaveTextContent("Waiting for you");
     expect(sessionButton(/Review diff/)).not.toHaveAttribute(
       "aria-current",
       "true",
