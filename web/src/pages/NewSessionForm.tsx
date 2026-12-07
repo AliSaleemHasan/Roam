@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent, type ReactElement } from "react";
-import { ApiError } from "../api/client";
+import { formatApiError } from "../api/client";
 import type {
   CapabilitiesResponse,
   CreateSessionRequest,
@@ -60,18 +60,6 @@ function buildAgentOptions(
   }
 
   return options;
-}
-
-function formatSubmitError(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.problem.detail.length > 0
-      ? error.problem.detail
-      : error.problem.title;
-  }
-  if (error instanceof Error && error.message.length > 0) {
-    return error.message;
-  }
-  return "Could not start session.";
 }
 
 export function NewSessionForm({
@@ -165,7 +153,7 @@ export function NewSessionForm({
       });
       setPrompt("");
     } catch (err: unknown) {
-      setSubmitError(formatSubmitError(err));
+      setSubmitError(formatApiError(err, "Could not start session."));
     } finally {
       setSubmitting(false);
     }

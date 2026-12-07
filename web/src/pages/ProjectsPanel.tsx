@@ -1,5 +1,9 @@
 import { useId, useState, type FormEvent, type ReactElement } from "react";
-import { ApiError, type CreateProjectRequest } from "../api/client";
+import {
+  ApiError,
+  formatApiError,
+  type CreateProjectRequest,
+} from "../api/client";
 import type { ProjectRecord } from "../types/workspace";
 
 export interface ProjectsPanelProps {
@@ -10,18 +14,6 @@ export interface ProjectsPanelProps {
   readonly onAddProject: (
     request: CreateProjectRequest,
   ) => Promise<ProjectRecord>;
-}
-
-function formatSubmitError(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.problem.detail.length > 0
-      ? error.problem.detail
-      : error.problem.title;
-  }
-  if (error instanceof Error && error.message.length > 0) {
-    return error.message;
-  }
-  return "Could not create project.";
 }
 
 function isPathInsideShownRoot(path: string, root: string): boolean {
@@ -94,11 +86,11 @@ export function ProjectsPanel({
     } catch (err: unknown) {
       if (err instanceof ApiError && err.problem.code === "DIRECTORY_NOT_FOUND") {
         setMissingDirPrompt({
-          detail: formatSubmitError(err),
+          detail: formatApiError(err, "Could not create project."),
           request,
         });
       } else {
-        setSubmitError(formatSubmitError(err));
+        setSubmitError(formatApiError(err, "Could not create project."));
       }
     } finally {
       setSubmitting(false);
@@ -122,7 +114,7 @@ export function ProjectsPanel({
       setInitGit(false);
     } catch (err: unknown) {
       setMissingDirPrompt(null);
-      setSubmitError(formatSubmitError(err));
+      setSubmitError(formatApiError(err, "Could not create project."));
     } finally {
       setSubmitting(false);
     }
