@@ -65,6 +65,21 @@ func (s *SQLiteStore) GetSession(ctx context.Context, id string) (Session, error
 	return sess, nil
 }
 
+func (s *SQLiteStore) DeleteSession(ctx context.Context, id string) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, id)
+	if err != nil {
+		return fmt.Errorf("delete session %q: %w", id, err)
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("delete session %q rows affected: %w", id, err)
+	}
+	if rows == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (s *SQLiteStore) UpdateSessionStatus(ctx context.Context, id, status string) error {
 	now := time.Now().Unix()
 	res, err := s.db.ExecContext(ctx, `

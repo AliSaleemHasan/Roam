@@ -29,6 +29,7 @@ var (
 	ErrInvalidTransition    = errors.New("session: invalid state transition")
 	ErrSessionNotFound      = errors.New("session: not found")
 	ErrProviderNotFound     = errors.New("session: provider not found")
+	ErrCouldNotStop         = errors.New("session: could not stop")
 	errEngineClosed         = errors.New("session: engine closed")
 	errSessionAlreadyExists = errors.New("session: already exists")
 )
@@ -423,6 +424,116 @@ func (e *SessionEngine) Stop(ctx context.Context, sessionID string) error {
 	e.mu.Unlock()
 
 	return stopErr
+}
+
+// Delete removes one session row. A running or waiting_permission session is
+// stopped first; if that stop does not pause it, the row stays.
+// removeWorktree runs only when this session used a roam worktree.
+// The project row and its directory are not changed.
+func (e *SessionEngine) Delete(ctx context.Context, sessionID string) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if e.cfg.Store == nil {
+		return errors.New("session: store is required")
+	}
+
+	sess, err := e.cfg.Store.GetSession(ctx, sessionID)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	if sessionNeedsStop(sess.Status) {
+		stopErr := e.Stop(ctx, sessionID)
+		if errors.Is(stopErr, ErrSessionNotFound) {
+			return nil
+		}
+		after, getErr := e.cfg.Store.GetSession(ctx, sessionID)
+		if errors.Is(getErr, store.ErrNotFound) {
+			return nil
+		}
+		if getErr != nil {
+			return getErr
+		}
+		if !sessionStopSettled(after.Status) {
+			return ErrCouldNotStop
+		}
+		sess = after
+	}
+
+	if err := e.removeUsedWorktree(ctx, sess); err != nil {
+		return err
+	}
+	if err := e.cfg.Store.DeleteSession(ctx, sessionID); err != nil && !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+
+	e.mu.Lock()
+	delete(e.sessions, sessionID)
+	e.mu.Unlock()
+	return nil
+}
+
+func sessionNeedsStop(status string) bool {
+	switch agent.SessionState(status) {
+	case agent.StateRunning, agent.StateWaitingPermission:
+		return true
+	default:
+		return false
+	}
+}
+
+func sessionStopSettled(status string) bool {
+	switch agent.SessionState(status) {
+	case agent.StatePausedResumable, agent.StateCompleted, agent.StateFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// removeUsedWorktree calls removeWorktree only when the session used one.
+// An in-place session releases its writer lease and leaves the project directory.
+func (e *SessionEngine) removeUsedWorktree(ctx context.Context, sess store.Session) error {
+	e.mu.Lock()
+	ms, live := e.sessions[sess.ID]
+	e.mu.Unlock()
+
+	if live && !ms.useWorktree {
+		e.dropWriterLease(ms)
+		return nil
+	}
+	if !live && strings.TrimSpace(sess.WorktreePath) == "" {
+		return nil
+	}
+
+	sessionID := sess.ID
+	var repoPath string
+	if live {
+		repoPath = ms.projectPath
+		sessionID = ms.id
+	} else {
+		proj, err := e.cfg.Store.GetProject(ctx, sess.ProjectID)
+		if err != nil {
+			return err
+		}
+		repoPath = proj.Path
+	}
+	if e.cfg.Worktrees == nil {
+		return errors.New("session: worktree manager is required")
+	}
+	if err := e.removeWorktree(ctx, repoPath, sessionID); err != nil {
+		return err
+	}
+	if live {
+		ms.mu.Lock()
+		ms.released = true
+		ms.mu.Unlock()
+	}
+	return nil
 }
 
 // stopStoredSession pauses a row whose process is already gone.

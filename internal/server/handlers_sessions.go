@@ -87,6 +87,7 @@ func mountSessionHandlers(r chi.Router, h *apiHandlers) {
 	r.Get("/sessions", h.listSessions)
 	r.Post("/sessions", h.createSession)
 	r.Get("/sessions/{id}", h.getSession)
+	r.Delete("/sessions/{id}", h.deleteSession)
 	r.Post("/sessions/{id}/input", h.postSessionInput)
 	r.Post("/sessions/{id}/resize", h.postSessionResize)
 	r.Post("/sessions/{id}/resume", h.postSessionResume)
@@ -429,6 +430,23 @@ func (h *apiHandlers) postPermissionReply(w http.ResponseWriter, r *http.Request
 }
 
 const couldNotStopDetail = "Could not stop this session."
+
+func (h *apiHandlers) deleteSession(w http.ResponseWriter, r *http.Request) {
+	if h.deps.Engine == nil || h.deps.Store == nil {
+		writeAPIError(w, r, errors.New("server: session engine is not configured"))
+		return
+	}
+	err := h.deps.Engine.Delete(r.Context(), chi.URLParam(r, "id"))
+	if errors.Is(err, session.ErrCouldNotStop) {
+		writeCouldNotStop(w, r)
+		return
+	}
+	if err != nil {
+		writeAPIError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
 
 func (h *apiHandlers) postSessionStop(w http.ResponseWriter, r *http.Request) {
 	if h.deps.Engine == nil || h.deps.Store == nil {
