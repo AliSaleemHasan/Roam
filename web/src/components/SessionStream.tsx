@@ -16,15 +16,80 @@ export interface SessionStreamProps {
 
 const ESTIMATED_ROW_PX = 48;
 
-function eventKey(
+type SessionDisplayRow =
+  | { readonly kind: "event"; readonly event: AppliedServerEvent }
+  | {
+      readonly kind: "assistant";
+      readonly event: AppliedServerEvent;
+      readonly text: string;
+    };
+
+function isAssistantChunk(event: AppliedServerEvent): boolean {
+  return event.type === "event.chunk" && event.stream === "assistant";
+}
+
+function sessionDisplayRows(
   events: readonly AppliedServerEvent[],
+): readonly SessionDisplayRow[] {
+  const rows: SessionDisplayRow[] = [];
+  let assistantHead: AppliedServerEvent | null = null;
+  let assistantText = "";
+
+  const flushAssistant = (): void => {
+    if (assistantHead === null) {
+      return;
+    }
+    rows.push({
+      kind: "assistant",
+      event: assistantHead,
+      text: assistantText,
+    });
+    assistantHead = null;
+    assistantText = "";
+  };
+
+  for (const event of events) {
+    if (isAssistantChunk(event)) {
+      if (assistantHead === null) {
+        assistantHead = event;
+        assistantText = event.text;
+      } else {
+        assistantText += event.text;
+      }
+      continue;
+    }
+    flushAssistant();
+    rows.push({ kind: "event", event });
+  }
+  flushAssistant();
+  return rows;
+}
+
+function displayItemKey(
+  rows: readonly SessionDisplayRow[],
   index: number,
-): string {
-  const event = events[index];
-  if (event === undefined) {
+): string | number {
+  const row = rows[index];
+  if (row === undefined) {
     return `missing-${index}`;
   }
-  return String(event.id);
+  if (row.kind === "assistant") {
+    return row.event.id;
+  }
+  return String(row.event.id);
+}
+
+function displayEvent(row: SessionDisplayRow): AppliedServerEvent {
+  switch (row.kind) {
+    case "assistant":
+      return { ...row.event, text: row.text };
+    case "event":
+      return row.event;
+    default: {
+      const _exhaustive: never = row;
+      return _exhaustive;
+    }
+  }
 }
 
 function terminalChunks(events: readonly AppliedServerEvent[]): readonly string[] {
@@ -87,14 +152,15 @@ function StructuredSessionStream({
   readonly className: string;
 }): ReactElement {
   const parentRef = useRef<HTMLDivElement>(null);
+  const rows = useMemo(() => sessionDisplayRows(events), [events]);
   const virtualizer = useVirtualizer({
-    count: events.length,
+    count: rows.length,
     getScrollElement: () => parentRef.current,
     estimateSize: () => ESTIMATED_ROW_PX,
     overscan: 4,
     anchorTo: "end",
     followOnAppend: true,
-    getItemKey: (index) => eventKey(events, index),
+    getItemKey: (index) => displayItemKey(rows, index),
   });
   const items = virtualizer.getVirtualItems();
 
@@ -106,19 +172,19 @@ function StructuredSessionStream({
       >
         <ul aria-label="Session stream" className="m-0 list-none p-0">
           {items.map((item) => {
-            const event = events[item.index];
-            if (event === undefined) {
+            const row = rows[item.index];
+            if (row === undefined) {
               return null;
             }
             return (
               <li
-                key={event.id}
+                key={row.event.id}
                 data-index={item.index}
                 ref={virtualizer.measureElement}
                 className="absolute top-0 left-0 w-full px-3 py-2 text-sm text-fg"
                 style={{ transform: `translateY(${item.start}px)` }}
               >
-                <StreamEventBody event={event} />
+                <StreamEventBody event={displayEvent(row)} />
               </li>
             );
           })}
