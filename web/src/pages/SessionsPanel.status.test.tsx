@@ -145,8 +145,8 @@ describe("SessionsPanel live status", () => {
 
     fireEvent.click(sessionButton());
 
-    expect(sessionButton()).toHaveTextContent("running");
-    expect(screen.getByText("sess_live · running")).toBeInTheDocument();
+    expect(sessionButton()).toHaveTextContent("Thinking");
+    expect(screen.getByText("sess_live · Thinking")).toBeInTheDocument();
 
     const socket = FakeWebSocket.sockets[0];
     if (socket === undefined) {
@@ -161,10 +161,10 @@ describe("SessionsPanel live status", () => {
     });
 
     await waitFor(() => {
-      expect(sessionButton()).toHaveTextContent("waiting_permission");
-      expect(screen.getByText("sess_live · waiting_permission")).toBeInTheDocument();
+      expect(sessionButton()).toHaveTextContent("Waiting for you");
+      expect(screen.getByText("sess_live · Waiting for you")).toBeInTheDocument();
     });
-    expect(sessionButton()).not.toHaveTextContent("running");
-    expect(screen.queryByText("sess_live · running")).not.toBeInTheDocument();
+    expect(sessionButton()).not.toHaveTextContent("Thinking");
+    expect(screen.queryByText("sess_live · Thinking")).not.toBeInTheDocument();
   });
 });

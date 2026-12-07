@@ -576,7 +576,7 @@ describe("SessionsPanel mounted controls", () => {
         name: /claude-code · claude-opus/,
       }),
     ).not.toBeInTheDocument();
-    expect(sessionRow("claude-code", "claude-sonnet")).toHaveTextContent("paused_resumable");
+    expect(sessionRow("claude-code", "claude-sonnet")).toHaveTextContent("Paused");
 
     fireEvent.click(sessionRow("claude-code", "claude-sonnet"));
     expect(await screen.findByText(RESUME_SUMMARY)).toBeVisible();
@@ -590,9 +590,9 @@ describe("SessionsPanel mounted controls", () => {
       expect(readJsonObject(resumeCall.body)).toEqual({});
     });
     await waitFor(() => {
-      expect(sessionRow("claude-code", "claude-sonnet")).toHaveTextContent("running");
+      expect(sessionRow("claude-code", "claude-sonnet")).toHaveTextContent("Thinking");
       expect(sessionRow("claude-code", "claude-sonnet")).not.toHaveTextContent(
-        "paused_resumable",
+        "Paused",
       );
     });
     expect(screen.queryByRole("button", { name: /^Resume\b/i })).not.toBeInTheDocument();
@@ -626,7 +626,7 @@ describe("SessionsPanel mounted controls", () => {
     fireEvent.click(sessionRow("claude-code", "claude-sonnet"));
 
     expect(await screen.findByRole("button", { name: "Diff" })).toBeVisible();
-    expect(screen.getByText(`${DIFF_SESSION.id} · running`)).toBeVisible();
+    expect(screen.getByText(`${DIFF_SESSION.id} · Thinking`)).toBeVisible();
     fireEvent.click(screen.getByRole("tab", { name: "alpha" }));
 
     expect(screen.getByRole("button", { name: "Diff" })).toBeVisible();
