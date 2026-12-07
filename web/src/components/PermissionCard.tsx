@@ -84,7 +84,7 @@ export function PermissionCard({
         <p className="break-words whitespace-pre-wrap text-fg-muted">{detail}</p>
       </div>
       {failure !== null ? (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="border-t border-border pt-3 text-sm text-fg">
           {failure}
         </p>
       ) : null}
@@ -95,7 +95,7 @@ export function PermissionCard({
           onClick={() => {
             void decide("allow");
           }}
-          className="inline-flex min-h-11 min-w-11 flex-1 items-center justify-center rounded-lg bg-accent px-4 text-accent-fg hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+          className="inline-flex min-h-11 min-w-11 flex-1 items-center justify-center rounded border border-fg bg-fg px-4 py-2 text-sm font-medium text-canvas motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
         >
           Allow
         </button>
@@ -105,7 +105,7 @@ export function PermissionCard({
           onClick={() => {
             void decide("deny");
           }}
-          className="inline-flex min-h-11 min-w-11 flex-1 items-center justify-center rounded-lg border border-danger-border bg-danger-bg px-4 text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+          className="inline-flex min-h-11 min-w-11 flex-1 items-center justify-center rounded border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
         >
           Deny
         </button>

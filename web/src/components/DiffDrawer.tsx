@@ -118,7 +118,7 @@ function HunkPanel({ state }: { readonly state: HunkState | undefined }): ReactE
   }
   if (state.kind === "error") {
     return (
-      <p role="alert" className="px-3 py-2 text-sm text-danger">
+      <p role="alert" className="border-t border-border pt-3 text-sm text-fg">
         {state.message}
       </p>
     );
@@ -247,10 +247,7 @@ function FilesBody({
       );
     case "error":
       return (
-        <p
-          role="alert"
-          className="rounded-xl border border-danger-border bg-danger-bg p-3 text-sm text-danger"
-        >
+        <p role="alert" className="border-t border-border pt-3 text-sm text-fg">
           {files.message}
         </p>
       );
@@ -270,7 +267,7 @@ function FilesBody({
                   onClick={() => {
                     onOpen(file.path);
                   }}
-                  className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
                 >
                   <span className="min-w-0 truncate text-sm font-medium text-fg">
                     {file.path}
