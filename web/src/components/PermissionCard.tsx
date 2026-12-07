@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactElement } from "react";
-import { ApiError, apiPost, isRecord, readRequiredString } from "../api/client";
+import { apiPost, formatApiError, isRecord, readRequiredString } from "../api/client";
 import { rejectUnsafePathId } from "../api/pathId";
 
 export interface PermissionCardProps {
@@ -33,18 +33,6 @@ function permissionPath(sessionId: string, permissionId: string): string {
   return `/api/v1/sessions/${sessionId}/permission/${permissionId}`;
 }
 
-function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.problem.detail.length > 0
-      ? error.problem.detail
-      : error.problem.title;
-  }
-  if (error instanceof Error && error.message.length > 0) {
-    return error.message;
-  }
-  return "Could not send the permission decision.";
-}
-
 export function PermissionCard({
   sessionId,
   permissionId,
@@ -73,7 +61,9 @@ export function PermissionCard({
     } catch (error: unknown) {
       pendingRef.current = false;
       setPending(false);
-      setFailure(errorMessage(error));
+      setFailure(
+        formatApiError(error, "Could not send the permission decision."),
+      );
     }
   }
 

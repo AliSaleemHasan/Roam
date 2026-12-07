@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { ApiError, apiGet } from "../api/client";
+import { apiGet, formatApiError, isRecord } from "../api/client";
 import { rejectUnsafePathId } from "../api/pathId";
 
 export interface DiffDrawerProps {
@@ -27,10 +27,6 @@ type HunkState =
   | { readonly kind: "loading" }
   | { readonly kind: "error"; readonly message: string }
   | { readonly kind: "ready"; readonly hunk: DiffHunk };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function readString(
   record: Record<string, unknown>,
@@ -96,18 +92,6 @@ function projectDiffPath(
   return `/api/v1/projects/${encodeURIComponent(projectId)}/diff?${search.toString()}`;
 }
 
-function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.problem.detail.length > 0
-      ? error.problem.detail
-      : error.problem.title;
-  }
-  if (error instanceof Error && error.message.length > 0) {
-    return error.message;
-  }
-  return "Could not load the diff.";
-}
-
 function HunkPanel({ state }: { readonly state: HunkState | undefined }): ReactElement {
   if (state === undefined || state.kind === "loading") {
     return (
@@ -155,7 +139,7 @@ export function DiffDrawer({ projectId }: DiffDrawerProps): ReactElement {
     try {
       statPath = projectDiffPath(projectId, { stat: "1" });
     } catch (error: unknown) {
-      setFiles({ kind: "error", message: errorMessage(error) });
+      setFiles({ kind: "error", message: formatApiError(error, "Could not load the diff.") });
       return;
     }
 
@@ -168,7 +152,7 @@ export function DiffDrawer({ projectId }: DiffDrawerProps): ReactElement {
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          setFiles({ kind: "error", message: errorMessage(error) });
+          setFiles({ kind: "error", message: formatApiError(error, "Could not load the diff.") });
         }
       });
 
@@ -189,7 +173,7 @@ export function DiffDrawer({ projectId }: DiffDrawerProps): ReactElement {
     } catch (error: unknown) {
       hunksRef.current = {
         ...hunksRef.current,
-        [path]: { kind: "error", message: errorMessage(error) },
+        [path]: { kind: "error", message: formatApiError(error, "Could not load the diff.") },
       };
       setHunks(hunksRef.current);
       return;
@@ -214,7 +198,7 @@ export function DiffDrawer({ projectId }: DiffDrawerProps): ReactElement {
         }
         hunksRef.current = {
           ...hunksRef.current,
-          [path]: { kind: "error", message: errorMessage(error) },
+          [path]: { kind: "error", message: formatApiError(error, "Could not load the diff.") },
         };
         setHunks(hunksRef.current);
       });

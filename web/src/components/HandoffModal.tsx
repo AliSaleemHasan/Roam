@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type ReactElement } from "react";
-import { ApiError, apiPost, isRecord, readRequiredString } from "../api/client";
+import { apiPost, formatApiError, isRecord, readRequiredString } from "../api/client";
 import { rejectUnsafePathId } from "../api/pathId";
 
 export interface ModelOption {
@@ -151,18 +151,6 @@ function openDialog(dialog: HTMLDialogElement): void {
   dialog.open = true;
 }
 
-function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.problem.detail.length > 0
-      ? error.problem.detail
-      : error.problem.title;
-  }
-  if (error instanceof Error && error.message.length > 0) {
-    return error.message;
-  }
-  return "Could not update the session.";
-}
-
 function useEmptyPost<T>(
   sessionId: string,
   action: SessionAction,
@@ -186,7 +174,7 @@ function useEmptyPost<T>(
     } catch (error: unknown) {
       pendingRef.current = false;
       setPending(false);
-      setFailure(errorMessage(error));
+      setFailure(formatApiError(error, "Could not update the session."));
     }
   }
 
@@ -332,7 +320,7 @@ function HandoffDialog({
     } catch (error: unknown) {
       pendingRef.current = false;
       setPending(false);
-      setFailure(errorMessage(error));
+      setFailure(formatApiError(error, "Could not update the session."));
     }
   }
 

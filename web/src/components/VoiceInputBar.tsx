@@ -12,9 +12,9 @@ import {
   type ReactElement,
 } from "react";
 import {
-  ApiError,
   apiPost,
   apiPostForm,
+  formatApiError,
   parseAcceptedInput,
   sessionInputPath,
 } from "../api/client";
@@ -101,18 +101,6 @@ function recordingProblem(result: RecordingStop): string | null {
       return _exhaustive;
     }
   }
-}
-
-function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.problem.detail.length > 0
-      ? error.problem.detail
-      : error.problem.title;
-  }
-  if (error instanceof Error && error.message.length > 0) {
-    return error.message;
-  }
-  return "Could not send the prompt.";
 }
 
 function isAbortError(error: unknown): boolean {
@@ -276,7 +264,7 @@ export function VoiceInputBar({
       await apiPost(sessionInputPath(sessionId), { text: sent }, parseAcceptedInput);
       setText((current) => (current === sent ? "" : current));
     } catch (error: unknown) {
-      setFailure(errorMessage(error));
+      setFailure(formatApiError(error, "Could not send the prompt."));
     } finally {
       sendingRef.current = false;
       setSending(false);
@@ -318,7 +306,7 @@ export function VoiceInputBar({
       );
     } catch (error: unknown) {
       if (!isAbortError(error) && !controller.signal.aborted) {
-        setFailure(errorMessage(error));
+        setFailure(formatApiError(error, "Could not send the prompt."));
       }
     } finally {
       if (abortRef.current === controller) {
@@ -434,7 +422,7 @@ export function VoiceInputBar({
         setMicrophoneDenied(true);
         return;
       }
-      setFailure(errorMessage(error));
+      setFailure(formatApiError(error, "Could not send the prompt."));
       return;
     }
     if (hold.epoch !== epoch) {
