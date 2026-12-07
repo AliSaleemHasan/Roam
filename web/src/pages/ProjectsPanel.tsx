@@ -143,23 +143,18 @@ export function ProjectsPanel({
       {error !== null ? (
         <div
           role="alert"
-          className="rounded-xl border border-danger-border bg-danger-bg p-4 text-sm text-danger"
+          className="border-t border-border pt-3 text-sm text-fg"
         >
           {error}
         </div>
       ) : null}
 
       {workspaceRoots.length > 0 ? (
-        <div className="rounded-2xl border border-border bg-surface p-4">
-          <h2 className="text-xs font-semibold tracking-wide uppercase text-fg-muted">
-            Workspace roots
-          </h2>
-          <ul className="mt-2 flex flex-wrap gap-2 p-0 list-none">
+        <div className="space-y-3 border-b border-border pb-6">
+          <h2 className="text-base font-semibold text-fg">Workspace roots</h2>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 p-0 list-none">
             {workspaceRoots.map((root) => (
-              <li
-                key={root}
-                className="rounded-lg border border-border bg-surface-subtle px-2.5 py-1 font-mono text-xs text-fg"
-              >
+              <li key={root} className="font-mono text-sm text-fg">
                 {root}
               </li>
             ))}
@@ -167,7 +162,7 @@ export function ProjectsPanel({
         </div>
       ) : null}
 
-      <div className="rounded-2xl border border-border bg-surface p-5">
+      <div className="space-y-3">
         <h2 className="text-base font-semibold text-fg">Configured projects</h2>
         {loading && projects.length === 0 ? (
           <p
@@ -190,7 +185,7 @@ export function ProjectsPanel({
             {projects.map((project) => (
               <li
                 key={project.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-subtle px-3 py-2.5"
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-3"
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-fg">
@@ -202,7 +197,7 @@ export function ProjectsPanel({
                 </div>
                 {project.vcs_type !== undefined &&
                 project.vcs_type.length > 0 ? (
-                  <span className="shrink-0 rounded-full border border-border bg-surface px-2 py-0.5 text-xs font-medium text-fg-muted">
+                  <span className="shrink-0 text-xs text-fg-muted">
                     {project.vcs_type}
                   </span>
                 ) : null}
@@ -216,7 +211,7 @@ export function ProjectsPanel({
         onSubmit={(event) => {
           void handleSubmit(event);
         }}
-        className="space-y-4 rounded-2xl border border-border bg-surface p-5"
+        className="space-y-4 border-t border-border pt-6"
       >
         <h2 className="text-base font-semibold text-fg">New project</h2>
 
@@ -230,7 +225,7 @@ export function ProjectsPanel({
         {submitError !== null ? (
           <p
             role="alert"
-            className="rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-sm text-danger"
+            className="border-t border-border pt-3 text-sm text-fg"
           >
             {submitError}
           </p>
@@ -239,7 +234,7 @@ export function ProjectsPanel({
         {missingDirPrompt !== null ? (
           <div
             role="alert"
-            className="space-y-3 rounded-xl border border-danger-border bg-danger-bg p-3.5 text-sm text-danger"
+            className="space-y-3 border-t border-border pt-3 text-sm text-fg"
           >
             <p>{missingDirPrompt.detail}</p>
             <div className="flex flex-wrap gap-2">
@@ -249,7 +244,7 @@ export function ProjectsPanel({
                 onClick={() => {
                   void handleCreateMissingDir();
                 }}
-                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+                className="inline-flex min-h-11 items-center justify-center rounded border border-fg bg-fg px-4 py-2 text-sm font-semibold text-canvas motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
               >
                 {submitting
                   ? "Creating folder…"
@@ -259,7 +254,7 @@ export function ProjectsPanel({
                 type="button"
                 disabled={submitting}
                 onClick={handleCancelMissingDir}
-                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-fg transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+                className="inline-flex min-h-11 items-center justify-center rounded border border-fg px-4 py-2 text-sm font-semibold text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
               >
                 Cancel
               </button>
@@ -280,7 +275,7 @@ export function ProjectsPanel({
             }}
             placeholder="my-project"
             required
-            className="min-h-11 w-full rounded-lg border border-border bg-canvas px-3 py-2 text-sm text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="min-h-11 w-full rounded border border-border bg-canvas px-3 py-2 text-sm text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
           />
         </div>
 
@@ -301,7 +296,7 @@ export function ProjectsPanel({
             placeholder={pathPlaceholder}
             required
             spellCheck={false}
-            className="min-h-11 w-full rounded-lg border border-border bg-canvas px-3 py-2 font-mono text-sm text-fg placeholder:font-sans placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="min-h-11 w-full rounded border border-border bg-canvas px-3 py-2 font-mono text-sm text-fg placeholder:font-sans placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
           />
         </div>
 
@@ -316,7 +311,7 @@ export function ProjectsPanel({
             onChange={(event) => {
               setInitGit(event.currentTarget.checked);
             }}
-            className="h-4 w-4 rounded border-border accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="h-4 w-4 rounded border-border accent-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
           />
           <span>Initialize Git repository</span>
         </label>
@@ -325,7 +320,7 @@ export function ProjectsPanel({
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60 sm:w-auto"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded border border-fg bg-fg px-4 py-2 text-sm font-semibold text-canvas motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60 sm:w-auto"
           >
             {submitting ? "Adding project…" : "Add project"}
           </button>

@@ -56,13 +56,17 @@ export function HomePage({
           >
             {meta.title}
           </h1>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-success-border bg-success-bg px-2.5 py-1 text-xs font-medium text-success">
-            <span
-              aria-hidden="true"
-              className="h-2 w-2 rounded-full bg-success"
-            />
-            Paired
-          </span>
+          {section === "device" ? (
+            <span className="text-sm text-fg">Paired</span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-success-border bg-success-bg px-2.5 py-1 text-xs font-medium text-success">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full bg-success"
+              />
+              Paired
+            </span>
+          )}
         </div>
         <p className="text-sm text-fg-muted">{meta.subtitle}</p>
         {section !== "device" ? (
@@ -74,34 +78,28 @@ export function HomePage({
       </header>
 
       {section === "device" ? (
-        <div className="rounded-2xl border border-border bg-surface p-5">
-          <dl className="grid gap-4 sm:grid-cols-2">
+        <dl className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
+          <div>
+            <dt className="text-sm font-medium text-fg-muted">
+              Tailscale user
+            </dt>
+            <dd className="mt-1 font-mono text-sm text-fg">
+              {device.tailscale_user}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm font-medium text-fg-muted">Device ID</dt>
+            <dd className="mt-1 font-mono text-sm text-fg">
+              {device.device_id}
+            </dd>
+          </div>
+          {pairedAt && (
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-fg-muted">
-                Tailscale user
-              </dt>
-              <dd className="mt-1 font-mono text-sm text-fg">
-                {device.tailscale_user}
-              </dd>
+              <dt className="text-sm font-medium text-fg-muted">Paired at</dt>
+              <dd className="mt-1 font-mono text-sm text-fg">{pairedAt}</dd>
             </div>
-            <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-fg-muted">
-                Device ID
-              </dt>
-              <dd className="mt-1 font-mono text-sm text-fg">
-                {device.device_id}
-              </dd>
-            </div>
-            {pairedAt && (
-              <div>
-                <dt className="text-xs font-medium uppercase tracking-wide text-fg-muted">
-                  Paired at
-                </dt>
-                <dd className="mt-1 font-mono text-sm text-fg">{pairedAt}</dd>
-              </div>
-            )}
-          </dl>
-        </div>
+          )}
+        </dl>
       ) : section === "projects" ? (
         <ProjectsPanel
           workspaceRoots={workspace.capabilities?.workspace_roots ?? []}

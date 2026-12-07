@@ -25,11 +25,11 @@ function renderStatusContent(
         <div
           role="status"
           aria-live="polite"
-          className="flex flex-col items-center gap-4 py-6 text-center"
+          className="flex items-start gap-3 text-fg"
         >
           <span
             aria-hidden="true"
-            className="h-9 w-9 animate-spin rounded-full border-2 border-border border-t-accent motion-reduce:animate-none"
+            className="mt-1 h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-border border-t-fg motion-reduce:animate-none"
           />
           <div className="space-y-1">
             <p className="text-base font-medium text-fg">
@@ -47,7 +47,7 @@ function renderStatusContent(
         <div
           role="status"
           aria-live="polite"
-          className="space-y-2 rounded-xl border border-success-border bg-success-bg p-4 text-success"
+          className="space-y-2 border-t border-border pt-4 text-fg"
         >
           <p className="text-base font-semibold">Device paired</p>
           <p className="text-sm">
@@ -63,7 +63,7 @@ function renderStatusContent(
         <div className="space-y-4">
           <div
             role="alert"
-            className="space-y-3 rounded-xl border border-danger-border bg-danger-bg p-4 text-danger"
+            className="space-y-3 border-t border-border pt-4 text-fg"
           >
             <p className="text-base font-semibold">Missing pairing code</p>
             <p className="text-sm">
@@ -100,10 +100,10 @@ function renderStatusContent(
                 aria-describedby={
                   manualControls.inputError ? "pair-code-error" : undefined
                 }
-                className="min-h-11 w-full rounded-lg border border-border bg-canvas px-3 py-2 font-mono text-sm text-fg placeholder:font-sans placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="min-h-11 w-full rounded border border-border bg-canvas px-3 py-2 font-mono text-sm text-fg placeholder:font-sans placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
               />
               {manualControls.inputError && (
-                <p id="pair-code-error" className="text-xs text-danger">
+                <p id="pair-code-error" className="text-xs text-fg">
                   {manualControls.inputError}
                 </p>
               )}
@@ -111,7 +111,7 @@ function renderStatusContent(
 
             <button
               type="submit"
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded border border-fg bg-fg px-4 py-2 text-sm font-semibold text-canvas motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
             >
               Pair device
             </button>
@@ -123,7 +123,7 @@ function renderStatusContent(
       return (
         <div
           role="alert"
-          className="space-y-4 rounded-xl border border-danger-border bg-danger-bg p-4 text-danger"
+          className="space-y-4 border-t border-border pt-4 text-fg"
         >
           <div className="space-y-1">
             <p className="text-base font-semibold">{state.error.title}</p>
@@ -149,7 +149,7 @@ function renderStatusContent(
             <button
               type="button"
               onClick={onRetry}
-              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-11 items-center justify-center rounded border border-fg bg-fg px-4 py-2 text-sm font-semibold text-canvas motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
             >
               Retry pairing
             </button>
@@ -194,11 +194,9 @@ export function PairPage({ code, onPaired }: PairPageProps): ReactElement {
       aria-labelledby="pair-heading"
       className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-8"
     >
-      <div className="space-y-6 rounded-2xl border border-border bg-surface p-6 shadow-sm">
-        <header className="space-y-1">
-          <p className="text-xs font-semibold tracking-wide uppercase text-accent">
-            Roam
-          </p>
+      <div className="space-y-6">
+        <header className="space-y-1 border-b border-border pb-6">
+          <p className="font-[650] tracking-[-0.02em] text-fg">Roam</p>
           <h1
             id="pair-heading"
             tabIndex={-1}
