@@ -1,66 +1,70 @@
 @import "tailwindcss";
 
 :root {
-  --raw-slate-50: #f8fafc;
-  --raw-slate-100: #f1f5f9;
-  --raw-slate-200: #e2e8f0;
-  --raw-slate-500: #64748b;
-  --raw-slate-700: #334155;
-  --raw-slate-800: #1e293b;
-  --raw-slate-900: #0f172a;
-  --raw-slate-950: #020617;
-  --raw-sky-400: #38bdf8;
-  --raw-sky-600: #0284c7;
-  --raw-sky-700: #0369a1;
-  --raw-red-50: #fef2f2;
-  --raw-red-200: #fecaca;
-  --raw-red-300: #fca5a5;
-  --raw-red-700: #b91c1c;
-  --raw-red-950: #450a0a;
-  --raw-emerald-50: #ecfdf5;
-  --raw-emerald-200: #a7f3d0;
-  --raw-emerald-300: #6ee7b7;
-  --raw-emerald-700: #047857;
-  --raw-emerald-950: #022c22;
-  --raw-white: #ffffff;
+  color-scheme: light dark;
 
-  --color-bg: var(--raw-slate-50);
-  --color-surface: var(--raw-white);
-  --color-surface-subtle: var(--raw-slate-100);
-  --color-border: var(--raw-slate-200);
-  --color-fg: var(--raw-slate-900);
-  --color-fg-muted: var(--raw-slate-500);
-  --color-accent: var(--raw-sky-600);
-  --color-accent-hover: var(--raw-sky-700);
-  --color-accent-fg: var(--raw-white);
-  --color-danger: var(--raw-red-700);
-  --color-danger-bg: var(--raw-red-50);
-  --color-danger-border: var(--raw-red-200);
-  --color-success: var(--raw-emerald-700);
-  --color-success-bg: var(--raw-emerald-50);
-  --color-success-border: var(--raw-emerald-200);
+  --ground-light: #ffffff;
+  --ground-dark: #000000;
+  --ink-light: #1a1a1a;
+  --ink-dark: #f2f2f2;
+  --quiet-light: #4d4d4d;
+  --quiet-dark: #b5b5b5;
+  --rule-light: #767676;
+  --rule-dark: #8a8a8a;
+  --press-light: #000000;
+  --press-dark: #ffffff;
+  --stage-light: #f3f3f3;
+  --stage-dark: #141414;
 
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --ground: var(--ground-light);
+  --ink: var(--ink-light);
+  --quiet: var(--quiet-light);
+  --rule: var(--rule-light);
+  --press: var(--press-light);
+  --stage: var(--stage-light);
+  --surface-code: #1c1c1c;
+
+  --color-bg: var(--ground);
+  --color-surface: var(--ground);
+  --color-surface-subtle: var(--stage);
+  --color-border: var(--rule);
+  --color-fg: var(--ink);
+  --color-fg-muted: var(--quiet);
+  --color-accent: var(--ink);
+  --color-accent-hover: var(--press);
+  --color-accent-fg: var(--ground);
+  --color-danger: var(--ink);
+  --color-danger-bg: var(--ground);
+  --color-danger-border: var(--rule);
+  --color-success: var(--ink);
+  --color-success-bg: var(--ground);
+  --color-success-border: var(--rule);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-bg: var(--raw-slate-950);
-    --color-surface: var(--raw-slate-900);
-    --color-surface-subtle: var(--raw-slate-800);
-    --color-border: var(--raw-slate-700);
-    --color-fg: var(--raw-slate-50);
-    --color-fg-muted: var(--raw-slate-200);
-    --color-accent: var(--raw-sky-400);
-    --color-accent-hover: var(--raw-sky-600);
-    --color-accent-fg: var(--raw-slate-950);
-    --color-danger: var(--raw-red-300);
-    --color-danger-bg: var(--raw-red-950);
-    --color-danger-border: var(--raw-red-700);
-    --color-success: var(--raw-emerald-300);
-    --color-success-bg: var(--raw-emerald-950);
-    --color-success-border: var(--raw-emerald-700);
+    --ground: var(--ground-dark);
+    --ink: var(--ink-dark);
+    --quiet: var(--quiet-dark);
+    --rule: var(--rule-dark);
+    --press: var(--press-dark);
+    --stage: var(--stage-dark);
+    --surface-code: #141414;
+  }
+}
+
+@supports (color: light-dark(white, black)) {
+  :root {
+    --ground: light-dark(var(--ground-light), var(--ground-dark));
+    --ink: light-dark(var(--ink-light), var(--ink-dark));
+    --quiet: light-dark(var(--quiet-light), var(--quiet-dark));
+    --rule: light-dark(var(--rule-light), var(--rule-dark));
+    --press: light-dark(var(--press-light), var(--press-dark));
+    --stage: light-dark(var(--stage-light), var(--stage-dark));
+    --surface-code: light-dark(#1c1c1c, #141414);
   }
 }
 
