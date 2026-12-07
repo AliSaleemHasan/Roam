@@ -12,9 +12,9 @@ import {
   type ReactElement,
 } from "react";
 import {
-  ApiError,
   apiPost,
   apiPostForm,
+  formatApiError,
   parseAcceptedInput,
   sessionInputPath,
 } from "../api/client";
@@ -101,18 +101,6 @@ function recordingProblem(result: RecordingStop): string | null {
       return _exhaustive;
     }
   }
-}
-
-function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.problem.detail.length > 0
-      ? error.problem.detail
-      : error.problem.title;
-  }
-  if (error instanceof Error && error.message.length > 0) {
-    return error.message;
-  }
-  return "Could not send the prompt.";
 }
 
 function isAbortError(error: unknown): boolean {
@@ -202,7 +190,7 @@ function holdPointer(event: PressEvent<HTMLButtonElement>): void {
 }
 
 const controlClass =
-  "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60";
+  "inline-flex min-h-11 min-w-11 items-center justify-center rounded px-4 py-2 text-sm font-medium motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60";
 
 const SPEECH_UNAVAILABLE = "Speech recognition is unavailable.";
 const SPEECH_FAILED = "Speech recognition failed.";
@@ -276,7 +264,7 @@ export function VoiceInputBar({
       await apiPost(sessionInputPath(sessionId), { text: sent }, parseAcceptedInput);
       setText((current) => (current === sent ? "" : current));
     } catch (error: unknown) {
-      setFailure(errorMessage(error));
+      setFailure(formatApiError(error, "Could not send the prompt."));
     } finally {
       sendingRef.current = false;
       setSending(false);
@@ -318,7 +306,7 @@ export function VoiceInputBar({
       );
     } catch (error: unknown) {
       if (!isAbortError(error) && !controller.signal.aborted) {
-        setFailure(errorMessage(error));
+        setFailure(formatApiError(error, "Could not send the prompt."));
       }
     } finally {
       if (abortRef.current === controller) {
@@ -434,7 +422,7 @@ export function VoiceInputBar({
         setMicrophoneDenied(true);
         return;
       }
-      setFailure(errorMessage(error));
+      setFailure(formatApiError(error, "Could not send the prompt."));
       return;
     }
     if (hold.epoch !== epoch) {
@@ -534,20 +522,20 @@ export function VoiceInputBar({
         aria-invalid={failure !== null ? true : undefined}
         onChange={onTextChange}
         onKeyDown={onPromptKeyDown}
-        className="max-h-40 min-h-11 w-full resize-none overflow-y-auto rounded-lg border border-border bg-surface px-3 py-2 text-fg"
+        className="max-h-40 min-h-11 w-full resize-none overflow-y-auto rounded border border-border bg-surface px-3 py-2 text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
       />
       {microphoneDenied ? (
-        <p id={denialId} className="text-danger">
+        <p id={denialId} className="border-t border-border pt-3 text-sm text-fg">
           {MICROPHONE_DENIED_MESSAGE}
         </p>
       ) : null}
       {failure !== null ? (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="border-t border-border pt-3 text-sm text-fg">
           {failure}
         </p>
       ) : null}
       {dictationNotice !== null ? (
-        <p id={noticeId} role="alert" className="text-danger">
+        <p id={noticeId} role="alert" className="border-t border-border pt-3 text-sm text-fg">
           {dictationNotice}
         </p>
       ) : null}
@@ -562,7 +550,7 @@ export function VoiceInputBar({
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
           onPointerCancel={cancelPress}
-          className={`${controlClass} touch-none border border-border bg-surface-subtle text-fg`}
+          className={`${controlClass} touch-none border border-border bg-canvas text-fg`}
         >
           Press to speak
         </button>
@@ -577,7 +565,7 @@ export function VoiceInputBar({
         <button
           type="submit"
           disabled={sending}
-          className={`${controlClass} bg-accent text-accent-fg hover:bg-accent-hover`}
+          className={`${controlClass} border border-fg bg-fg text-canvas`}
         >
           {sending ? "Sending…" : "Send"}
         </button>
@@ -585,7 +573,7 @@ export function VoiceInputBar({
           <button
             type="button"
             onClick={cancelUpload}
-            className={`${controlClass} border border-danger-border bg-danger-bg text-danger`}
+            className={`${controlClass} border border-border bg-canvas text-fg`}
           >
             Cancel
           </button>

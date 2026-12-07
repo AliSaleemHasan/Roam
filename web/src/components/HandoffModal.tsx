@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type ReactElement } from "react";
-import { ApiError, apiPost, isRecord, readRequiredString } from "../api/client";
+import { apiPost, formatApiError, isRecord, readRequiredString } from "../api/client";
 import { rejectUnsafePathId } from "../api/pathId";
 
 export interface ModelOption {
@@ -151,18 +151,6 @@ function openDialog(dialog: HTMLDialogElement): void {
   dialog.open = true;
 }
 
-function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.problem.detail.length > 0
-      ? error.problem.detail
-      : error.problem.title;
-  }
-  if (error instanceof Error && error.message.length > 0) {
-    return error.message;
-  }
-  return "Could not update the session.";
-}
-
 function useEmptyPost<T>(
   sessionId: string,
   action: SessionAction,
@@ -186,7 +174,7 @@ function useEmptyPost<T>(
     } catch (error: unknown) {
       pendingRef.current = false;
       setPending(false);
-      setFailure(errorMessage(error));
+      setFailure(formatApiError(error, "Could not update the session."));
     }
   }
 
@@ -198,7 +186,7 @@ function Failure({ message }: { readonly message: string | null }): ReactElement
     return null;
   }
   return (
-    <p role="alert" className="text-danger">
+    <p role="alert" className="border-t border-border pt-3 text-sm text-fg">
       {message}
     </p>
   );
@@ -234,7 +222,7 @@ function ActiveBadges({
 }
 
 const controlClass =
-  "inline-flex min-h-11 min-w-11 flex-1 items-center justify-center rounded-lg px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60";
+  "inline-flex min-h-11 min-w-11 flex-1 items-center justify-center rounded px-4 py-2 text-sm font-medium motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60";
 
 function StopControl({
   sessionId,
@@ -251,7 +239,7 @@ function StopControl({
         onClick={() => {
           void stop.submit();
         }}
-        className={`${controlClass} border border-danger-border bg-danger-bg text-danger`}
+        className={`${controlClass} border border-border bg-canvas text-fg`}
       >
         Stop
       </button>
@@ -260,7 +248,7 @@ function StopControl({
 }
 
 const fieldClass =
-  "min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-fg";
+  "min-h-11 w-full rounded border border-border bg-surface px-3 text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg";
 
 function HandoffDialog({
   sessionId,
@@ -332,7 +320,7 @@ function HandoffDialog({
     } catch (error: unknown) {
       pendingRef.current = false;
       setPending(false);
-      setFailure(errorMessage(error));
+      setFailure(formatApiError(error, "Could not update the session."));
     }
   }
 
@@ -346,14 +334,14 @@ function HandoffDialog({
             openDialog(dialog);
           }
         }}
-        className={`${controlClass} border border-border bg-surface-subtle text-fg`}
+        className={`${controlClass} border border-border bg-canvas text-fg`}
       >
         Switch Model
       </button>
       <dialog
         ref={dialogRef}
         aria-labelledby={titleId}
-        className="w-full max-w-md rounded-2xl border border-border bg-surface p-4 text-fg"
+        className="w-full max-w-md rounded border border-border bg-surface p-4 text-fg"
       >
         <form
           className="flex flex-col gap-3"
@@ -418,7 +406,7 @@ function HandoffDialog({
             onClick={() => {
               void submitHandoff();
             }}
-            className={`${controlClass} bg-accent text-accent-fg hover:bg-accent-hover`}
+            className={`${controlClass} border border-fg bg-fg text-canvas`}
           >
             Handoff
           </button>
@@ -464,7 +452,7 @@ function PausedControls({
           onClick={() => {
             void resume.submit();
           }}
-          className={`${controlClass} bg-accent text-accent-fg hover:bg-accent-hover`}
+          className={`${controlClass} border border-fg bg-fg text-canvas`}
         >
           Resume
         </button>
