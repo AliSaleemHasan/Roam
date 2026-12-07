@@ -81,6 +81,17 @@
 - Agent output stays on the existing websocket frames. Consecutive assistant chunks grow in one turn. While a session is `running` and text is not arriving, the stream shows the word Thinking on a native progress element. No new event type, no looping spinner.
 - Do not merge to `main`. Land on `merge/progress-till-now`.
 
+## Phone session page, stop, delete, and the response mark
+
+- The site-style plan is kept at `docs/plan/plan-phone-chrome.md`.
+- There is no delete control and no `DELETE /api/v1/sessions/{id}`. The error on the phone is Stop: `postSessionStop` fails when `LatestCheckpoint` is missing, and the Stop button renders for every status.
+- Stop returns 200 with `paused_resumable` even when the checkpoint id is empty. A process that cannot be paused returns one short sentence. The button is shown only while the status is `running` or `waiting_permission`.
+- Delete stops a live session, removes the session row and a roam-managed worktree, and does not delete the project folder. One confirmation.
+- Diff is shown only when `project.vcs_type` is `git`. A GitHub remote is not required. A failed diff says `Could not read the project diff.` and does not print the raw git error.
+- Opening a session fills the page. The session list and the new-session form open from a left modal dialog. The shell nav stays.
+- The response mark is hidden until the user sends, and it is shown only while that turn is in flight. Reduced motion keeps a static word. Header status words stay.
+- Do not merge to `main`. Land on `merge/progress-till-now`.
+
 ## Lean scope and unused code removal (MCP-first, voice-first)
 
 - The auto-discovery plan is kept at `docs/plan/plan-auto-discovery.md`.

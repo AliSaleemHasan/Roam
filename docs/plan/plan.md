@@ -1,173 +1,193 @@
-# Roam — site style on the phone, honest MVP copy, and a thinking presence
+# Roam — phone session page, stop and delete, and a response mark
 
 ## 1. Executive summary and problem statement
 
-The live session loop works, and the public site in `site/` already has the look Roam wants: white and black, ink, quiet gray, a hairline rule, and the system sans. The phone app in `web/` still looks like a second product. It uses a slate canvas, a sky accent, emerald and red washes, uppercase labels, and a stack of rounded cards. The site copy also lags the shipped MVP: it says the phone is structured blocks and not a terminal, and it describes `supports_audio` as transcription. In the session, each assistant chunk is its own row, and a running agent gives the user no sign that it is working until the next token arrives.
+The phone session screen stacks the new-session form, the session list, and a short transcript on one page. Stop is the only way to end a session, and it often errors: `POST /api/v1/sessions/{id}/stop` still asks for a checkpoint after the engine has stopped, then `writeAPIError` puts the raw Go error in the problem detail. The Stop button is rendered whenever a session is open, so it stays after the click. There is no delete route and no delete control. The Thinking mark from issue-097 appears as soon as status is `running`, including before the user sends anything. The composer is three stacked controls. Diff is always offered, and a folder that is not a git repo shows the full `git` stderr.
 
-This slice makes the phone app wear the site's clothes, updates the site's words to the live MVP, and makes assistant text grow in place with a clear Thinking state. Pairing, the session API, and the websocket frames stay as they are.
+This slice makes stop succeed and hide when it no longer applies, adds a delete that leaves the project folder, shows a response mark only while a turn is in flight, and makes an open session fill the page with the other sessions in a left menu. The composer becomes one row. Diff appears only for a local git working tree.
 
 Non-goals:
 
-- No new palette, downloaded font, theme toggle, or 3D hero inside the phone app.
-- No new websocket event, session status, or adapter behavior.
-- No chat bubbles, per-token fade-ins, or a looping spinner.
-- No forge, bundled Whisper, or cloud speech claims on the site.
+- No new palette, downloaded font, theme toggle, or 3D hero. The phone keeps the site tokens.
+- No new websocket event and no change to the header status words (`running` stays Thinking in `statusLabel`).
+- No chat bubbles and no rewrite of assistant-row joining.
+- No GitHub.com check. `vcs_type === "git"` is the gate. A remote is not required.
+- No deletion of the project directory, and no edit of `cmd/roam/up_lan_test.go` or `cmd/roam/startup_ux_test.go`.
 - Do not merge to `main`. Land on `merge/progress-till-now`.
 
 ## 2. MVP scope vs later
 
 | Capability | MVP | Later | Reason |
 |---|---|---|---|
-| Phone app uses the site tokens and chrome | Yes | — | The slate and sky theme is the thing that reads as generated. |
-| Pair, projects, device, and session screens drop the card kit | Yes | — | Same screens, same actions, site materials. |
-| Site copy names the live phone: ACP text, CLI terminal, voice, local-model connect | Yes | — | The false "not a terminal" line is already on the page. |
-| Assistant chunks grow in one turn | Yes | — | One row per token is what makes the stream feel jumpy. |
-| Thinking while `running` and text is quiet | Yes | — | Derived from the status the app already has. |
-| A new `event.thinking` frame or model-side reasoning trace | No | Only if a protocol grows one | The client can already tell that the session is running. |
-| Theme switcher | No | No | The site follows the system scheme. The app does too. |
+| Stop pauses without a checkpoint and returns a short problem when it cannot | Yes | — | The button stays because the POST fails and the client never stores the new status. |
+| Hide Stop unless the session is `running` or `waiting_permission` | Yes | — | A paused session still shows Stop today. |
+| Delete the session row and a roam worktree, keep the project folder | Yes | — | The phone has no delete. The user asked for one. |
+| Response mark only after a send, with a reduced-motion static word | Yes | — | The current mark treats "no assistant chunk yet" as Thinking. |
+| Open session fills the viewport; other sessions open from the left | Yes | — | The stacked list is the layout the user rejected. |
+| Composer is one row: prompt, Send, press-to-speak | Yes | — | The stacked form is the ugly box. |
+| Diff only when `vcs_type` is `git`, with one short failure sentence | Yes | — | A non-git folder is not a GitHub repo, and the git stderr is the long error. |
+| Persistent sidebar on wide screens | No | No | The same left dialog is the menu on every width. A second app nav fights the shell. |
+| Swipe-to-dismiss physics and a new icon set | No | If the dialog slide is not enough | Escape, Close, and a backdrop tap already dismiss it. |
 
 ## 3. System architecture
 
-The phone app and the static site stay separate builds. The app reads the same color roles the site already defines in `site/src/theme/tokens.css`. Nothing in this slice crosses the daemon boundary.
+The phone PWA talks to the existing daemon over the device session. Session reads and writes stay on `/api/v1`. The websocket still carries `event.input`, `event.chunk`, and `event.status`. This slice adds one route, `DELETE /api/v1/sessions/{id}`, and changes the stop response so a missing checkpoint is success.
 
 ```mermaid
 flowchart LR
-  Site["site/ static pages"]
-  Tokens["site tokens: ground, ink, quiet, rule"]
-  Web["web/ phone app"]
-  Stream["SessionStream"]
-  Status["existing session status"]
-
-  Tokens --> Site
-  Tokens --> Web
-  Status --> Stream
-  Web --> Stream
+  phone[Phone PWA]
+  api[Session HTTP]
+  engine[SessionEngine]
+  store[SQLite sessions]
+  git[Local git]
+  phone --> api
+  api --> engine
+  api --> store
+  engine --> store
+  api --> git
 ```
 
-Trust boundaries stay where they are. The browser still talks only to the local daemon. The site still has no runtime calls. This slice adds no new trust edge.
+Trust stays where it is. The browser holds the device cookie. The daemon is the only writer of `sessions`, `events`, `checkpoints`, and `permission_prompts`. The project path on disk is not a session record. A roam worktree is a daemon-owned directory and may be removed with the session. The project directory may not.
 
-Visual rules, locked from `site/` and from the frontend and Apple design passes:
-
-- Color is ground `#ffffff` / `#000000`, ink `#1a1a1a` / `#f2f2f2`, quiet `#4d4d4d` / `#b5b5b5`, rule `#767676` / `#8a8a8a`, and the command chip `#1c1c1c` / `#141414`. Accent is ink. Failure and success are sentences, not emerald or red washes. Do not use color alone to mark state.
-- Type is the system sans. Large text uses tight tracking. Body stays near zero tracking. No uppercase labels, no colored word inside a heading.
-- Wide windows use one top bar: wordmark, text nav, current page by a 2px underline and weight. Narrow windows use that same nav as a bottom bar with a safe area. The current sidebar goes away.
-- Buttons match the site: 1px ink border, ink fill for the primary action, about `0.25rem` radius, at least `2.75rem` tall. Press scale `0.97` only inside `prefers-reduced-motion: no-preference`.
-- Sections separate by space and a hairline, not by a shared rounded card, a soft shadow, or a tinted pill.
-- Motion that is not a press stays off. Assistant text appears in place. Thinking is the word Thinking on a native indeterminate `<progress>`, styled as a static ink rule. No conic spinner and no loop, including under reduced motion. A loop that runs beside the transcript for more than five seconds would need its own pause control, and the site style does not add that chrome.
-- `:root` sets `color-scheme: light dark`. Tokens use `light-dark()` with a `prefers-color-scheme` fallback, as the site already does. Borders carry separation so forced colors still show a rule when shadows and fills drop.
-
-Status words, used by the session list, the open session header, and the stream:
-
-| Status | Words |
-|---|---|
-| `running` | Thinking |
-| `waiting_permission` | Waiting for you |
-| `paused_resumable` | Paused |
-| `completed` | Done |
-| `failed` | Failed |
+The session page, when a session is open, is one column: a slim bar (menu, agent and model, status word), the transcript, permission cards, the paused handoff, and one composer row. The app shell (top bar when wide, bottom bar when narrow) stays. The session list and the new-session form leave that column and live in a modal dialog opened from the menu button. With no session open, the Sessions tab still shows the heading Sessions, the start form, and the list, so the first-run screen and the harness path that looks for those labels still have them.
 
 ## 4. Tech stack and trade-offs
 
 | Layer | Choice | Alternatives considered | Why this one |
 |---|---|---|---|
-| Color | Copy the site token roles into `web/src/theme/tokens.css` | A second green "paper" palette; keep Tailwind slate and sky | The site file is the source the app was already told to follow. |
-| Chrome | Restyle the existing React shell | A new component kit | The screens and tests already exist. This slice is presentation. |
-| Thinking signal | Native `<progress>` without a `value`, plus the visible word Thinking | An `aria-live` "Thinking" line; a conic-gradient spinner | A live region is for a status worth interrupting for, not for an interstitial. The progress element is the busy control. A spinner ring is the generated look this slice removes. |
-| When Thinking shows | Session status is `running`, and no assistant chunk has arrived for 400ms | A new server event; show it on every frame | The status and the chunks are already on the socket. 400ms keeps the word off while tokens are landing. |
-| Stream layout | Coalesce consecutive assistant chunks into one row before the virtualizer | One virtual row per chunk | The row key stays on the first chunk id, so later tokens update the same text. |
+| Session menu | Modal `<dialog>` opened with `showModal()` | A persistent sidebar, or `popover="manual"` plus hand-rolled inert | The menu is only a drawer. The browser supplies inert, Escape, and focus return. Do not add `role="dialog"` or a focus trap. |
+| Drawer motion | `transform` slide only inside `prefers-reduced-motion: no-preference` | Scroll-driven snap, or a spring library | Reduced motion gets a short opacity cross-fade. No new dependency. |
+| Scroll lock | `overscroll-behavior: contain` on `dialog:modal` and `overflow: hidden` plus `overscroll-behavior: contain` on `dialog::backdrop` | `overflow: hidden` on `body` | The body lock removes the scrollbar and shifts the page. |
+| Response mark | Native `<progress>` plus the word Responding, opacity pulse opted in | A looping spinner, or the issue-097 quiet rule | The mark tracks the turn. A minutes-long spinner needs a pause control. Stop is the control that ends the turn. |
+| Composer | The existing `VoiceInputBar` form, one row | A new chat-bubble composer | The harness finds a form, a textarea, and a submit button named Send. |
+| Diff gate | `project.vcs_type === "git"` already on the project JSON | Probe GitHub, or hide Diff only after the git command fails | The type is already stored. A failed command is the long error we are removing. |
+| Delete | `DELETE` plus `ON DELETE CASCADE` | A new tombstone column | The user asked to remove the session. Events and checkpoints already cascade. |
 
 ## 5. Data models
 
-No new stored entity and no migration. A session still has the five statuses in `internal/agent/provider.go`. Events stay `event.chunk`, `event.block`, `event.permission`, `event.checkpoint`, `event.status`, `event.input`, and `event.error`.
+No new table and no new migration. `sessions.project_id` references `projects(id) ON DELETE CASCADE`, but delete never deletes the project row. `events`, `checkpoints`, and `permission_prompts` reference `sessions(id) ON DELETE CASCADE`, so one `DELETE FROM sessions` removes those rows. `audit_log.session_id` is plain text and stays.
 
 ```mermaid
 erDiagram
-  SESSIONS ||--o{ EVENTS : emits
-  SESSIONS {
-    string id
-    string status
+  projects ||--o{ sessions : has
+  sessions ||--o{ events : has
+  sessions ||--o{ checkpoints : has
+  sessions ||--o{ permission_prompts : has
+  projects {
+    text id
+    text path
+    text vcs_type
   }
-  EVENTS {
-    int id
-    string kind
-    string payload_json
+  sessions {
+    text id
+    text project_id
+    text worktree_path
+    text status
   }
 ```
 
-Thinking is derived in the browser. It is not written to SQLite. There is no new index, no pagination change, and no cache policy change. The virtualizer still follows the end of the list. Coalesced rows measure once per group, not once per token.
+Hot read stays the existing session list by `project_id, updated_at DESC, id DESC`. Delete is one primary-key delete. The client drops that id from its session array. No extra cache.
+
+A roam worktree is removed only through the existing `removeWorktree(projectPath, sessionID)` when that session was created with a worktree. `removeWorktree` targets the session worktree, not `projects.path`.
 
 ## 6. API and event contracts
 
-No new HTTP route and no new frame field.
+Device cookie, same as the other session routes. No new websocket frame.
 
-The client already receives:
+`POST /api/v1/sessions/{id}/stop`
 
-- `event.status` with `statusState` set to one of `running`, `waiting_permission`, `paused_resumable`, `completed`, `failed`.
-- `event.chunk` with `stream` of `assistant` or `terminal`, and `text`.
-- `event.input`, `event.block`, `event.permission`, `event.checkpoint`, `event.error` as they are today.
+- Body: `{}`.
+- Success `200`: `session_id` (string), `status` (`paused_resumable` when this call paused it, otherwise the stored status), `checkpoint_id` (string, empty when there is no checkpoint).
+- The handler uses the existing `latestCheckpointID` helper, which already maps a missing checkpoint to an empty string. It must not call `LatestCheckpoint` and then fail the request.
+- If the engine returns an error after the stored status is `paused_resumable`, the response is still 200 and `checkpoint_id` may be empty.
+- If the session row exists but the engine has no in-memory session, and the stored status is `running` or `waiting_permission`, persist `paused_resumable` and return 200. The process is already gone.
+- Failure: RFC 9457 problem+json. Detail is `Could not stop this session.` Do not copy `err.Error()` into `detail`. Unknown id stays the existing not-found problem.
+- Idempotent: a session that is already `paused_resumable`, `completed`, or `failed` returns 200 with that status and does not start a provider.
 
-Auth on those frames is unchanged: paired device cookie or Tailscale WhoIs, plus the origin allowlist. There is no new write, so there is no new idempotency key. Errors stay the existing problem documents. The site gains no endpoint.
+`DELETE /api/v1/sessions/{id}`
 
-Client rules on top of those frames:
+- No body.
+- Success `204` with an empty body, including when the row is already gone.
+- Order: if the engine has the session and it is `running` or `waiting_permission`, stop it first. If that stop cannot pause it, return the short stop problem and leave the row. Then remove a roam worktree if this session had one. Then delete the session row. Do not delete or rename `projects.path`.
+- Failure: the same short problem as stop, or the existing not-configured problem. No raw git or process text.
 
-- Consecutive `event.chunk` rows with `stream: "assistant"` render as one string, in order.
-- A `terminal` chunk still feeds `TerminalView`. Coalescing must not join terminal bytes into the assistant paragraph.
-- Thinking is shown only while the displayed status is `running` and the last assistant chunk is missing or older than 400ms.
-- `waiting_permission`, `paused_resumable`, `completed`, and `failed` hide the progress element. The permission card, the handoff panel, and the error alert stay the controls for those states.
+`GET /api/v1/projects/{id}/diff`
+
+- Unchanged request. When git cannot read the tree, `detail` is `Could not read the project diff.` The phone still does not open this route unless `vcs_type` is `git`.
+
+Client:
+
+- `parseStopSessionResponse` accepts an empty `checkpoint_id`. `readRequiredString` stays strict for every other field.
+- New `deleteSession` sends `DELETE` and treats 204 as success.
 
 ## 7. Errors and resilience
 
-Websocket reconnect, replay, and the session stop path do not change. If the socket drops while status is still `running`, Thinking stays, because the client has not been told the agent stopped. A failed session hides Thinking and keeps the existing `role="alert"` text. Thinking never replaces an error sentence.
+Stop and delete do not retry on their own. A second tap is safe: stop on an already paused session returns 200, and delete on a missing row returns 204.
 
-The 400ms gap is local. It does not retry a request. Clearing it is synchronous when a chunk arrives or the status leaves `running`. Reduced motion does not change the timer. It only keeps the progress rule from animating.
+The phone shows one sentence.
 
-The site remains a static build. A copy change cannot throw at runtime.
+- Stop failure: `Could not stop this session.`
+- Diff failure: `Could not read the project diff.`
+- Delete confirmation is the only blocking dialog besides the session menu. The menu and the confirm dialog are both native modal dialogs. Escape cancels the confirm and does not delete.
+
+`formatApiError` stays as it is. DiffDrawer stops passing the raw detail through, and the stop handler stops putting `err.Error()` in the problem. `roam up` CLI errors stay specific and keep a next step. That rule does not apply to these two phone sentences.
+
+The response mark does not flash more than three times in a second. Its opacity pulse is declared only inside `@media (prefers-reduced-motion: no-preference)`. Reduced motion shows the static word Responding and no animation. The mark is not an `aria-live` region. The header status word is unchanged.
+
+Drawer enter and exit use the same horizontal path. Reduced motion uses opacity only. The dialog sets `overscroll-behavior: contain`, and the backdrop sets `overflow: hidden` and `overscroll-behavior: contain`. Backdrop tap closes by testing the pointer position, not `event.target`. Do not add a second Escape handler on a native modal.
+
+The composer submits from the Send button. If Enter also sends, the handler returns immediately when `event.isComposing` or `event.keyCode === 229`, and it calls `preventDefault` so the textarea does not also insert a newline. Shift+Enter inserts a newline.
 
 ## 8. Testing
 
-Pyramid for this slice: Vitest on the token source, the shell, the status words, the coalesced turn, and the progress element; the existing site node tests; then the verify-roam web, site, and UI drivers. No new Go test. Adapter tests stay untouched.
+Pyramid: Go tests for stop and delete, Vitest for the mark, the menu, the composer row, and the Diff and Stop visibility, then the existing verify-roam UI harness with a new run id. Evidence goes under `$ROAM_VERIFY_EVIDENCE` for that run. Do not reuse the layer5 evidence directory.
 
-| Behavior | Surface | Command and evidence | Connected feature and its check |
+`TestStopFlushesCheckpointBeforeExit` still expects a checkpoint when the repo has a git HEAD. This slice does not remove that save. It only stops treating a missing checkpoint as an HTTP failure.
+
+Tests this slice is allowed to change, because they lock the behavior the user asked to reverse:
+
+- `web/src/components/SessionStream.thinking.test.tsx` (the mark shows with no events, and it must not animate).
+- `web/src/pages/SessionsPanel.controls.test.tsx` and `web/src/pages/SessionsPanel.status.test.tsx`, where the list, the start form, or an always-present Diff button are on the open session page.
+- `.agents/skills/verify-roam/scripts/ui-e2e.mjs`, where a session is open and the script still waits for `h1` Sessions or for Project, Agent, and Model outside a dialog.
+
+Record each allow with the repo frozen-test tool before editing. Do not edit `cmd/roam/up_lan_test.go` or `cmd/roam/startup_ux_test.go`. Keep `sessionControls.chrome.test.tsx` green without an edit: Send stays `min-h-11`, `rounded`, `border`, `bg-fg`, `text-canvas`; Press to speak stays quiet; the diff region stays `Project diff`; the diff alert text stays `Could not read the project diff.`
+
+| Behavior | Surface | Check | Connected neighbor |
 |---|---|---|---|
-| Tokens match the site and drop slate, sky, emerald, and red-wash hex values | `web/src/theme/tokens.css` | `npm test` in `web/`. A new test reads the file and asserts the site hex values are present and `#0284c7`, `#38bdf8`, `#0f172a`, `#f8fafc`, `#047857`, and `#b91c1c` are absent. | Pair, projects, sessions, and device all read these variables. Existing Vitest files for those screens still pass with no API change. |
-| Shell is a top bar when wide and a bottom bar when narrow; current item is underline and weight | `web/src/App.tsx` | `npm test` in `web/`. Assert the primary nav has no uppercase wordmark, the current item is not `text-accent`, and the nav is not a `md:flex-col` sidebar. | Section state still comes from `useAppSession`. Switching Sessions, Projects, and Device still renders `HomePage` for that section. |
-| Pair, projects, and device lose the card kit; actions stay | `PairPage`, `ProjectsPanel`, `HomePage` | Existing `web` Vitest for pair and projects passes. Primary actions still use a button whose accessible name is unchanged. | Pairing submit, project path checks, and the device page still run their current tests. Empty copy is not rewritten. |
-| Session list, header, form, and connect card use the status words and the ink button | `SessionList`, `SessionsPanel`, `NewSessionForm`, `ConnectProviderCard` | Update `SessionList.test.tsx`, which today expects the raw strings `running` and `waiting_permission`, to expect `Thinking` and `Waiting for you`. `npm test` in `web/`. | Start session, stop, rescan, and connect still hit the same handlers. `SessionsPanel.controls.test.tsx` keeps those posts. |
-| Permission, diff, handoff, voice, and rich blocks keep their actions | Those components | Existing Vitest for permission, handoff, voice, and rich blocks passes after the class change. | Allow and deny still post once. Voice send and listen states stay. Diff still opens from the Diff button. Handoff still submits the picked model. |
-| Site copy matches the live MVP | `site/index.html`, `site/providers/index.html`, `site/tests/` | `npm test` in `site/`. Keep the current assertions for single binary, tsnet, cross-model, checkpoint, agent, LLM, voice, MCP, mobile, diff card, download, `roam up`, QR, and Tailscale. Add assertions that the overview mentions a terminal for a CLI session and a scan or connect for a local model, and that it does not say the phone is not a terminal. `supports_audio` must not say "transcribe". The no-forge test still passes. | Security and Providers pages keep their YAML samples. The air-gap test still fails the build if a runtime network call appears. |
-| Assistant chunks grow as one turn | `SessionStream` structured path | New Vitest: two assistant chunks `Hello ` and `roam` render as one row whose text is `Hello roam`. A terminal chunk still selects `TerminalView` and is not merged into that paragraph. | Replay order stays the event id order. The terminal test in `SessionStream.terminal.test.tsx` still passes. |
-| Thinking shows and hides | `SessionStream` plus the status prop from `SessionsPanel` | New Vitest with fake timers. `running` and no chunk: a `progress` named Thinking. A chunk younger than 400ms hides it. After 400ms of quiet while still `running`, it returns. `waiting_permission` hides it and the permission card in `SessionsPanel` remains. `failed` hides it and the alert text remains. `prefers-reduced-motion: reduce` does not add an animation. PTY mode keeps `TerminalView` and puts the progress outside it. | Voice, diff, and handoff are the neighbors on that screen. Their existing tests still pass. The header uses the same status words as the list. |
+| Stop with no checkpoint | HTTP | `control-roam.sh gotest` on `./internal/server/...` and `./internal/session/...`. A paused session returns 200 and an empty `checkpoint_id`. | `endSession` in `useWorkspaceData.ts` stores `response.status`. Vitest asserts the session status becomes `paused_resumable` and the thrown path does not. |
+| Stop button | Session page | Vitest: hidden for `paused_resumable`, `completed`, and `failed`; visible for `running` and `waiting_permission`. | `HandoffModal` still shows Stop only in its running branch, and Resume plus Switch Model after pause. The page shows one Stop. The harness wait for Resume and Switch Model still passes. |
+| Delete | HTTP and the menu | gotest: project row and `projects.path` remain, session row is gone, second DELETE is 204. Vitest: confirm, then the session leaves the list and the open conversation. | Session list, worktree removal, and the project path. Cancel and Escape leave the row. |
+| Response mark | `SessionStream` | Vitest with fake timers. No mark before `event.input`. Mark after a send until assistant or terminal chunks settle. Hidden when status leaves `running`. No `animate` token under reduced motion. | Header `statusLabel` still says Thinking for `running`. Permission cards and the `role="alert"` error stay. The mark stays outside `TerminalView`. |
+| Full-page session | Sessions tab | Vitest plus `control-roam.sh ui -- all` after `make build-pwa`. An open session has no stacked list and a menu button that opens a dialog named Sessions. | Harness `verifySessionsScenario` still finds `h1` Sessions, Project, Agent, Model, and Start session when nothing is open. `runLiveMvpScenario` opens the menu when the form is in the dialog. `h2` still contains the agent id. `aria-label="Session stream"` and `aria-label="Terminal"` stay. |
+| Composer | `VoiceInputBar` | Existing chrome test plus a row test. Names stay Prompt, Press to speak, and Send. | Harness `fillVoiceComposer` and `clickVoiceSend` find the form, the textarea, and the Send submit. |
+| Diff | Session page and `DiffDrawer` | Vitest: no Diff button when `vcs_type` is missing, empty, or `none`; button present when it is `git`. A git failure renders the short sentence and not `command failed: git`. | Projects list still prints `vcs_type`. The harness Diff click on `demo-repo` still sees `No changed files` or `additions`. The non-git `plain-notes` start still raises no alert. |
 
-Evidence for the slice, after the unit tests are green:
-
-- `.agents/skills/verify-roam/scripts/control-roam.sh web --evidence "$ROAM_VERIFY_EVIDENCE/site-style/web-test.txt" -- test`
-- `.agents/skills/verify-roam/scripts/control-roam.sh site --evidence "$ROAM_VERIFY_EVIDENCE/site-style/site-test.txt" -- test`
-- `.agents/skills/verify-roam/scripts/control-roam.sh ui --evidence-dir "$ROAM_VERIFY_EVIDENCE/site-style/ui" -- all` for the phone app and the site at 390 and 1280.
-
-What v1 of this slice does not test: a live model producing tokens, Tailscale pairing on a phone, and forced-colors in a real Windows session. The unit tests lock the markup and the media-query branch instead.
+`make build-pwa` is required before an old `bin/roam` shows the new screen. `control-roam.sh web -- test` is the web suite. Site tests are unchanged and stay green.
 
 ## 9. Task breakdown
 
 | id | title | deps | notes |
 |---|---|---|---|
-| task-001 | Web tokens follow the site | — | Replace slate, sky, emerald, and red-wash tokens. No screen markup yet. |
-| task-002 | App shell follows the site chrome | task-001 | Top bar when wide, bottom bar when narrow, underline on the current page. |
-| task-003 | Restyle pair, projects, and device | task-002 | Drop the card kit. Keep every action and empty sentence. |
-| task-004 | Restyle session screens and controls | task-002 | Status words, ink buttons, permission, diff, handoff, voice. |
-| task-005 | Site copy matches the live MVP | — | Words only. The site look stays. |
-| task-006 | Assistant text grows in one turn | task-004 | Coalesce assistant chunks. Leave the PTY view alone. |
-| task-007 | Show Thinking while the agent works | task-006 | Native progress, 400ms quiet gap, no spinner. |
+| task-001 | Stop pauses without a checkpoint | — | HTTP 200, empty checkpoint id allowed, short problem. |
+| task-002 | Delete a session and keep the project | task-001 | 204, cascade the session rows, remove only a roam worktree. |
+| task-003 | Show a response mark only while replying | — | Replaces the issue-097 quiet rule. Header words stay. |
+| task-004 | Open a session on the whole page | — | Left modal dialog for the list and the start form. |
+| task-005 | Make the composer one phone row | task-004 | Same names and ink tokens. One row. |
+| task-006 | Hide Diff and Stop until they apply | task-004 | Git gate and the short diff sentence. |
+| task-007 | Delete a session from the side menu | task-002, task-004 | One confirm. Leaves the conversation. |
 
 ## 10. Security and compliance
 
-No new data class, secret, or endpoint. Session text still stays on the machine. The site stays air-gapped: no font request, no analytics, no runtime fetch. Visible labels do not include tokens, hostnames, or keychain names.
+Delete and stop use the same device session as the other session routes. Delete is idempotent and never takes a path from the client. The worktree id is the session id the daemon already stored. The project directory is not in the delete set.
 
-Out of scope: authz changes, content security policy changes, and any new third-party script. Forced colors are a presentation fallback, not a security control.
+The confirm dialog names the consequence: the session is removed and the project folder stays. Escape and Cancel do nothing.
+
+Out of scope: a second auth factor, undelete, and remote wipe of a laptop project.
 
 ## 11. Rollout and operations
 
-Land on `merge/progress-till-now`. Do not merge to `main`.
+No migration and no flag. Ship the API before the delete button. The response mark, the full-page session, and the stop response can land in any order. The composer and the Diff and Stop visibility follow the full-page session. The delete button follows both the route and the menu.
 
-The phone app is embedded. After the web build, `make build-pwa` copies `web/dist` into `internal/webui/dist` so an already-built `roam` binary serves the new screen. The site ships by its existing static build. There is no flag and no migration.
+Rollback is reverting the commits on `merge/progress-till-now`. Existing `roam.db` files keep working because the schema does not change. A session deleted after the new route cannot be resumed.
 
-Rollback is reverting this branch and rebuilding the PWA and the site. Logs and metrics do not change.
+After the UI commits, `make build-pwa`, then run the verify-roam web test and `ui -- all` under a new `ROAM_VERIFY_RUN_ID`. Do not merge to `main`.
