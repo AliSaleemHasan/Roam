@@ -1010,11 +1010,29 @@ async function pageAlerts(browser) {
   );
 }
 
+function sessionsSurfaceReady() {
+  return `(() => {
+    const sessionMenu = Array.from(document.querySelectorAll("button")).some((node) => {
+      return node.textContent?.trim() === "Sessions" && node.hasAttribute("aria-expanded") && !node.closest("nav");
+    });
+    if (sessionMenu) return true;
+    return document.querySelector("h1")?.textContent?.trim() === "Sessions";
+  })()`;
+}
+
+function startFormLabelSource(labelText) {
+  return `const sessionsDialog = document.querySelector('dialog[open][aria-label="Sessions"]');
+    const root = sessionsDialog || document;
+    const label = Array.from(root.querySelectorAll("label")).find((node) => {
+      if ((node.textContent?.trim() ?? "") !== ${JSON.stringify(labelText)}) return false;
+      if (sessionsDialog) return true;
+      return !node.closest("dialog");
+    });`;
+}
+
 async function selectLabeledOption(browser, labelText, optionText) {
   return browser.evalJS(`(() => {
-    const label = Array.from(document.querySelectorAll("label")).find(
-      (node) => node.textContent?.trim() === ${JSON.stringify(labelText)} && !node.closest("dialog"),
-    );
+    ${startFormLabelSource(labelText)}
     const select = label && label.htmlFor ? document.getElementById(label.htmlFor) : null;
     if (!select) throw new Error("select missing for " + ${JSON.stringify(labelText)});
     const option = Array.from(select.options).find(
@@ -1136,14 +1154,39 @@ async function activeSessionLine(browser) {
   })()`);
 }
 
+async function ensureStartForm(browser) {
+  const state = await browser.evalJS(`(() => {
+    const pageProject = Array.from(document.querySelectorAll("label")).find(
+      (node) => node.textContent?.trim() === "Project" && !node.closest("dialog"),
+    );
+    if (pageProject) return "page";
+    if (document.querySelector('dialog[open][aria-label="Sessions"]')) return "dialog";
+    const button = Array.from(document.querySelectorAll("button")).find(
+      (node) => node.textContent?.trim() === "Sessions" && node.hasAttribute("aria-expanded") && !node.closest("nav"),
+    );
+    if (!button) return "missing";
+    button.click();
+    return "opening";
+  })()`);
+  if (state === "missing") {
+    throw new Error("start form is not on the page and the Sessions menu is missing");
+  }
+  if (state === "opening") {
+    await browser.waitFor(
+      `Boolean(document.querySelector('dialog[open][aria-label="Sessions"]'))`,
+      "Sessions dialog",
+      5_000,
+    );
+  }
+}
+
 async function startNamedSession(browser, { project, agentLabel, modelPrefix, timeoutMs }) {
+  await ensureStartForm(browser);
   await selectLabeledOption(browser, "Project", project);
   await selectLabeledOption(browser, "Agent", agentLabel);
   await browser.waitFor(
     `(() => {
-      const label = Array.from(document.querySelectorAll("label")).find(
-        (node) => node.textContent?.trim() === "Model" && !node.closest("dialog"),
-      );
+      ${startFormLabelSource("Model")}
       const select = label && label.htmlFor ? document.getElementById(label.htmlFor) : null;
       if (!select || select.disabled) return null;
       const models = Array.from(select.options).map((option) => option.value).filter((value) => value.length > 0);
@@ -1185,7 +1228,7 @@ async function runLiveMvpScenario(browser, evidenceDir, daemon) {
   await browser.setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height, false);
   await clickNav(browser, "Sessions");
   await browser.waitFor(
-    `document.querySelector("h1")?.textContent?.trim() === "Sessions"`,
+    sessionsSurfaceReady(),
     "Sessions heading before live agents",
     10_000,
   );
@@ -1486,7 +1529,7 @@ async function runLiveMvpScenario(browser, evidenceDir, daemon) {
   );
   await clickNav(browser, "Sessions");
   await browser.waitFor(
-    `document.querySelector("h1")?.textContent?.trim() === "Sessions"`,
+    sessionsSurfaceReady(),
     "Sessions tab after live agents",
     10_000,
   );

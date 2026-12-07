@@ -254,7 +254,50 @@ function requireOne(calls: readonly RecordedCall[], label: string): RecordedCall
   return call;
 }
 
+// jsdom has no HTMLDialogElement.showModal. Opening sets the open attribute.
+function installModalDialog(): () => void {
+  const proto = HTMLDialogElement.prototype;
+  const previousShowModal = proto.showModal;
+  const previousClose = proto.close;
+  proto.showModal = function showModal(this: HTMLDialogElement): void {
+    this.open = true;
+  };
+  proto.close = function close(this: HTMLDialogElement): void {
+    this.open = false;
+  };
+  return () => {
+    if (typeof previousShowModal === "function") {
+      proto.showModal = previousShowModal;
+    } else {
+      Reflect.deleteProperty(proto, "showModal");
+    }
+    if (typeof previousClose === "function") {
+      proto.close = previousClose;
+    } else {
+      Reflect.deleteProperty(proto, "close");
+    }
+  };
+}
+
+function sessionIsOpen(): boolean {
+  return (
+    screen.queryByRole("button", { name: "Stop" }) !== null ||
+    screen.queryByRole("button", { name: "Stopping…" }) !== null
+  );
+}
+
+function openSessionMenu(): HTMLElement {
+  const button = screen.getByRole("button", { name: "Sessions" });
+  if (button.getAttribute("aria-expanded") !== "true") {
+    fireEvent.click(button);
+  }
+  return screen.getByRole("dialog", { name: "Sessions" });
+}
+
 function sessionList(): HTMLElement {
+  if (sessionIsOpen()) {
+    return within(openSessionMenu()).getByRole("list", { name: "Sessions" });
+  }
   return screen.getByRole("list", { name: "Sessions" });
 }
 
@@ -326,13 +369,18 @@ function openSelectedSocket(): FakeWebSocket {
 }
 
 describe("SessionsPanel mounted controls", () => {
+  let restoreModalDialog: (() => void) | null = null;
+
   beforeEach(() => {
     FakeWebSocket.sockets = [];
     vi.stubGlobal("WebSocket", FakeWebSocket);
+    restoreModalDialog = installModalDialog();
   });
 
   afterEach(() => {
     cleanup();
+    restoreModalDialog?.();
+    restoreModalDialog = null;
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -627,7 +675,7 @@ describe("SessionsPanel mounted controls", () => {
 
     expect(await screen.findByRole("button", { name: "Diff" })).toBeVisible();
     expect(screen.getByText(`${DIFF_SESSION.id} · Thinking`)).toBeVisible();
-    fireEvent.click(screen.getByRole("tab", { name: "alpha" }));
+    fireEvent.click(within(openSessionMenu()).getByRole("tab", { name: "alpha" }));
 
     expect(screen.getByRole("button", { name: "Diff" })).toBeVisible();
     expect(screen.queryByRole("region", { name: "Project diff" })).not.toBeInTheDocument();
