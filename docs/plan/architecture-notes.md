@@ -72,6 +72,15 @@
 - When nothing is auto-detected (or the user wants another local/remote OpenAI-compatible server), non-technical users can tap "Scan again" or use a guided preset card (Ollama, LM Studio, or Custom URL) in the UI without editing YAML or restarting `roam up`, backed by `POST /api/v1/capabilities/rescan` and `POST /api/v1/providers` with thread-safe live catalog reload.
 - Do not merge to `main`. Land on `merge/progress-till-now`.
 
+## Site style, MVP copy, and thinking presence
+
+- The live MVP plan is kept at `docs/plan/plan-live-mvp.md`.
+- The phone app in `web/` takes its colors, type, and chrome from `site/`. Ground is white and black, ink, quiet gray, and a hairline rule. No slate, sky, emerald, red wash, mint, brass, cream, clay, or neon.
+- Wide windows use the site's top bar. Narrow windows keep one bottom nav with a safe area. The current page is an underline and weight. The 3D hero stays on the site.
+- The site keeps its look. Its copy changes to the live MVP: ACP text, tool prompts, and diffs; a real terminal for CLI agents; voice on this connection; scan or connect a local model. `supports_audio` means the model accepts an audio turn.
+- Agent output stays on the existing websocket frames. Consecutive assistant chunks grow in one turn. While a session is `running` and text is not arriving, the stream shows the word Thinking on a native progress element. No new event type, no looping spinner.
+- Do not merge to `main`. Land on `merge/progress-till-now`.
+
 ## Lean scope and unused code removal (MCP-first, voice-first)
 
 - The auto-discovery plan is kept at `docs/plan/plan-auto-discovery.md`.

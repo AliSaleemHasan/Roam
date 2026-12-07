@@ -1,18 +1,18 @@
 # Issue index
 
 Project: Roam
-Issues: 89  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087
+Issues: 97  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095
 
 ## Layers
 
 | layer | issues |
 |---|---|
-| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087 |
-| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-063, issue-064, issue-066, issue-076, issue-081, issue-085, issue-088 |
-| 2 | issue-003, issue-006, issue-008, issue-011, issue-029, issue-036, issue-053, issue-059, issue-067, issue-077, issue-089 |
-| 3 | issue-004, issue-007, issue-009, issue-012, issue-030, issue-037, issue-068 |
-| 4 | issue-005, issue-010, issue-013, issue-031, issue-070 |
-| 5 | issue-014, issue-015, issue-032, issue-072 |
+| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095 |
+| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-063, issue-064, issue-066, issue-076, issue-081, issue-085, issue-088, issue-091 |
+| 2 | issue-003, issue-006, issue-008, issue-011, issue-029, issue-036, issue-053, issue-059, issue-067, issue-077, issue-089, issue-092, issue-093 |
+| 3 | issue-004, issue-007, issue-009, issue-012, issue-030, issue-037, issue-068, issue-094 |
+| 4 | issue-005, issue-010, issue-013, issue-031, issue-070, issue-096 |
+| 5 | issue-014, issue-015, issue-032, issue-072, issue-097 |
 | 6 | issue-016, issue-017, issue-033, issue-073 |
 | 7 | issue-018, issue-026, issue-074 |
 | 8 | issue-019, issue-021 |
@@ -119,98 +119,112 @@ flowchart TB
   issue-085 --> issue-089
   issue-087 --> issue-089
   issue-088 --> issue-089
+  issue-090 --> issue-091
+  issue-091 --> issue-092
+  issue-091 --> issue-093
+  issue-093 --> issue-094
+  issue-094 --> issue-096
+  issue-096 --> issue-097
 ```
 
 ## Issues
 
 | id | parent | branch | title | domain | deps | file |
 |---|---|---|---|---|---|---|
-| issue-001 | — | `issue/issue-001` | Init Go module, monorepo layout, .gitignore, and CLI skeleton | infra | — | [issue-001.md](./issue-001.md) |
-| issue-002 | issue-001 | `issue/issue-001` | Implement secret-redacting structured slog logger and Makefile | infra | issue-001 | [issue-002.md](./issue-002.md) |
-| issue-003 | — | `issue/issue-003` | Define SQLite WAL bootstrap, schema migrations, and pre-upgrade backup | data | issue-002 | [issue-003.md](./issue-003.md) |
-| issue-004 | issue-003 | `issue/issue-003` | Implement Store CRUD for projects, sessions, devices, and tokens | data | issue-003 | [issue-004.md](./issue-004.md) |
-| issue-005 | issue-003 | `issue/issue-003` | Implement Store event replay, checkpoints, idempotency, and pruning | data | issue-004 | [issue-005.md](./issue-005.md) |
-| issue-006 | — | `issue/issue-006` | Parse and validate local agents.yaml and providers.yaml schemas | infra | issue-002 | [issue-006.md](./issue-006.md) |
-| issue-007 | issue-006 | `issue/issue-006` | Implement OS keychain/env secret vault and symlink workspace path guard | infra | issue-006 | [issue-007.md](./issue-007.md) |
-| issue-008 | — | `issue/issue-008` | Define VCS interface and Git CLI status, diff stat, and hunk reader | data | issue-002 | [issue-008.md](./issue-008.md) |
-| issue-009 | issue-008 | `issue/issue-008` | Implement Git worktree pool, GC, and single-writer working-tree lease | data | issue-008 | [issue-009.md](./issue-009.md) |
-| issue-010 | issue-008 | `issue/issue-008` | Capture tracked and untracked files for checkpoint diff snapshots | data | issue-009 | [issue-010.md](./issue-010.md) |
-| issue-011 | — | `issue/issue-011` | Define Forge interface and implement drone/go-scm adapter | api | issue-002 | [issue-011.md](./issue-011.md) |
-| issue-012 | issue-011 | `issue/issue-011` | Implement zero-token gh, glab, and tea CLI Forge drivers | api | issue-011 | [issue-012.md](./issue-012.md) |
-| issue-013 | — | `issue/issue-013` | Build first-run auto-scanner for PATH agents, Ollama, CLIs, and repos | infra | issue-007 | [issue-013.md](./issue-013.md) |
-| issue-014 | issue-013 | `issue/issue-013` | Implement local skill registry and fsnotify discovery cache | infra | issue-013 | [issue-014.md](./issue-014.md) |
-| issue-015 | — | `issue/issue-015` | Configure tsnet WireGuard TLS listener, owner bootstrap, and --lan flag | infra | issue-005, issue-007 | [issue-015.md](./issue-015.md) |
-| issue-016 | issue-015 | `issue/issue-015` | Implement WhoIs middleware, 5-min QR pairing, cookies, and Origin guard | api | issue-015 | [issue-016.md](./issue-016.md) |
-| issue-017 | — | `issue/issue-017` | Build local MCP tool registry and VCS/Forge tool handlers | api | issue-010, issue-012, issue-014 | [issue-017.md](./issue-017.md) |
-| issue-018 | issue-017 | `issue/issue-017` | Add Skill execution and UI Block emission tools to MCP server | api | issue-017 | [issue-018.md](./issue-018.md) |
-| issue-019 | — | `issue/issue-019` | Define AgentProvider interface and implement ACP JSON-RPC adapter | api | issue-007, issue-018 | [issue-019.md](./issue-019.md) |
-| issue-020 | issue-019 | `issue/issue-019` | Implement CLI/PTY YAML adapter with prompt relay and ANSI stream | api | issue-019 | [issue-020.md](./issue-020.md) |
-| issue-021 | — | `issue/issue-021` | Implement OpenAI-compat SSE client, 429 classifier, and audio input | api | issue-007, issue-018 | [issue-021.md](./issue-021.md) |
-| issue-022 | issue-021 | `issue/issue-021` | Add bounded 25-turn tool-calling loop over local MCP registry | api | issue-021 | [issue-022.md](./issue-022.md) |
-| issue-023 | — | `issue/issue-023` | Build multi-project Session Engine pool, state machine, and 50ms flush | api | issue-005, issue-010, issue-020, issue-022 | [issue-023.md](./issue-023.md) |
-| issue-024 | issue-023 | `issue/issue-023` | Implement failure classifier, checkpoints, and native session resume | api | issue-023 | [issue-024.md](./issue-024.md) |
-| issue-025 | issue-023 | `issue/issue-023` | Implement cross-model handoff brief compiler and permission relay | api | issue-024 | [issue-025.md](./issue-025.md) |
-| issue-026 | — | `issue/issue-026` | Build chi REST router, RFC 9457 errors, and Idempotency-Key middleware | api | issue-014, issue-016 | [issue-026.md](./issue-026.md) |
-| issue-027 | issue-026 | `issue/issue-026` | Implement project, session, and handoff REST handlers with LRU cache | api | issue-025, issue-026 | [issue-027.md](./issue-027.md) |
-| issue-028 | issue-026 | `issue/issue-026` | Implement WebSocket pub/sub hub, 500-event ring buffer, and replay | api | issue-027 | [issue-028.md](./issue-028.md) |
-| issue-029 | — | `issue/issue-029` | Scaffold React, TypeScript, Vite, and Tailwind PWA shell with pairing | ui | issue-002 | [issue-029.md](./issue-029.md) |
-| issue-030 | issue-029 | `issue/issue-029` | Implement WS last_event_id client and multi-project session switcher | ui | issue-029 | [issue-030.md](./issue-030.md) |
-| issue-031 | — | `issue/issue-031` | Build dynamic rich block renderer and virtualized session stream | ui | issue-030 | [issue-031.md](./issue-031.md) |
-| issue-032 | issue-031 | `issue/issue-031` | Add native permission prompt cards and Resume/Handoff modal UI | ui | issue-031 | [issue-032.md](./issue-032.md) |
-| issue-033 | issue-031 | `issue/issue-031` | Add zero-config voice bar with native audio and Web Speech API | ui | issue-032 | [issue-033.md](./issue-033.md) |
-| issue-034 | — | `issue/issue-034` | Serve pre-compressed PWA via //go:embed with immutable and ETag | infra | issue-028, issue-033 | [issue-034.md](./issue-034.md) |
-| issue-035 | issue-034 | `issue/issue-034` | Wire roam up, devices, provider, agent CLI commands, and QR print | infra | issue-034 | [issue-035.md](./issue-035.md) |
-| issue-036 | — | `issue/issue-036` | Build static public landing page and install guide in site/ | ui | issue-002 | [issue-036.md](./issue-036.md) |
-| issue-037 | issue-036 | `issue/issue-036` | Add security overview and custom agents/providers YAML docs to site/ | ui | issue-036 | [issue-037.md](./issue-037.md) |
-| issue-038 | — | `issue/issue-038` | Build deterministic fake-agent binary for ACP and PTY failure tests | test | issue-019, issue-020 | [issue-038.md](./issue-038.md) |
-| issue-039 | issue-038 | `issue/issue-038` | Add E2E journey tests for handoff recovery, WS replay, and security | test | issue-035, issue-038 | [issue-039.md](./issue-039.md) |
-| issue-040 | — | `issue/issue-040` | Configure GitHub Actions CI and CGO_ENABLED=0 release pipeline | infra | issue-037, issue-039 | [issue-040.md](./issue-040.md) |
-| issue-041 | — | `issue/issue-041` | Surface interactive tsnet login URL, QR code, and startup hints | api | — | [issue-041.md](./issue-041.md) |
-| issue-042 | — | `issue/issue-042` | Add phone-reachable LAN testing mode with auto IP and multi-origin | api | — | [issue-042.md](./issue-042.md) |
-| issue-043 | — | `issue/issue-043` | Add Makefile dev-phone shortcut and startup UX verification tests | infra | issue-041, issue-042 | [issue-043.md](./issue-043.md) |
-| issue-044 | — | `issue/issue-044` | Make roam up errors name the next action | api | — | [issue-044.md](./issue-044.md) |
-| issue-045 | — | `issue/issue-045` | Read a pairing token from the pair path | ui | — | [issue-045.md](./issue-045.md) |
-| issue-046 | — | `issue/issue-046` | Print a path pair URL and a narrow QR | api | issue-045 | [issue-046.md](./issue-046.md) |
-| issue-047 | — | `issue/issue-047` | Allow non-Secure device cookie in --lan HTTP mode and update pairing copy | api | — | [issue-047.md](./issue-047.md) |
-| issue-048 | — | `issue/issue-048` | Fix /api/v1/me paired_at number parsing, session fallback, and manual code entry | ui | — | [issue-048.md](./issue-048.md) |
-| issue-049 | — | `issue/issue-049` | Rebuild embedded PWA and add full cookie-jar pairing E2E tests | test | issue-047, issue-048 | [issue-049.md](./issue-049.md) |
-| issue-050 | — | `issue/issue-050` | Expose workspace_roots in /api/v1/capabilities | api | — | [issue-050.md](./issue-050.md) |
-| issue-051 | — | `issue/issue-051` | Add typed workspace REST client helpers and RoamWSClient.disconnect() | ui | — | [issue-051.md](./issue-051.md) |
-| issue-052 | — | `issue/issue-052` | Wire Projects and Sessions workspace UI into HomePage | ui | issue-051 | [issue-052.md](./issue-052.md) |
-| issue-053 | — | `issue/issue-053` | Rebuild embedded PWA and add phone session E2E verification | test | issue-050, issue-052 | [issue-053.md](./issue-053.md) |
-| issue-054 | — | `issue/issue-054` | Add roam init and the empty-root hint | api | — | [issue-054.md](./issue-054.md) |
-| issue-055 | — | `issue/issue-055` | Show roam init and a config example on the site | ui | issue-054 | [issue-055.md](./issue-055.md) |
-| issue-056 | — | `issue/issue-056` | Block an invalid project path on the phone | ui | issue-054 | [issue-056.md](./issue-056.md) |
-| issue-057 | — | `issue/issue-057` | Ask for the workspace folder on any system | api | — | [issue-057.md](./issue-057.md) |
-| issue-058 | — | `issue/issue-058` | Describe the workspace question without a Linux path | ui | issue-057 | [issue-058.md](./issue-058.md) |
-| issue-059 | — | `issue/issue-059` | Tell the phone the user chooses the folder | ui | issue-056, issue-057 | [issue-059.md](./issue-059.md) |
-| issue-060 | — | `issue/issue-060` | Show a download for Windows, macOS, and Linux | ui | — | [issue-060.md](./issue-060.md) |
-| issue-061 | — | `issue/issue-061` | Name the config directory without a tilde | ui | — | [issue-061.md](./issue-061.md) |
-| issue-062 | — | `issue/issue-062` | Expose the models each configured agent provides | api | — | [issue-062.md](./issue-062.md) |
-| issue-063 | — | `issue/issue-063` | Reject a session model the agent does not provide | api | issue-062 | [issue-063.md](./issue-063.md) |
-| issue-064 | — | `issue/issue-064` | Pick the session agent and model from dropdowns | ui | issue-062 | [issue-064.md](./issue-064.md) |
-| issue-065 | — | `issue/issue-065` | Probe exact ACP agent models and refresh discovered model lists | data | — | [issue-065.md](./issue-065.md) |
-| issue-066 | issue-065 | `issue/issue-065` | Auto-discover, persist YAML, and wire catalog on roam up | api | issue-065 | [issue-066.md](./issue-066.md) |
-| issue-067 | — | `issue/issue-067` | Support live catalog and provider reload in server and engine | api | issue-066 | [issue-067.md](./issue-067.md) |
-| issue-068 | issue-067 | `issue/issue-067` | Add POST /api/v1/capabilities/rescan and POST /api/v1/providers | api | issue-067 | [issue-068.md](./issue-068.md) |
-| issue-069 | — | `issue/issue-069` | Add one-tap Scan again and guided Connect model server UI | ui | — | [issue-069.md](./issue-069.md) |
-| issue-070 | — | `issue/issue-070` | Rebuild embedded PWA and add auto-discovery and connect E2E tests | test | issue-068, issue-069 | [issue-070.md](./issue-070.md) |
-| issue-071 | — | `issue/issue-071` | Remove internal/forge, MCP forge tools, and drone/go-scm dependency | infra | — | [issue-071.md](./issue-071.md) |
-| issue-072 | issue-071 | `issue/issue-071` | Remove forge probing and forge fields from discovery and server | api | issue-070, issue-071 | [issue-072.md](./issue-072.md) |
-| issue-073 | — | `issue/issue-073` | Remove stale forge fields and copy from web/ and site/ | ui | issue-072 | [issue-073.md](./issue-073.md) |
-| issue-074 | issue-073 | `issue/issue-073` | Rebuild embedded PWA and verify clean build after forge removal | test | issue-073 | [issue-074.md](./issue-074.md) |
-| issue-075 | — | `issue/issue-075` | Configure ACP subcommand args, realistic ACP probe timeout, and args refresh in discovery | data | — | [issue-075.md](./issue-075.md) |
-| issue-076 | issue-075 | `issue/issue-075` | Use realistic ACP scan budget in roam up startup and rescan | api | issue-075 | [issue-076.md](./issue-076.md) |
-| issue-077 | — | `issue/issue-077` | Drive real bin/roam up --lan daemon in browser UI E2E and verify populated Agent/Model selects | ui | issue-076 | [issue-077.md](./issue-077.md) |
-| issue-078 | — | `issue/issue-078` | Unify agent model discovery across all CLI agents and forward --model in PTYAdapter | data | — | [issue-078.md](./issue-078.md) |
-| issue-079 | — | `issue/issue-079` | Handle missing project folders explicitly (DIRECTORY_NOT_FOUND vs create_dir) in POST /api/v1/projects | api | — | [issue-079.md](./issue-079.md) |
-| issue-080 | — | `issue/issue-080` | Make VCS (.git) optional in SessionEngine workspace acquisition and checkpoints | api | — | [issue-080.md](./issue-080.md) |
-| issue-081 | — | `issue/issue-081` | Add missing-folder UX in ProjectsPanel, rebuild embedded PWA, and verify grok models and non-git projects live in browser E2E | ui | issue-078, issue-079, issue-080 | [issue-081.md](./issue-081.md) |
-| issue-082 | — | `issue/issue-082` | Wire SessionEngine and input events into WSHub.Publish | api | — | [issue-082.md](./issue-082.md) |
-| issue-083 | — | `issue/issue-083` | Handle input, error, stream, and structured frames in RoamWSClient | ui | — | [issue-083.md](./issue-083.md) |
-| issue-084 | — | `issue/issue-084` | Upgrade PTYAdapter to a universal real-terminal bridge with resize | api | — | [issue-084.md](./issue-084.md) |
-| issue-085 | — | `issue/issue-085` | Render PTY sessions in xterm.js and structured blocks in SessionStream | ui | issue-083, issue-084 | [issue-085.md](./issue-085.md) |
-| issue-086 | — | `issue/issue-086` | Forward uploaded audio clips through SessionEngine to audio adapters | api | — | [issue-086.md](./issue-086.md) |
-| issue-087 | — | `issue/issue-087` | Polish VoiceInputBar send feedback and speech dictation UX | ui | — | [issue-087.md](./issue-087.md) |
-| issue-088 | — | `issue/issue-088` | Mount PermissionCard, HandoffModal, and DiffDrawer in SessionsPanel | ui | issue-083 | [issue-088.md](./issue-088.md) |
-| issue-089 | — | `issue/issue-089` | Rebuild embedded PWA and verify full MVP live with real agents | test | issue-085, issue-087, issue-088 | [issue-089.md](./issue-089.md) |
+| issue-001 | — | issue/issue-001 | Init Go module, monorepo layout, .gitignore, and CLI skeleton | infra | — | [issue-001.md](./issue-001.md) |
+| issue-002 | issue-001 | issue/issue-001 | Implement secret-redacting structured slog logger and Makefile | infra | issue-001 | [issue-002.md](./issue-002.md) |
+| issue-003 | — | issue/issue-003 | Define SQLite WAL bootstrap, schema migrations, and pre-upgrade backup | data | issue-002 | [issue-003.md](./issue-003.md) |
+| issue-004 | issue-003 | issue/issue-003 | Implement Store CRUD for projects, sessions, devices, and tokens | data | issue-003 | [issue-004.md](./issue-004.md) |
+| issue-005 | issue-003 | issue/issue-003 | Implement Store event replay, checkpoints, idempotency, and pruning | data | issue-004 | [issue-005.md](./issue-005.md) |
+| issue-006 | — | issue/issue-006 | Parse and validate local agents.yaml and providers.yaml schemas | infra | issue-002 | [issue-006.md](./issue-006.md) |
+| issue-007 | issue-006 | issue/issue-006 | Implement OS keychain/env secret vault and symlink workspace path guard | infra | issue-006 | [issue-007.md](./issue-007.md) |
+| issue-008 | — | issue/issue-008 | Define VCS interface and Git CLI status, diff stat, and hunk reader | data | issue-002 | [issue-008.md](./issue-008.md) |
+| issue-009 | issue-008 | issue/issue-008 | Implement Git worktree pool, GC, and single-writer working-tree lease | data | issue-008 | [issue-009.md](./issue-009.md) |
+| issue-010 | issue-008 | issue/issue-008 | Capture tracked and untracked files for checkpoint diff snapshots | data | issue-009 | [issue-010.md](./issue-010.md) |
+| issue-011 | — | issue/issue-011 | Define Forge interface and implement drone/go-scm adapter | api | issue-002 | [issue-011.md](./issue-011.md) |
+| issue-012 | issue-011 | issue/issue-011 | Implement zero-token gh, glab, and tea CLI Forge drivers | api | issue-011 | [issue-012.md](./issue-012.md) |
+| issue-013 | — | issue/issue-013 | Build first-run auto-scanner for PATH agents, Ollama, CLIs, and repos | infra | issue-007 | [issue-013.md](./issue-013.md) |
+| issue-014 | issue-013 | issue/issue-013 | Implement local skill registry and fsnotify discovery cache | infra | issue-013 | [issue-014.md](./issue-014.md) |
+| issue-015 | — | issue/issue-015 | Configure tsnet WireGuard TLS listener, owner bootstrap, and --lan flag | infra | issue-005, issue-007 | [issue-015.md](./issue-015.md) |
+| issue-016 | issue-015 | issue/issue-015 | Implement WhoIs middleware, 5-min QR pairing, cookies, and Origin guard | api | issue-015 | [issue-016.md](./issue-016.md) |
+| issue-017 | — | issue/issue-017 | Build local MCP tool registry and VCS/Forge tool handlers | api | issue-010, issue-012, issue-014 | [issue-017.md](./issue-017.md) |
+| issue-018 | issue-017 | issue/issue-017 | Add Skill execution and UI Block emission tools to MCP server | api | issue-017 | [issue-018.md](./issue-018.md) |
+| issue-019 | — | issue/issue-019 | Define AgentProvider interface and implement ACP JSON-RPC adapter | api | issue-007, issue-018 | [issue-019.md](./issue-019.md) |
+| issue-020 | issue-019 | issue/issue-019 | Implement CLI/PTY YAML adapter with prompt relay and ANSI stream | api | issue-019 | [issue-020.md](./issue-020.md) |
+| issue-021 | — | issue/issue-021 | Implement OpenAI-compat SSE client, 429 classifier, and audio input | api | issue-007, issue-018 | [issue-021.md](./issue-021.md) |
+| issue-022 | issue-021 | issue/issue-021 | Add bounded 25-turn tool-calling loop over local MCP registry | api | issue-021 | [issue-022.md](./issue-022.md) |
+| issue-023 | — | issue/issue-023 | Build multi-project Session Engine pool, state machine, and 50ms flush | api | issue-005, issue-010, issue-020, issue-022 | [issue-023.md](./issue-023.md) |
+| issue-024 | issue-023 | issue/issue-023 | Implement failure classifier, checkpoints, and native session resume | api | issue-023 | [issue-024.md](./issue-024.md) |
+| issue-025 | issue-023 | issue/issue-023 | Implement cross-model handoff brief compiler and permission relay | api | issue-024 | [issue-025.md](./issue-025.md) |
+| issue-026 | — | issue/issue-026 | Build chi REST router, RFC 9457 errors, and Idempotency-Key middleware | api | issue-014, issue-016 | [issue-026.md](./issue-026.md) |
+| issue-027 | issue-026 | issue/issue-026 | Implement project, session, and handoff REST handlers with LRU cache | api | issue-025, issue-026 | [issue-027.md](./issue-027.md) |
+| issue-028 | issue-026 | issue/issue-026 | Implement WebSocket pub/sub hub, 500-event ring buffer, and replay | api | issue-027 | [issue-028.md](./issue-028.md) |
+| issue-029 | — | issue/issue-029 | Scaffold React, TypeScript, Vite, and Tailwind PWA shell with pairing | ui | issue-002 | [issue-029.md](./issue-029.md) |
+| issue-030 | issue-029 | issue/issue-029 | Implement WS last_event_id client and multi-project session switcher | ui | issue-029 | [issue-030.md](./issue-030.md) |
+| issue-031 | — | issue/issue-031 | Build dynamic rich block renderer and virtualized session stream | ui | issue-030 | [issue-031.md](./issue-031.md) |
+| issue-032 | issue-031 | issue/issue-031 | Add native permission prompt cards and Resume/Handoff modal UI | ui | issue-031 | [issue-032.md](./issue-032.md) |
+| issue-033 | issue-031 | issue/issue-031 | Add zero-config voice bar with native audio and Web Speech API | ui | issue-032 | [issue-033.md](./issue-033.md) |
+| issue-034 | — | issue/issue-034 | Serve pre-compressed PWA via //go:embed with immutable and ETag | infra | issue-028, issue-033 | [issue-034.md](./issue-034.md) |
+| issue-035 | issue-034 | issue/issue-034 | Wire roam up, devices, provider, agent CLI commands, and QR print | infra | issue-034 | [issue-035.md](./issue-035.md) |
+| issue-036 | — | issue/issue-036 | Build static public landing page and install guide in site/ | ui | issue-002 | [issue-036.md](./issue-036.md) |
+| issue-037 | issue-036 | issue/issue-036 | Add security overview and custom agents/providers YAML docs to site/ | ui | issue-036 | [issue-037.md](./issue-037.md) |
+| issue-038 | — | issue/issue-038 | Build deterministic fake-agent binary for ACP and PTY failure tests | test | issue-019, issue-020 | [issue-038.md](./issue-038.md) |
+| issue-039 | issue-038 | issue/issue-038 | Add E2E journey tests for handoff recovery, WS replay, and security | test | issue-035, issue-038 | [issue-039.md](./issue-039.md) |
+| issue-040 | — | issue/issue-040 | Configure GitHub Actions CI and CGO_ENABLED=0 release pipeline | infra | issue-037, issue-039 | [issue-040.md](./issue-040.md) |
+| issue-041 | — | issue/issue-041 | Surface interactive tsnet login URL, QR code, and startup hints | api | — | [issue-041.md](./issue-041.md) |
+| issue-042 | — | issue/issue-042 | Add phone-reachable LAN testing mode with auto IP and multi-origin | api | — | [issue-042.md](./issue-042.md) |
+| issue-043 | — | issue/issue-043 | Add Makefile dev-phone shortcut and startup UX verification tests | infra | issue-041, issue-042 | [issue-043.md](./issue-043.md) |
+| issue-044 | — | issue/issue-044 | Make roam up errors name the next action | api | — | [issue-044.md](./issue-044.md) |
+| issue-045 | — | issue/issue-045 | Read a pairing token from the pair path | ui | — | [issue-045.md](./issue-045.md) |
+| issue-046 | — | issue/issue-046 | Print a path pair URL and a narrow QR | api | issue-045 | [issue-046.md](./issue-046.md) |
+| issue-047 | — | issue/issue-047 | Allow non-Secure device cookie in --lan HTTP mode and update pairing copy | api | — | [issue-047.md](./issue-047.md) |
+| issue-048 | — | issue/issue-048 | Fix /api/v1/me paired_at number parsing, session fallback, and manual code entry | ui | — | [issue-048.md](./issue-048.md) |
+| issue-049 | — | issue/issue-049 | Rebuild embedded PWA and add full cookie-jar pairing E2E tests | test | issue-047, issue-048 | [issue-049.md](./issue-049.md) |
+| issue-050 | — | issue/issue-050 | Expose workspace_roots in /api/v1/capabilities | api | — | [issue-050.md](./issue-050.md) |
+| issue-051 | — | issue/issue-051 | Add typed workspace REST client helpers and RoamWSClient.disconnect() | ui | — | [issue-051.md](./issue-051.md) |
+| issue-052 | — | issue/issue-052 | Wire Projects and Sessions workspace UI into HomePage | ui | issue-051 | [issue-052.md](./issue-052.md) |
+| issue-053 | — | issue/issue-053 | Rebuild embedded PWA and add phone session E2E verification | test | issue-050, issue-052 | [issue-053.md](./issue-053.md) |
+| issue-054 | — | issue/issue-054 | Add roam init and the empty-root hint | api | — | [issue-054.md](./issue-054.md) |
+| issue-055 | — | issue/issue-055 | Show roam init and a config example on the site | ui | issue-054 | [issue-055.md](./issue-055.md) |
+| issue-056 | — | issue/issue-056 | Block an invalid project path on the phone | ui | issue-054 | [issue-056.md](./issue-056.md) |
+| issue-057 | — | issue/issue-057 | Ask for the workspace folder on any system | api | — | [issue-057.md](./issue-057.md) |
+| issue-058 | — | issue/issue-058 | Describe the workspace question without a Linux path | ui | issue-057 | [issue-058.md](./issue-058.md) |
+| issue-059 | — | issue/issue-059 | Tell the phone the user chooses the folder | ui | issue-056, issue-057 | [issue-059.md](./issue-059.md) |
+| issue-060 | — | issue/issue-060 | Show a download for Windows, macOS, and Linux | ui | — | [issue-060.md](./issue-060.md) |
+| issue-061 | — | issue/issue-061 | Name the config directory without a tilde | ui | — | [issue-061.md](./issue-061.md) |
+| issue-062 | — | issue/issue-062 | Expose the models each configured agent provides | api | — | [issue-062.md](./issue-062.md) |
+| issue-063 | — | issue/issue-063 | Reject a session model the agent does not provide | api | issue-062 | [issue-063.md](./issue-063.md) |
+| issue-064 | — | issue/issue-064 | Pick the session agent and model from dropdowns | ui | issue-062 | [issue-064.md](./issue-064.md) |
+| issue-065 | — | issue/issue-065 | Probe exact ACP agent models and refresh discovered model lists | data | — | [issue-065.md](./issue-065.md) |
+| issue-066 | issue-065 | issue/issue-065 | Auto-discover, persist YAML, and wire catalog on roam up | api | issue-065 | [issue-066.md](./issue-066.md) |
+| issue-067 | — | issue/issue-067 | Support live catalog and provider reload in server and engine | api | issue-066 | [issue-067.md](./issue-067.md) |
+| issue-068 | issue-067 | issue/issue-067 | Add POST /api/v1/capabilities/rescan and POST /api/v1/providers | api | issue-067 | [issue-068.md](./issue-068.md) |
+| issue-069 | — | issue/issue-069 | Add one-tap Scan again and guided Connect model server UI | ui | — | [issue-069.md](./issue-069.md) |
+| issue-070 | — | issue/issue-070 | Rebuild embedded PWA and add auto-discovery and connect E2E tests | test | issue-068, issue-069 | [issue-070.md](./issue-070.md) |
+| issue-071 | — | issue/issue-071 | Remove internal/forge, MCP forge tools, and drone/go-scm dependency | infra | — | [issue-071.md](./issue-071.md) |
+| issue-072 | issue-071 | issue/issue-071 | Remove forge probing and forge fields from discovery and server | api | issue-070, issue-071 | [issue-072.md](./issue-072.md) |
+| issue-073 | — | issue/issue-073 | Remove stale forge fields and copy from web/ and site/ | ui | issue-072 | [issue-073.md](./issue-073.md) |
+| issue-074 | issue-073 | issue/issue-073 | Rebuild embedded PWA and verify clean build after forge removal | test | issue-073 | [issue-074.md](./issue-074.md) |
+| issue-075 | — | issue/issue-075 | Configure ACP subcommand args, realistic ACP probe timeout, and args refresh in discovery | data | — | [issue-075.md](./issue-075.md) |
+| issue-076 | issue-075 | issue/issue-075 | Use realistic ACP scan budget in roam up startup and rescan | api | issue-075 | [issue-076.md](./issue-076.md) |
+| issue-077 | — | issue/issue-077 | Drive real bin/roam up --lan daemon in browser UI E2E and verify populated Agent/Model selects | ui | issue-076 | [issue-077.md](./issue-077.md) |
+| issue-078 | — | issue/issue-078 | Unify agent model discovery across all CLI agents and forward --model in PTYAdapter | data | — | [issue-078.md](./issue-078.md) |
+| issue-079 | — | issue/issue-079 | Handle missing project folders explicitly (DIRECTORY_NOT_FOUND vs create_dir) in POST /api/v1/projects | api | — | [issue-079.md](./issue-079.md) |
+| issue-080 | — | issue/issue-080 | Make VCS (.git) optional in SessionEngine workspace acquisition and checkpoints | api | — | [issue-080.md](./issue-080.md) |
+| issue-081 | — | issue/issue-081 | Add missing-folder UX in ProjectsPanel, rebuild embedded PWA, and verify grok models and non-git projects live in browser E2E | ui | issue-078, issue-079, issue-080 | [issue-081.md](./issue-081.md) |
+| issue-082 | — | issue/issue-082 | Wire SessionEngine and input events into WSHub.Publish | api | — | [issue-082.md](./issue-082.md) |
+| issue-083 | — | issue/issue-083 | Handle input, error, stream, and structured frames in RoamWSClient | ui | — | [issue-083.md](./issue-083.md) |
+| issue-084 | — | issue/issue-084 | Upgrade PTYAdapter to a universal real-terminal bridge with resize | api | — | [issue-084.md](./issue-084.md) |
+| issue-085 | — | issue/issue-085 | Render PTY sessions in xterm.js and structured blocks in SessionStream | ui | issue-083, issue-084 | [issue-085.md](./issue-085.md) |
+| issue-086 | — | issue/issue-086 | Forward uploaded audio clips through SessionEngine to audio adapters | api | — | [issue-086.md](./issue-086.md) |
+| issue-087 | — | issue/issue-087 | Polish VoiceInputBar send feedback and speech dictation UX | ui | — | [issue-087.md](./issue-087.md) |
+| issue-088 | — | issue/issue-088 | Mount PermissionCard, HandoffModal, and DiffDrawer in SessionsPanel | ui | issue-083 | [issue-088.md](./issue-088.md) |
+| issue-089 | — | issue/issue-089 | Rebuild embedded PWA and verify full MVP live with real agents | test | issue-085, issue-087, issue-088 | [issue-089.md](./issue-089.md) |
+| issue-090 | — | issue/issue-090 | Align web color tokens with the site | ui | — | [issue-090.md](./issue-090.md) |
+| issue-091 | — | issue/issue-091 | Restyle the app shell to the site chrome | ui | issue-090 | [issue-091.md](./issue-091.md) |
+| issue-092 | — | issue/issue-092 | Restyle pair, projects, and device | ui | issue-091 | [issue-092.md](./issue-092.md) |
+| issue-093 | — | issue/issue-093 | Restyle the session panel and forms | ui | issue-091 | [issue-093.md](./issue-093.md) |
+| issue-094 | — | issue/issue-094 | Restyle session controls to the site | ui | issue-093 | [issue-094.md](./issue-094.md) |
+| issue-095 | — | issue/issue-095 | Update site copy for the live MVP | ui | — | [issue-095.md](./issue-095.md) |
+| issue-096 | — | issue/issue-096 | Grow assistant text in one turn | ui | issue-094 | [issue-096.md](./issue-096.md) |
+| issue-097 | — | issue/issue-097 | Show Thinking while the agent works | ui | issue-096 | [issue-097.md](./issue-097.md) |
