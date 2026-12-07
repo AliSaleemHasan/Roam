@@ -1,0 +1,49 @@
+.sessions-menu {
+  position: fixed;
+  top: 0;
+  right: auto;
+  bottom: 0;
+  left: 0;
+  width: min(20rem, calc(100dvw - 1.5rem));
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.sessions-menu::backdrop {
+  background: color-mix(in srgb, var(--color-fg) 32%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sessions-menu {
+    transition: transform 200ms ease-out;
+    transform: translateX(0);
+  }
+
+  @starting-style {
+    .sessions-menu[open] {
+      transform: translateX(-100%);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sessions-menu {
+    transition: opacity 200ms ease-out;
+    opacity: 1;
+  }
+
+  @starting-style {
+    .sessions-menu[open] {
+      opacity: 0;
+    }
+  }
+}

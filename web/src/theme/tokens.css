@@ -95,3 +95,12 @@ body {
   font-family: var(--font-sans);
   min-height: 100%;
 }
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

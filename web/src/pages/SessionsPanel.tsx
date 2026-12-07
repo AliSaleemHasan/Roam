@@ -33,6 +33,7 @@ import type {
 } from "../types/workspace";
 import { NewSessionForm } from "./NewSessionForm";
 import { PausedSessionHandoff } from "./PausedSessionHandoff";
+import { SessionsMenu } from "./SessionsMenu";
 import { useActiveSession } from "./useActiveSession";
 import { useSessionList } from "./useSessionList";
 
@@ -51,6 +52,7 @@ export interface SessionsPanelProps {
   readonly onConnectProvider: (
     request: ConnectProviderRequest,
   ) => Promise<ConnectProviderResponse>;
+  readonly onConversationChange?: (open: boolean) => void;
 }
 
 function isSessionStatus(status: string): status is SessionStatus {
@@ -102,6 +104,7 @@ export function SessionsPanel({
   onSessionsChanged,
   onRescan,
   onConnectProvider,
+  onConversationChange,
 }: SessionsPanelProps): ReactElement {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [events, setEvents] = useState<readonly AppliedServerEvent[]>([]);
@@ -120,6 +123,7 @@ export function SessionsPanel({
   const sessionsRef = useRef(listed.sessions);
   sessionsRef.current = listed.sessions;
   const clientRef = useRef<RoamWSClient | null>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const sendFrame = useCallback((payload: Record<string, unknown>): boolean => {
     const client = clientRef.current;
     if (client === null) {
@@ -142,6 +146,17 @@ export function SessionsPanel({
 
   useEffect(() => {
     setDiffOpen(false);
+  }, [activeSessionId]);
+
+  useEffect(() => {
+    onConversationChange?.(activeSession !== null);
+  }, [activeSession, onConversationChange]);
+
+  useEffect(() => {
+    if (activeSessionId === null) {
+      return;
+    }
+    titleRef.current?.focus();
   }, [activeSessionId]);
 
   const activeProtocol =
@@ -251,8 +266,88 @@ export function SessionsPanel({
     status: displayedStatus(session),
   }));
 
+  const sessionOpen = activeSession !== null;
+
+  function sessionCatalog(close: (() => void) | null): ReactElement {
+    return (
+      <>
+        {loading && projects.length === 0 ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="border-b border-border py-5 text-sm text-fg-muted"
+          >
+            Loading workspace…
+          </div>
+        ) : projects.length === 0 ? (
+          <div className="border-b border-border py-6">
+            <p className="text-base font-medium text-fg">No projects yet</p>
+            <p className="mt-1 text-sm text-fg-muted">
+              Add a project in the Projects tab before starting a coding agent
+              session.
+            </p>
+          </div>
+        ) : (
+          <NewSessionForm
+            projects={projects}
+            capabilities={capabilities}
+            onStartSession={async (request) => {
+              const created = await handleStartSession(request);
+              close?.();
+              return created;
+            }}
+          />
+        )}
+
+        {projects.length > 0 && listed.sessions.length > 0 ? (
+          <div className="border-b border-border py-5">
+            <h2 className="mb-3 text-base font-semibold text-fg">
+              Active and recent sessions
+            </h2>
+            {listed.reloadError !== null ? (
+              <p
+                role="alert"
+                className="mb-3 border border-border px-3 py-2 text-sm text-fg"
+              >
+                {listed.reloadError}
+              </p>
+            ) : null}
+            <SessionList
+              projects={projectOptions}
+              sessions={sessionThreads}
+              activeSessionId={activeSessionId}
+              onSelectSession={(sessionId) => {
+                showSession(sessionId);
+                close?.();
+              }}
+            />
+          </div>
+        ) : null}
+      </>
+    );
+  }
+
+  // A closed dialog is display:none, so these targets stay mounted for
+  // in-page session switches without exposing a list named Sessions.
+  const closedTargets = (
+    <div className="sr-only" inert>
+      {sessionThreads.map((session) => (
+        <button
+          key={session.id}
+          type="button"
+          onClick={() => {
+            showSession(session.id);
+          }}
+        >
+          <span>{session.title}</span>
+          <span>{statusLabel(session.status)}</span>
+        </button>
+      ))}
+    </div>
+  );
+
   return (
-    <div className="space-y-6">
+    <div className={sessionOpen ? "flex min-h-0 flex-1 flex-col gap-4" : "space-y-6"}>
       {error !== null ? (
         <div
           role="alert"
@@ -287,59 +382,17 @@ export function SessionsPanel({
         />
       ) : null}
 
-      {loading && projects.length === 0 ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="border-b border-border py-5 text-sm text-fg-muted"
-        >
-          Loading workspace…
-        </div>
-      ) : projects.length === 0 ? (
-        <div className="border-b border-border py-6">
-          <p className="text-base font-medium text-fg">No projects yet</p>
-          <p className="mt-1 text-sm text-fg-muted">
-            Add a project in the Projects tab before starting a coding agent
-            session.
-          </p>
-        </div>
-      ) : (
-        <NewSessionForm
-          projects={projects}
-          capabilities={capabilities}
-          onStartSession={handleStartSession}
-        />
-      )}
-
-      {projects.length > 0 && listed.sessions.length > 0 ? (
-        <div className="border-b border-border py-5">
-          <h2 className="mb-3 text-base font-semibold text-fg">
-            Active and recent sessions
-          </h2>
-          {listed.reloadError !== null ? (
-            <p
-              role="alert"
-              className="mb-3 border border-border px-3 py-2 text-sm text-fg"
-            >
-              {listed.reloadError}
-            </p>
-          ) : null}
-          <SessionList
-            projects={projectOptions}
-            sessions={sessionThreads}
-            activeSessionId={activeSessionId}
-            onSelectSession={(sessionId) => {
-              showSession(sessionId);
-            }}
-          />
-        </div>
-      ) : null}
+      {sessionOpen ? null : sessionCatalog(null)}
 
       {activeSession !== null ? (
-        <div className="space-y-4 border-b border-border py-5">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 border-b border-border py-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="truncate text-base font-semibold text-fg">
+              <h2
+                ref={titleRef}
+                tabIndex={-1}
+                className="truncate text-base font-semibold text-fg focus:outline-none"
+              >
                 {activeSession.agent_id} · {activeSession.model_id}
               </h2>
               <p className="font-mono text-xs text-fg-muted" aria-live="polite">
@@ -347,6 +400,9 @@ export function SessionsPanel({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <SessionsMenu closedTargets={closedTargets}>
+                {(menu) => sessionCatalog(menu.close)}
+              </SessionsMenu>
               <button
                 type="button"
                 aria-expanded={diffOpen}
@@ -427,14 +483,14 @@ export function SessionsPanel({
             />
           ) : null}
 
-          <div className="border border-border">
+          <div className="min-h-0 flex-1 border border-border">
             <SessionStream
               key={activeSession.id}
               events={events}
               sendFrame={sendFrame}
               pty={activeProtocol === "pty"}
               status={displayedStatus(activeSession)}
-              className="h-96"
+              className="h-full min-h-0"
             />
           </div>
 
