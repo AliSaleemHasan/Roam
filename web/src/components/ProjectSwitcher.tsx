@@ -33,10 +33,10 @@ export function ProjectSwitcher({
             onClick={() => {
               onSelectProject(project.id);
             }}
-            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center px-3 py-2 text-sm motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg ${
               selected
-                ? "bg-accent text-accent-fg"
-                : "bg-surface-subtle text-fg"
+                ? "font-[650] text-fg underline decoration-2 underline-offset-[0.28rem]"
+                : "text-fg-muted hover:text-fg hover:underline hover:decoration-2 hover:underline-offset-[0.28rem]"
             }`}
           >
             {project.name}
