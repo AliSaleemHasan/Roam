@@ -27,6 +27,7 @@ const BETA: ProjectRecord = {
   id: "proj_beta",
   name: "beta",
   path: "/home/dev/beta",
+  vcs_type: "git",
 };
 
 const PERMISSION_SESSION: SessionRecord = {
@@ -279,11 +280,9 @@ function installModalDialog(): () => void {
   };
 }
 
+// Stop is absent once a session is paused, so the menu button is the open-session signal.
 function sessionIsOpen(): boolean {
-  return (
-    screen.queryByRole("button", { name: "Stop" }) !== null ||
-    screen.queryByRole("button", { name: "Stopping…" }) !== null
-  );
+  return screen.queryByRole("button", { name: "Sessions" }) !== null;
 }
 
 function openSessionMenu(): HTMLElement {
@@ -694,5 +693,214 @@ describe("SessionsPanel mounted controls", () => {
       `/api/v1/projects/${BETA.id}/diff`,
     ]);
     expect(diffCalls[0]?.url.searchParams.get("stat")).toBe("1");
+  });
+
+  it("hides Diff unless the active session's project is a git repo", async () => {
+    const notes: ProjectRecord = {
+      id: "proj_notes",
+      name: "notes",
+      path: "/home/dev/notes",
+    };
+    const blank: ProjectRecord = {
+      id: "proj_blank",
+      name: "blank",
+      path: "/home/dev/blank",
+      vcs_type: "",
+    };
+    const loose: ProjectRecord = {
+      id: "proj_loose",
+      name: "loose",
+      path: "/home/dev/loose",
+      vcs_type: "none",
+    };
+    const localGit: ProjectRecord = {
+      id: "proj_local",
+      name: "local-git",
+      path: "/home/dev/local-git",
+      vcs_type: "git",
+    };
+    const sessions: readonly SessionRecord[] = [
+      {
+        id: "sess_notes",
+        project_id: notes.id,
+        agent_id: "claude-code",
+        model_id: "claude-sonnet",
+        status: "running",
+      },
+      {
+        id: "sess_blank",
+        project_id: blank.id,
+        agent_id: "claude-code",
+        model_id: "claude-sonnet",
+        status: "running",
+      },
+      {
+        id: "sess_loose",
+        project_id: loose.id,
+        agent_id: "claude-code",
+        model_id: "claude-sonnet",
+        status: "running",
+      },
+      {
+        id: "sess_local",
+        project_id: localGit.id,
+        agent_id: "claude-code",
+        model_id: "claude-sonnet",
+        status: "running",
+      },
+    ];
+    const calls: RecordedCall[] = [];
+    installFetch(calls, (call) => {
+      if (call.method === "GET" && call.url.pathname === "/api/v1/sessions") {
+        return jsonResponse(listBody(sessions));
+      }
+      for (const session of sessions) {
+        if (call.method === "GET" && call.url.pathname === `/api/v1/sessions/${session.id}`) {
+          return jsonResponse(detailBody(session, [], null));
+        }
+      }
+      return problemResponse(`${call.method} ${call.url.pathname}`);
+    });
+
+    renderPanel(null, [notes, blank, loose, localGit], sessions);
+
+    const seen: Record<string, boolean> = {};
+    for (const item of [
+      { key: "missing", project: "notes", sessionId: "sess_notes" },
+      { key: "empty", project: "blank", sessionId: "sess_blank" },
+      { key: "none", project: "loose", sessionId: "sess_loose" },
+      { key: "git", project: "local-git", sessionId: "sess_local" },
+    ]) {
+      if (screen.queryByRole("button", { name: "Sessions" }) !== null) {
+        const menu = openSessionMenu();
+        fireEvent.click(within(menu).getByRole("tab", { name: item.project }));
+        fireEvent.click(
+          within(menu).getByRole("button", { name: /claude-code · claude-sonnet/ }),
+        );
+      } else {
+        fireEvent.click(screen.getByRole("tab", { name: item.project }));
+        fireEvent.click(sessionRow("claude-code", "claude-sonnet"));
+      }
+      await screen.findByText(`${item.sessionId} · Thinking`);
+      seen[item.key] = screen.queryByRole("button", { name: "Diff" }) !== null;
+    }
+
+    expect(seen).toEqual({
+      missing: false,
+      empty: false,
+      none: false,
+      git: true,
+    });
+  });
+
+  it("shows one Stop only while the session is running or waiting, and keeps resume on a paused session", async () => {
+    const project: ProjectRecord = {
+      id: "proj_stop_gate",
+      name: "stop-lab",
+      path: "/home/dev/stop-lab",
+      vcs_type: "git",
+    };
+    const running: SessionRecord = {
+      id: "sess_run",
+      project_id: project.id,
+      agent_id: "claude-code",
+      model_id: "claude-sonnet",
+      status: "running",
+    };
+    const waiting: SessionRecord = {
+      id: "sess_wait",
+      project_id: project.id,
+      agent_id: "claude-code",
+      model_id: "claude-opus",
+      status: "waiting_permission",
+    };
+    const paused: SessionRecord = {
+      id: "sess_pause",
+      project_id: project.id,
+      agent_id: "codex-cli",
+      model_id: "gpt-5",
+      status: "paused_resumable",
+    };
+    const completed: SessionRecord = {
+      id: "sess_done",
+      project_id: project.id,
+      agent_id: "ollama",
+      model_id: "llama3",
+      status: "completed",
+    };
+    const failed: SessionRecord = {
+      id: "sess_fail",
+      project_id: project.id,
+      agent_id: "claude-code",
+      model_id: "claude-haiku",
+      status: "failed",
+    };
+    const sessions = [running, waiting, paused, completed, failed];
+    const calls: RecordedCall[] = [];
+    installFetch(calls, (call) => {
+      if (call.method === "GET" && call.url.pathname === "/api/v1/sessions") {
+        return jsonResponse(listBody(sessions));
+      }
+      for (const session of sessions) {
+        if (call.method === "GET" && call.url.pathname === `/api/v1/sessions/${session.id}`) {
+          return jsonResponse(
+            detailBody(session, [], session.id === paused.id ? "Paused before the next edit." : null),
+          );
+        }
+      }
+      return problemResponse(`${call.method} ${call.url.pathname}`);
+    });
+
+    renderPanel(CAPABILITIES, [project], sessions);
+
+    async function openStatus(session: SessionRecord, label: string): Promise<void> {
+      const name = new RegExp(`${session.agent_id} · ${session.model_id}`);
+      if (screen.queryByRole("button", { name: "Sessions" }) !== null) {
+        const menu = openSessionMenu();
+        fireEvent.click(within(menu).getByRole("button", { name }));
+      } else {
+        fireEvent.click(sessionRow(session.agent_id, session.model_id));
+      }
+      await screen.findByText(`${session.id} · ${label}`);
+    }
+
+    function controls(): {
+      readonly stops: number;
+      readonly resume: boolean;
+      readonly switchModel: boolean;
+    } {
+      return {
+        stops: screen.queryAllByRole("button", { name: "Stop" }).length,
+        resume: screen.queryByRole("button", { name: /^Resume\b/i }) !== null,
+        switchModel: screen.queryByRole("button", { name: /^Switch Model\b/i }) !== null,
+      };
+    }
+
+    await openStatus(running, "Thinking");
+    const runningControls = controls();
+    await openStatus(waiting, "Waiting for you");
+    const waitingControls = controls();
+    await openStatus(paused, "Paused");
+    await screen.findByRole("button", { name: /^Resume\b/i });
+    await screen.findByRole("button", { name: /^Switch Model\b/i });
+    const pausedControls = controls();
+    await openStatus(completed, "Done");
+    const completedControls = controls();
+    await openStatus(failed, "Failed");
+    const failedControls = controls();
+
+    expect({
+      running: runningControls,
+      waiting: waitingControls,
+      paused: pausedControls,
+      completed: completedControls,
+      failed: failedControls,
+    }).toEqual({
+      running: { stops: 1, resume: false, switchModel: false },
+      waiting: { stops: 1, resume: false, switchModel: false },
+      paused: { stops: 0, resume: true, switchModel: true },
+      completed: { stops: 0, resume: false, switchModel: false },
+      failed: { stops: 0, resume: false, switchModel: false },
+    });
   });
 });
