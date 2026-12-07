@@ -30,6 +30,10 @@ import type {
   SessionRecord,
   StopSessionResponse,
 } from "../types/workspace";
+import {
+  DeleteSessionDialog,
+  type DeleteSessionDialogApi,
+} from "./DeleteSessionDialog";
 import { NewSessionForm } from "./NewSessionForm";
 import { PausedSessionHandoff } from "./PausedSessionHandoff";
 import { SessionsMenu } from "./SessionsMenu";
@@ -46,6 +50,7 @@ export interface SessionsPanelProps {
     request: CreateSessionRequest,
   ) => Promise<SessionRecord>;
   readonly onEndSession: (sessionId: string) => Promise<StopSessionResponse>;
+  readonly onDeleteSession?: (sessionId: string) => Promise<void>;
   readonly onSessionsChanged?: (sessions: readonly SessionRecord[]) => void;
   readonly onRescan: () => Promise<CapabilitiesResponse>;
   readonly onConnectProvider: (
@@ -79,6 +84,7 @@ function sessionCanStop(status: SessionStatus): boolean {
 }
 
 const stopFailure = "Could not stop this session.";
+const deleteFailure = "Could not delete this session.";
 
 interface LiveSessionStatus {
   readonly status: SessionStatus;
@@ -106,6 +112,7 @@ export function SessionsPanel({
   error,
   onStartSession,
   onEndSession,
+  onDeleteSession,
   onSessionsChanged,
   onRescan,
   onConnectProvider,
@@ -118,6 +125,7 @@ export function SessionsPanel({
   >({});
   const [stopping, setStopping] = useState(false);
   const [stopError, setStopError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
   const [diffOpen, setDiffOpen] = useState(false);
   const { prompts, checkpointSummary, loadError, retry, noteEvent, dismiss } =
@@ -129,6 +137,10 @@ export function SessionsPanel({
   sessionsRef.current = listed.sessions;
   const clientRef = useRef<RoamWSClient | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const deleteDialogRef = useRef<DeleteSessionDialogApi | null>(null);
+  const menuCloseRef = useRef<(() => void) | null>(null);
+  const deleteTargetRef = useRef<string | null>(null);
+  const deletingRef = useRef(false);
   const sendFrame = useCallback((payload: Record<string, unknown>): boolean => {
     const client = clientRef.current;
     if (client === null) {
@@ -256,6 +268,35 @@ export function SessionsPanel({
     }
   }
 
+  function openDeleteConfirm(sessionId: string): void {
+    deleteTargetRef.current = sessionId;
+    setDeleteError(null);
+    deleteDialogRef.current?.open();
+  }
+
+  async function handleDeleteSession(): Promise<void> {
+    const sessionId = deleteTargetRef.current;
+    if (
+      sessionId === null ||
+      onDeleteSession === undefined ||
+      deletingRef.current
+    ) {
+      return;
+    }
+    deletingRef.current = true;
+    menuCloseRef.current?.();
+    setDeleteError(null);
+    try {
+      await onDeleteSession(sessionId);
+      onConversationChange?.(false);
+      setActiveSessionId((current) => (current === sessionId ? null : current));
+    } catch {
+      setDeleteError(deleteFailure);
+    } finally {
+      deletingRef.current = false;
+    }
+  }
+
   const projectOptions: readonly ProjectOption[] = projects.map((project) => ({
     id: project.id,
     name: project.name,
@@ -281,6 +322,7 @@ export function SessionsPanel({
     activeSession !== null && sessionCanStop(displayedStatus(activeSession));
 
   function sessionCatalog(close: (() => void) | null): ReactElement {
+    menuCloseRef.current = close;
     return (
       <>
         {loading && projects.length === 0 ? (
@@ -332,6 +374,11 @@ export function SessionsPanel({
                 showSession(sessionId);
                 close?.();
               }}
+              onDeleteSession={
+                close !== null && onDeleteSession !== undefined
+                  ? openDeleteConfirm
+                  : undefined
+              }
             />
           </div>
         ) : null}
@@ -455,6 +502,15 @@ export function SessionsPanel({
             </p>
           ) : null}
 
+          {deleteError !== null ? (
+            <p
+              role="alert"
+              className="border border-border px-3 py-2 text-sm text-fg"
+            >
+              {deleteError}
+            </p>
+          ) : null}
+
           {loadError !== null ? (
             <div
               role="alert"
@@ -515,6 +571,12 @@ export function SessionsPanel({
           <VoiceInputBar
             sessionId={activeSession.id}
             model={resolveVoiceModel(activeSession, capabilities)}
+          />
+          <DeleteSessionDialog
+            apiRef={deleteDialogRef}
+            onConfirm={() => {
+              void handleDeleteSession();
+            }}
           />
         </div>
       ) : null}

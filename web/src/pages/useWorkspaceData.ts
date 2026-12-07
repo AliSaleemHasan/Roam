@@ -3,6 +3,7 @@ import {
   connectProvider as connectProviderRequest,
   createProject,
   createSession,
+  deleteSession as deleteSessionRequest,
   formatApiError,
   getCapabilities,
   listProjects,
@@ -34,6 +35,7 @@ export interface WorkspaceData {
     request: CreateSessionRequest,
   ) => Promise<SessionRecord>;
   readonly endSession: (sessionId: string) => Promise<StopSessionResponse>;
+  readonly deleteSession: (sessionId: string) => Promise<void>;
   readonly rescan: () => Promise<CapabilitiesResponse>;
   readonly connectProvider: (
     request: ConnectProviderRequest,
@@ -153,6 +155,15 @@ export function useWorkspaceData(): WorkspaceData {
     [],
   );
 
+  const deleteSession = useCallback(async (sessionId: string): Promise<void> => {
+    await deleteSessionRequest(sessionId);
+    if (!mountedRef.current) {
+      return;
+    }
+    setSessions((current) => current.filter((item) => item.id !== sessionId));
+    setError(null);
+  }, []);
+
   const rescan = useCallback(async (): Promise<CapabilitiesResponse> => {
     const nextCapabilities = await rescanCapabilities();
     if (mountedRef.current) {
@@ -191,6 +202,7 @@ export function useWorkspaceData(): WorkspaceData {
     addProject,
     startSession,
     endSession,
+    deleteSession,
     rescan,
     connectProvider,
     replaceSessions,

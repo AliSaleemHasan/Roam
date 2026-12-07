@@ -683,3 +683,17 @@ export async function stopSession(id: string): Promise<StopSessionResponse> {
   rejectUnsafePathId(id, () => new Error("Invalid session id"));
   return apiPost(`/api/v1/sessions/${id}/stop`, {}, parseStopSessionResponse);
 }
+
+export async function deleteSession(id: string): Promise<void> {
+  rejectUnsafePathId(id, () => new Error("Invalid session id"));
+  const response = await fetch(`/api/v1/sessions/${id}`, {
+    method: "DELETE",
+    credentials: "same-origin",
+    headers: {
+      Accept: ACCEPT_HEADER,
+    },
+  });
+  if (!response.ok) {
+    throw new ApiError(await decodeProblemDetails(response));
+  }
+}

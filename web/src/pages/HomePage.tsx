@@ -133,6 +133,7 @@ export function HomePage({
           error={workspace.error}
           onStartSession={workspace.startSession}
           onEndSession={workspace.endSession}
+          onDeleteSession={workspace.deleteSession}
           onSessionsChanged={workspace.replaceSessions}
           onRescan={workspace.rescan}
           onConnectProvider={workspace.connectProvider}
