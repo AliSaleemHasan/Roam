@@ -1,7 +1,8 @@
-import { useMemo, useRef, type ReactElement } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { AppliedServerEvent, RoamWSClient } from "../realtime/wsClient";
 import { RichBlockCard } from "./RichBlockCard";
+import type { SessionStatus } from "./SessionList";
 import { TerminalView } from "./TerminalView";
 
 export { DiffDrawer } from "./DiffDrawer";
@@ -12,9 +13,12 @@ export interface SessionStreamProps {
   readonly className?: string;
   readonly sendFrame?: RoamWSClient["sendFrame"];
   readonly pty?: boolean;
+  readonly status?: SessionStatus;
 }
 
 const ESTIMATED_ROW_PX = 48;
+const QUIET_MS = 400;
+const THINKING_BAND_PX = 48;
 
 type SessionDisplayRow =
   | { readonly kind: "event"; readonly event: AppliedServerEvent }
@@ -92,6 +96,30 @@ function displayEvent(row: SessionDisplayRow): AppliedServerEvent {
   }
 }
 
+function assistantMark(events: readonly AppliedServerEvent[]): number | null {
+  let mark: number | null = null;
+  for (const event of events) {
+    if (isAssistantChunk(event)) {
+      mark = event.id;
+    }
+  }
+  return mark;
+}
+
+function ThinkingMark(): ReactElement {
+  return (
+    <div className="px-3 py-2">
+      <progress
+        aria-label="Thinking"
+        max={1}
+        value={1}
+        className="block h-px w-full appearance-none border-0 bg-transparent text-fg accent-fg [&::-moz-progress-bar]:bg-current [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-current"
+      />
+      <span className="mt-1 block text-sm text-fg">Thinking</span>
+    </div>
+  );
+}
+
 function terminalChunks(events: readonly AppliedServerEvent[]): readonly string[] {
   const chunks: string[] = [];
   for (const event of events) {
@@ -147,9 +175,11 @@ function StreamEventBody({
 function StructuredSessionStream({
   events,
   className,
+  thinking,
 }: {
   readonly events: readonly AppliedServerEvent[];
   readonly className: string;
+  readonly thinking: ReactElement | null;
 }): ReactElement {
   const parentRef = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => sessionDisplayRows(events), [events]);
@@ -160,6 +190,7 @@ function StructuredSessionStream({
     overscan: 4,
     anchorTo: "end",
     followOnAppend: true,
+    paddingEnd: thinking === null ? 0 : THINKING_BAND_PX,
     getItemKey: (index) => displayItemKey(rows, index),
   });
   const items = virtualizer.getVirtualItems();
@@ -189,6 +220,9 @@ function StructuredSessionStream({
             );
           })}
         </ul>
+        {thinking === null ? null : (
+          <div className="absolute inset-x-0 bottom-0">{thinking}</div>
+        )}
       </div>
     </div>
   );
@@ -199,14 +233,54 @@ export function SessionStream({
   className = "h-dvh",
   sendFrame,
   pty = false,
+  status,
 }: SessionStreamProps): ReactElement {
   const chunks = useMemo(() => terminalChunks(events), [events]);
+  const mark = assistantMark(events);
+  const [quiet, setQuiet] = useState(false);
+  const [armedMark, setArmedMark] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (status !== "running") {
+      setQuiet(false);
+      return;
+    }
+    if (mark === null) {
+      setQuiet(true);
+      setArmedMark(null);
+      return;
+    }
+    setQuiet(false);
+    setArmedMark(mark);
+    const timer = window.setTimeout(() => {
+      setQuiet(true);
+    }, QUIET_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [status, mark]);
+
+  const showThinking =
+    status === "running" && (mark === null || (quiet && armedMark === mark));
+  const thinking = showThinking ? <ThinkingMark /> : null;
+
   if (pty || chunks.length > 0) {
+    const terminal = <TerminalView chunks={chunks} sendFrame={sendFrame} />;
+    if (thinking === null) {
+      return <div className={`${className} min-h-0`}>{terminal}</div>;
+    }
     return (
-      <div className={`${className} min-h-0`}>
-        <TerminalView chunks={chunks} sendFrame={sendFrame} />
+      <div className={`${className} flex min-h-0 flex-col [&>:first-child]:h-auto! [&>:first-child]:min-h-0 [&>:first-child]:flex-1`}>
+        {terminal}
+        {thinking}
       </div>
     );
   }
-  return <StructuredSessionStream events={events} className={className} />;
+  return (
+    <StructuredSessionStream
+      events={events}
+      className={className}
+      thinking={thinking}
+    />
+  );
 }

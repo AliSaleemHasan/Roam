@@ -433,6 +433,7 @@ export function SessionsPanel({
               events={events}
               sendFrame={sendFrame}
               pty={activeProtocol === "pty"}
+              status={displayedStatus(activeSession)}
               className="h-96"
             />
           </div>
