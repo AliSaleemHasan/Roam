@@ -12,16 +12,16 @@ const NAV_ITEMS: readonly {
   { id: "device", label: "Device" },
 ];
 
+const SKIP_LINK_CLASS =
+  "sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg";
+
 export function App(): ReactElement {
   const { session, section, selectSection, completePairing } = useAppSession();
 
   if (session.kind === "pair") {
     return (
       <div className="min-h-dvh bg-canvas text-fg">
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-accent-fg"
-        >
+        <a href="#main-content" className={SKIP_LINK_CLASS}>
           Skip to main content
         </a>
         <main id="main-content">
@@ -50,23 +50,18 @@ export function App(): ReactElement {
   }
 
   return (
-    <div className="min-h-dvh bg-canvas text-fg md:grid md:grid-cols-[14rem_1fr]">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-accent-fg"
-      >
+    <div className="min-h-dvh bg-canvas text-fg">
+      <a href="#main-content" className={SKIP_LINK_CLASS}>
         Skip to main content
       </a>
 
       <nav
         aria-label="Primary"
-        className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-border bg-surface px-2 py-2 md:static md:flex-col md:items-stretch md:justify-start md:gap-1 md:border-t-0 md:border-r md:p-4"
+        className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-border bg-surface px-2 pt-2 pb-[env(safe-area-inset-bottom)] md:top-0 md:bottom-auto md:justify-start md:gap-6 md:border-b md:border-t-0 md:px-6 md:py-2"
       >
-        <div className="hidden px-3 pb-4 md:block">
-          <p className="text-xs font-semibold tracking-wide uppercase text-accent">
-            Roam
-          </p>
-        </div>
+        <p className="hidden font-[650] tracking-[-0.02em] text-fg md:mr-auto md:inline-flex md:min-h-11 md:items-center">
+          Roam
+        </p>
         {NAV_ITEMS.map((item) => {
           const isCurrent = section === item.id;
           return (
@@ -75,10 +70,10 @@ export function App(): ReactElement {
               type="button"
               aria-current={isCurrent ? "page" : undefined}
               onClick={() => selectSection(item.id)}
-              className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:justify-start ${
+              className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center px-3 py-2 text-sm motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg ${
                 isCurrent
-                  ? "bg-surface-subtle text-accent"
-                  : "text-fg-muted hover:bg-surface-subtle hover:text-fg"
+                  ? "font-[650] text-fg underline decoration-2 underline-offset-[0.28rem]"
+                  : "text-fg-muted hover:text-fg hover:underline hover:decoration-2 hover:underline-offset-[0.28rem]"
               }`}
             >
               {item.label}
@@ -89,7 +84,7 @@ export function App(): ReactElement {
 
       <main
         id="main-content"
-        className="mx-auto w-full max-w-3xl px-4 pt-6 pb-24 md:px-8 md:py-8"
+        className="mx-auto w-full max-w-3xl px-4 pt-6 pb-24 md:px-8 md:pt-24 md:pb-8"
       >
         <HomePage
           section={section}
