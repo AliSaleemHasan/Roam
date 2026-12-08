@@ -4,6 +4,7 @@ import type { AppliedServerEvent, RoamWSClient } from "../realtime/wsClient";
 import { RichBlockCard } from "./RichBlockCard";
 import type { SessionStatus } from "./SessionList";
 import { TerminalView } from "./TerminalView";
+import { useKeyboardOverlap } from "./keyboardInset";
 import "./SessionStream.css";
 
 export { DiffDrawer } from "./DiffDrawer";
@@ -212,6 +213,7 @@ function StructuredSessionStream({
   readonly responding: ReactElement | null;
 }): ReactElement {
   const parentRef = useRef<HTMLDivElement>(null);
+  const overlap = useKeyboardOverlap();
   const rows = useMemo(() => sessionDisplayRows(events), [events]);
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -226,7 +228,11 @@ function StructuredSessionStream({
   const items = virtualizer.getVirtualItems();
 
   return (
-    <div ref={parentRef} className={`${className} overflow-y-auto`}>
+    <div
+      ref={parentRef}
+      className={`${className} overflow-y-auto`}
+      style={{ scrollPaddingBottom: overlap }}
+    >
       <div
         className="relative w-full"
         style={{ height: `${virtualizer.getTotalSize()}px` }}
