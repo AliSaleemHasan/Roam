@@ -29,6 +29,7 @@ var (
 	ErrInvalidTransition    = errors.New("session: invalid state transition")
 	ErrSessionNotFound      = errors.New("session: not found")
 	ErrProviderNotFound     = errors.New("session: provider not found")
+	ErrSessionFolderMissing = errors.New("The session folder is missing. Start a new session.")
 	ErrCouldNotStop         = errors.New("session: could not stop")
 	errEngineClosed         = errors.New("session: engine closed")
 	errSessionAlreadyExists = errors.New("session: already exists")
