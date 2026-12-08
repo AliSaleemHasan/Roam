@@ -13,6 +13,19 @@ import "./sessions-menu.css";
 const CONTROL_CLASS =
   "inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg";
 
+const MENU_TRIGGER_CLASS =
+  "sessions-menu-trigger inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded text-fg motion-safe:active:scale-[0.97] hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg";
+
+const DESTINATION_CLASS =
+  "inline-flex min-h-11 w-full items-center justify-start rounded border border-border bg-canvas px-4 py-2 text-left text-sm font-medium text-fg motion-safe:active:scale-[0.97] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg";
+
+const SECTIONS = [
+  { id: "projects", label: "Projects" },
+  { id: "device", label: "Device" },
+] as const;
+
+export type SessionsMenuSection = (typeof SECTIONS)[number]["id"];
+
 export interface SessionsMenuApi {
   readonly close: () => void;
 }
@@ -20,6 +33,7 @@ export interface SessionsMenuApi {
 export interface SessionsMenuProps {
   readonly children: (menu: SessionsMenuApi) => ReactNode;
   readonly closedTargets?: ReactNode;
+  readonly onSelectSection?: (section: SessionsMenuSection) => void;
 }
 
 function pointerOutside(dialog: HTMLDialogElement, event: PointerEvent): boolean {
@@ -35,6 +49,7 @@ function pointerOutside(dialog: HTMLDialogElement, event: PointerEvent): boolean
 export function SessionsMenu({
   children,
   closedTargets,
+  onSelectSection,
 }: SessionsMenuProps): ReactElement {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const menuId = useId();
@@ -90,6 +105,11 @@ export function SessionsMenu({
     dismiss();
   }
 
+  function chooseSection(section: SessionsMenuSection): void {
+    dismiss();
+    onSelectSection?.(section);
+  }
+
   const markAutofocus = useCallback((node: HTMLButtonElement | null): void => {
     if (node !== null) {
       node.autofocus = true;
@@ -100,12 +120,27 @@ export function SessionsMenu({
     <>
       <button
         type="button"
+        aria-label="Menu"
         aria-expanded={expanded}
         aria-controls={menuId}
         onClick={openMenu}
-        className={CONTROL_CLASS}
+        className={MENU_TRIGGER_CLASS}
       >
-        Sessions
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          className="h-5 w-5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        >
+          <path d="M4 7h16" />
+          <path d="M4 12h16" />
+          <path d="M4 17h16" />
+        </svg>
       </button>
       {expanded ? null : closedTargets}
       <dialog
@@ -131,6 +166,20 @@ export function SessionsMenu({
             >
               Close
             </button>
+          </div>
+          <div className="flex flex-col gap-2">
+            {SECTIONS.map((section) => (
+              <button
+                key={section.id}
+                type="button"
+                onClick={() => {
+                  chooseSection(section.id);
+                }}
+                className={DESTINATION_CLASS}
+              >
+                {section.label}
+              </button>
+            ))}
           </div>
           {children({ close: dismiss })}
         </div>

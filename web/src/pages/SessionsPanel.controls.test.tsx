@@ -282,11 +282,11 @@ function installModalDialog(): () => void {
 
 // Stop is absent once a session is paused, so the menu button is the open-session signal.
 function sessionIsOpen(): boolean {
-  return screen.queryByRole("button", { name: "Sessions" }) !== null;
+  return screen.queryByRole("button", { name: "Menu" }) !== null;
 }
 
 function openSessionMenu(): HTMLElement {
-  const button = screen.getByRole("button", { name: "Sessions" });
+  const button = screen.getByRole("button", { name: "Menu" });
   if (button.getAttribute("aria-expanded") !== "true") {
     fireEvent.click(button);
   }
@@ -771,7 +771,7 @@ describe("SessionsPanel mounted controls", () => {
       { key: "none", project: "loose", sessionId: "sess_loose" },
       { key: "git", project: "local-git", sessionId: "sess_local" },
     ]) {
-      if (screen.queryByRole("button", { name: "Sessions" }) !== null) {
+      if (screen.queryByRole("button", { name: "Menu" }) !== null) {
         const menu = openSessionMenu();
         fireEvent.click(within(menu).getByRole("tab", { name: item.project }));
         fireEvent.click(
@@ -855,7 +855,7 @@ describe("SessionsPanel mounted controls", () => {
 
     async function openStatus(session: SessionRecord, label: string): Promise<void> {
       const name = new RegExp(`${session.agent_id} · ${session.model_id}`);
-      if (screen.queryByRole("button", { name: "Sessions" }) !== null) {
+      if (screen.queryByRole("button", { name: "Menu" }) !== null) {
         const menu = openSessionMenu();
         fireEvent.click(within(menu).getByRole("button", { name }));
       } else {

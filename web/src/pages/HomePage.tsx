@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import type { PairResponse } from "../types/device";
 import { ProjectsPanel } from "./ProjectsPanel";
 import { SessionsPanel } from "./SessionsPanel";
@@ -10,6 +10,8 @@ export interface HomePageProps {
   readonly section: ShellSection;
   readonly device: PairResponse;
   readonly pairedAt?: string;
+  readonly onConversationChange?: (open: boolean) => void;
+  readonly onSelectSection?: (section: ShellSection) => void;
 }
 
 const SECTION_META: Record<
@@ -34,6 +36,8 @@ export function HomePage({
   section,
   device,
   pairedAt,
+  onConversationChange,
+  onSelectSection,
 }: HomePageProps): ReactElement {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const meta = SECTION_META[section];
@@ -45,6 +49,13 @@ export function HomePage({
     setSessionOpen(false);
   }
   const conversation = section === "sessions" && sessionOpen;
+  const reportConversation = useCallback(
+    (open: boolean): void => {
+      setSessionOpen(open);
+      onConversationChange?.(open);
+    },
+    [onConversationChange],
+  );
 
   useEffect(() => {
     document.title = `${meta.title} — Roam`;
@@ -137,7 +148,8 @@ export function HomePage({
           onSessionsChanged={workspace.replaceSessions}
           onRescan={workspace.rescan}
           onConnectProvider={workspace.connectProvider}
-          onConversationChange={setSessionOpen}
+          onConversationChange={reportConversation}
+          onSelectSection={onSelectSection}
         />
       )}
     </section>
