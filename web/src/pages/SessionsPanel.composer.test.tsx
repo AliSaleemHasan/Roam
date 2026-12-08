@@ -316,12 +316,10 @@ it("pins a borderless Message field and a microphone under the transcript", asyn
   fireEvent.click(
     await screen.findByRole("button", { name: /claude-code · claude-sonnet/ }),
   );
+  expect(await screen.findByRole("textbox", { name: "Message" })).toBeVisible();
   expect(
-    await screen.findByRole("heading", {
-      level: 2,
-      name: /claude-code · claude-sonnet/,
-    }),
-  ).toBeVisible();
+    screen.queryByRole("heading", { level: 2, name: /claude-code · claude-sonnet/ }),
+  ).not.toBeInTheDocument();
 
   const voice = screen.getByRole("button", { name: "Press to speak" });
   const field = messageField(voice);
