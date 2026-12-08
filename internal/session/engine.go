@@ -334,12 +334,14 @@ func (e *SessionEngine) SendInput(ctx context.Context, sessionID string, input a
 	if !ok {
 		return e.sendStoredInput(ctx, sessionID, input)
 	}
+	return e.sendLiveInput(ctx, ms, sessionID, input)
+}
 
+func (e *SessionEngine) sendLiveInput(ctx context.Context, ms *managedSession, sessionID string, input agent.Input) error {
 	state := ms.getState()
-	if isTerminal(state) || state == agent.StatePausedResumable {
+	if state != agent.StateRunning && state != agent.StateWaitingPermission {
 		return ErrInvalidTransition
 	}
-
 	return ms.getProvider().SendInput(ctx, sessionID, input)
 }
 
