@@ -16,6 +16,10 @@ import (
 // overridePrompt is forwarded to the same agent when non-empty.
 // native_session_id is restored when the session already has one.
 func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt string) (store.Session, error) {
+	return e.resume(ctx, sessionID, overridePrompt, false)
+}
+
+func (e *SessionEngine) resume(ctx context.Context, sessionID, overridePrompt string, startNew bool) (store.Session, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -74,19 +78,22 @@ func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt st
 		workDir = ms.projectPath
 	}
 
-	nativeID := strings.TrimSpace(sess.NativeSessionID)
-	if nativeID == "" {
-		nativeID = strings.TrimSpace(handleNative)
-	}
+	nativeID := ""
 	seedPrompt := ""
-	if nativeID == "" {
-		cp, cpErr := e.cfg.Store.LatestCheckpoint(ctx, sessionID)
-		if cpErr != nil && !errors.Is(cpErr, store.ErrNotFound) {
-			return store.Session{}, cpErr
+	if !startNew {
+		nativeID = strings.TrimSpace(sess.NativeSessionID)
+		if nativeID == "" {
+			nativeID = strings.TrimSpace(handleNative)
 		}
-		if cpErr == nil {
-			nativeID = strings.TrimSpace(cp.NativeSessionID)
-			seedPrompt = cp.SummaryBrief
+		if nativeID == "" {
+			cp, cpErr := e.cfg.Store.LatestCheckpoint(ctx, sessionID)
+			if cpErr != nil && !errors.Is(cpErr, store.ErrNotFound) {
+				return store.Session{}, cpErr
+			}
+			if cpErr == nil {
+				nativeID = strings.TrimSpace(cp.NativeSessionID)
+				seedPrompt = cp.SummaryBrief
+			}
 		}
 	}
 

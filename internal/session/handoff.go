@@ -139,8 +139,10 @@ func briefWithNote(brief, note string) string {
 	return prefix + store.TrimUTF8Prefix(brief, keep)
 }
 
-// Handoff switches a paused_resumable session onto targetAgentID and targetModelID
-// and resumes it in the same worktree. The target provider is fed CompileHandoffBrief.
+// Handoff switches a paused session onto targetAgentID and targetModelID and starts
+// the target in the same work directory. A stored row the map does not hold is attached
+// as paused_resumable first. The target is fed CompileHandoffBrief and does not load
+// the previous native session.
 func (e *SessionEngine) Handoff(ctx context.Context, sessionID, targetAgentID, targetModelID, note string) (store.Session, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -150,7 +152,7 @@ func (e *SessionEngine) Handoff(ctx context.Context, sessionID, targetAgentID, t
 	}
 	provider, ok := e.providerFor(targetAgentID)
 	if !ok || provider == nil {
-		return store.Session{}, fmt.Errorf("%w: %s", ErrProviderNotFound, targetAgentID)
+		return store.Session{}, &agentNotConnectedError{id: targetAgentID}
 	}
 	ctx, release, err := e.beginSessionOp(ctx, sessionID)
 	if err != nil {
@@ -165,23 +167,60 @@ func (e *SessionEngine) Handoff(ctx context.Context, sessionID, targetAgentID, t
 	}
 	ms, live := e.sessions[sessionID]
 	e.mu.Unlock()
-	if !live || ms.getState() != agent.StatePausedResumable {
-		return store.Session{}, ErrInvalidTransition
+	if live {
+		if err := requirePausedHandoff(ms); err != nil {
+			return store.Session{}, err
+		}
 	}
 
 	sess, err := e.Get(ctx, sessionID)
 	if err != nil {
 		return store.Session{}, err
 	}
-	if sess.Status != string(agent.StatePausedResumable) {
+
+	attached := false
+	keepAttached := false
+	defer func() {
+		if !attached || keepAttached {
+			return
+		}
+		e.mu.Lock()
+		if e.sessions[sessionID] == ms {
+			delete(e.sessions, sessionID)
+		}
+		e.mu.Unlock()
+	}()
+
+	if !live {
+		ms, err = e.attachStoredSession(ctx, sess)
+		if err != nil {
+			return store.Session{}, err
+		}
+		e.mu.Lock()
+		if e.closed {
+			e.mu.Unlock()
+			return store.Session{}, errEngineClosed
+		}
+		if existing, ok := e.sessions[sessionID]; ok {
+			ms = existing
+			e.mu.Unlock()
+			if err := requirePausedHandoff(ms); err != nil {
+				return store.Session{}, err
+			}
+		} else {
+			e.sessions[sessionID] = ms
+			attached = true
+			e.mu.Unlock()
+		}
+	} else if sess.Status != string(agent.StatePausedResumable) {
 		return store.Session{}, ErrInvalidTransition
 	}
 
 	if err := e.finishLiveRun(ctx, ms); err != nil {
 		return store.Session{}, err
 	}
-	if ms.getState() != agent.StatePausedResumable {
-		return store.Session{}, ErrInvalidTransition
+	if err := requirePausedHandoff(ms); err != nil {
+		return store.Session{}, err
 	}
 
 	cp, cpErr := e.cfg.Store.LatestCheckpoint(ctx, sessionID)
@@ -216,7 +255,7 @@ func (e *SessionEngine) Handoff(ctx context.Context, sessionID, targetAgentID, t
 	ms.provider = provider
 	ms.mu.Unlock()
 
-	switched, resumeErr := e.Resume(ctx, sessionID, brief)
+	switched, resumeErr := e.resume(ctx, sessionID, brief, true)
 	ms.mu.Lock()
 	replaced := ms.handle != oldHandle
 	nativeID := ""
@@ -224,6 +263,7 @@ func (e *SessionEngine) Handoff(ctx context.Context, sessionID, targetAgentID, t
 		nativeID = ms.handle.NativeSessionID
 	}
 	ms.mu.Unlock()
+	keepAttached = resumeErr == nil || replaced
 
 	restoreCtx := context.WithoutCancel(ctx)
 	if resumeErr != nil && !replaced {
@@ -257,6 +297,13 @@ func (e *SessionEngine) Handoff(ctx context.Context, sessionID, targetAgentID, t
 		return store.Session{}, resumeErr
 	}
 	return switched, nil
+}
+
+func requirePausedHandoff(ms *managedSession) error {
+	if ms.getState() != agent.StatePausedResumable {
+		return ErrInvalidTransition
+	}
+	return nil
 }
 
 func completedSteps(ctx context.Context, st store.Store, sessionID string) ([]string, error) {
