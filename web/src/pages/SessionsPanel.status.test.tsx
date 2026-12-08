@@ -125,7 +125,11 @@ function installModalDialog(): () => void {
 }
 
 function sessionButton(): HTMLElement {
-  return within(screen.getByRole("list", { name: "Sessions" })).getByRole("button", {
+  const menu = screen.getByRole("button", { name: "Menu" });
+  if (menu.getAttribute("aria-expanded") !== "true") {
+    fireEvent.click(menu);
+  }
+  return within(screen.getByRole("dialog", { name: "Sessions" })).getByRole("button", {
     name: /claude-code \(main\)/,
   });
 }

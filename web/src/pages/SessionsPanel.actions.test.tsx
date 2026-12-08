@@ -292,7 +292,11 @@ function renderWorkspace(fixture: WorkspaceFixture): void {
 }
 
 async function openListedSession(): Promise<void> {
-  fireEvent.click(await screen.findByRole("button", { name: SESSION_BUTTON }));
+  fireEvent.click(await screen.findByRole("button", { name: "Menu" }));
+  const dialog = await screen.findByRole("dialog", { name: "Sessions" });
+  fireEvent.click(
+    await within(dialog).findByRole("button", { name: SESSION_BUTTON }),
+  );
   await screen.findByRole("textbox", { name: "Message" });
 }
 
@@ -437,11 +441,11 @@ it("shows Diff in the Sessions menu only for a git project", async () => {
     summaryFor: () => null,
   });
 
-  const plainSession = await screen.findByRole("button", { name: SESSION_BUTTON });
-  const plainTabSelected = screen
-    .getByRole("tab", { name: "notes" })
+  fireEvent.click(await screen.findByRole("button", { name: "Menu" }));
+  const listed = await screen.findByRole("dialog", { name: "Sessions" });
+  const plainTabSelected = (await within(listed).findByRole("tab", { name: "notes" }))
     .getAttribute("aria-selected");
-  fireEvent.click(plainSession);
+  fireEvent.click(await within(listed).findByRole("button", { name: SESSION_BUTTON }));
   await screen.findByRole("textbox", { name: "Message" });
 
   const plainMenu = openMenu();

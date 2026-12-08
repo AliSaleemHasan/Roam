@@ -220,7 +220,11 @@ afterEach(() => {
 it("keeps Connect / Scan inside the Sessions menu and rescans from there", async () => {
   render(<App />);
 
-  await screen.findByRole("button", { name: /claude-code/ });
+  await screen.findByRole("button", { name: "Menu" });
+  fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+  const preload = await screen.findByRole("dialog", { name: "Sessions" });
+  await within(preload).findByRole("button", { name: /claude-code/ });
+  fireEvent.click(within(preload).getByRole("button", { name: "Close" }));
 
   expect(screen.queryByRole("button", { name: "Connect / Scan" })).toBeNull();
   expect(connectScanOutsideSessionsDialog()).toBeNull();

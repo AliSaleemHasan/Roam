@@ -5,29 +5,9 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "./App";
-
-const NAV_PLACEMENT = [
-  "md:flex-col",
-  "md:border-r",
-  "md:top-0",
-  "fixed",
-  "bottom-0",
-  "pb-[env(safe-area-inset-bottom)]",
-] as const;
-
-const ITEM_CHROME = [
-  "text-accent",
-  "bg-surface-subtle",
-  "underline",
-  "decoration-2",
-  "font-[650]",
-  "motion-safe:active:scale-[0.97]",
-  "active:scale-95",
-  "active:scale-97",
-  "active:scale-[0.97]",
-] as const;
+import type { ProjectRecord, SessionRecord } from "./types/workspace";
 
 const SKIP_CHROME = [
   "focus:bg-accent",
@@ -36,7 +16,53 @@ const SKIP_CHROME = [
   "focus-visible:outline-offset-2",
 ] as const;
 
-const WORDMARK_CHROME = ["uppercase", "font-[650]", "tracking-[-0.02em]"] as const;
+const SENTENCE = "Open the menu to start or continue a session.";
+
+const PROJECT: ProjectRecord = {
+  id: "proj_1",
+  name: "roam",
+  path: "/home/dev/roam",
+};
+
+const SESSION: SessionRecord = {
+  id: "sess_claude",
+  project_id: PROJECT.id,
+  agent_id: "claude-code",
+  model_id: "claude-sonnet",
+  status: "running",
+};
+
+class FakeWebSocket extends EventTarget {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSING = 2;
+  static readonly CLOSED = 3;
+
+  readonly CONNECTING = FakeWebSocket.CONNECTING;
+  readonly OPEN = FakeWebSocket.OPEN;
+  readonly CLOSING = FakeWebSocket.CLOSING;
+  readonly CLOSED = FakeWebSocket.CLOSED;
+
+  readyState = FakeWebSocket.CONNECTING;
+  readonly url: string;
+  onopen: ((event: Event) => void) | null = null;
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  onclose: ((event: CloseEvent) => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
+
+  constructor(url: string | URL) {
+    super();
+    this.url = String(url);
+  }
+
+  send(data: string | ArrayBufferLike | Blob | ArrayBufferView): void {
+    void data;
+  }
+
+  close(): void {
+    this.readyState = FakeWebSocket.CLOSED;
+  }
+}
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -45,14 +71,14 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-function requestUrl(input: RequestInfo | URL): string {
-  if (typeof input === "string") {
-    return input;
-  }
-  if (input instanceof URL) {
-    return input.href;
-  }
-  return input.url;
+function requestPath(input: RequestInfo | URL): string {
+  const raw =
+    typeof input === "string"
+      ? input
+      : input instanceof URL
+        ? input.toString()
+        : input.url;
+  return new URL(raw, "http://localhost").pathname;
 }
 
 function classTokens(element: Element): readonly string[] {
@@ -61,16 +87,12 @@ function classTokens(element: Element): readonly string[] {
     .filter((token) => token.length > 0);
 }
 
-function hasClass(element: Element, token: string): boolean {
-  return classTokens(element).includes(token);
-}
-
 function classFlags(
   element: Element,
   tokens: readonly string[],
 ): Record<string, boolean> {
   return Object.fromEntries(
-    tokens.map((token) => [token, hasClass(element, token)]),
+    tokens.map((token) => [token, classTokens(element).includes(token)]),
   );
 }
 
@@ -78,65 +100,10 @@ function visibleText(element: Element): string {
   return (element.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
-function wordmarkIn(nav: HTMLElement): HTMLElement {
-  const matches = within(nav).getAllByText("Roam");
-  const leaf = matches.find(
-    (element) =>
-      !matches.some((other) => other !== element && element.contains(other)),
-  );
-  if (leaf === undefined) {
-    throw new Error("Primary nav has no Roam wordmark");
-  }
-  return leaf;
-}
-
-function soleCurrentLabel(nav: HTMLElement): string | null {
-  const current = within(nav)
-    .getAllByRole("button")
-    .filter((button) => button.getAttribute("aria-current") === "page");
-  if (current.length !== 1) {
-    return null;
-  }
-  const only = current[0];
-  if (only === undefined) {
-    return null;
-  }
-  return visibleText(only);
-}
-
-function itemFacts(button: HTMLElement): {
-  readonly ariaCurrent: string | null;
-  readonly classes: Record<string, boolean>;
-} {
-  return {
-    ariaCurrent: button.getAttribute("aria-current"),
-    classes: classFlags(button, ITEM_CHROME),
-  };
-}
-
-function visit(label: string): { current: string | null; heading: string } {
-  const nav = screen.getByRole("navigation", { name: "Primary" });
-  fireEvent.click(within(nav).getByRole("button", { name: label }));
-  return {
-    current: soleCurrentLabel(
-      screen.getByRole("navigation", { name: "Primary" }),
-    ),
-    heading: visibleText(screen.getByRole("heading", { level: 1 })),
-  };
-}
-
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-  window.history.pushState({}, "", "/");
-});
-
-it("renders paired site chrome on the primary nav", async () => {
-  window.history.pushState({}, "", "/");
-  vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
-    const url = requestUrl(input);
-    const method = (init?.method ?? "GET").toUpperCase();
-    if (url === "/api/v1/me" && method === "GET") {
+function installWorkspaceFetch(): void {
+  vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+    const path = requestPath(input);
+    if (path === "/api/v1/me") {
       return Promise.resolve(
         jsonResponse({
           device_id: "dev_shell_1",
@@ -145,106 +112,138 @@ it("renders paired site chrome on the primary nav", async () => {
         }),
       );
     }
-    return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    if (path === "/api/v1/capabilities") {
+      return Promise.resolve(
+        jsonResponse({
+          agents: [
+            {
+              id: "claude-code",
+              protocol: "acp",
+              supports_audio: false,
+              models: ["claude-sonnet"],
+            },
+          ],
+          providers: [],
+          workspace_roots: ["/home/dev"],
+        }),
+      );
+    }
+    if (path === "/api/v1/projects") {
+      return Promise.resolve(
+        jsonResponse({ items: [PROJECT], next_cursor: "" }),
+      );
+    }
+    if (path === "/api/v1/sessions") {
+      return Promise.resolve(
+        jsonResponse({ items: [SESSION], next_cursor: "" }),
+      );
+    }
+    if (path === `/api/v1/sessions/${SESSION.id}`) {
+      return Promise.resolve(
+        jsonResponse({
+          session: SESSION,
+          latest_checkpoint: null,
+          pending_permissions: [],
+        }),
+      );
+    }
+    return Promise.resolve(
+      jsonResponse({ title: "Not Found", status: 404, detail: path }, 404),
+    );
   });
+}
 
+// jsdom has no HTMLDialogElement.showModal. Opening the menu calls it.
+function installModalDialog(): () => void {
+  const proto = HTMLDialogElement.prototype;
+  const previousShowModal = proto.showModal;
+  const previousClose = proto.close;
+
+  proto.showModal = function showModal(this: HTMLDialogElement): void {
+    this.open = true;
+  };
+
+  proto.close = function close(this: HTMLDialogElement): void {
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  };
+
+  return () => {
+    if (typeof previousShowModal === "function") {
+      proto.showModal = previousShowModal;
+    } else {
+      Reflect.deleteProperty(proto, "showModal");
+    }
+    if (typeof previousClose === "function") {
+      proto.close = previousClose;
+    } else {
+      Reflect.deleteProperty(proto, "close");
+    }
+  };
+}
+
+function controlOutsideDialog(name: string): boolean {
+  return screen
+    .queryAllByRole("button", { name })
+    .some((element) => element.closest("dialog") === null);
+}
+
+async function openMenu(): Promise<HTMLElement> {
+  const button = screen.getByRole("button", { name: "Menu" });
+  if (button.getAttribute("aria-expanded") !== "true") {
+    fireEvent.click(button);
+  }
+  return screen.findByRole("dialog", { name: "Sessions" });
+}
+
+let restoreModalDialog: (() => void) | null = null;
+
+beforeEach(() => {
+  window.history.pushState({}, "", "/");
+  vi.stubGlobal("WebSocket", FakeWebSocket);
+  installWorkspaceFetch();
+  restoreModalDialog = installModalDialog();
+});
+
+afterEach(() => {
+  cleanup();
+  restoreModalDialog?.();
+  restoreModalDialog = null;
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  window.history.pushState({}, "", "/");
+});
+
+it("renders paired site chrome from the menu", async () => {
   const { container } = render(<App />);
   await screen.findByRole("heading", { name: "Sessions" });
+  await screen.findByRole("button", { name: "Menu" });
 
-  const nav = screen.getByRole("navigation", { name: "Primary" });
-  const shell = nav.parentElement;
-  if (shell === null) {
-    throw new Error("Primary nav has no shell root");
-  }
-  const wordmark = wordmarkIn(nav);
   const skip = screen.getByRole("link", { name: "Skip to main content" });
-  const sessions = within(nav).getByRole("button", { name: "Sessions" });
-  const projects = within(nav).getByRole("button", { name: "Projects" });
-  const device = within(nav).getByRole("button", { name: "Device" });
+  const sentence = screen.getByText(SENTENCE);
 
-  const observed = {
+  expect({
+    nav: screen.queryByRole("navigation", { name: "Primary" }) !== null,
     navCount: container.querySelectorAll("nav").length,
     mainCount: container.querySelectorAll("main#main-content").length,
-    current: soleCurrentLabel(nav),
-    nav: classFlags(nav, NAV_PLACEMENT),
-    shell: classFlags(shell, ["md:grid-cols-[14rem_1fr]"]),
-    wordmark: {
-      text: visibleText(wordmark),
-      ...classFlags(wordmark, WORDMARK_CHROME),
-    },
-    sessions: itemFacts(sessions),
-    projects: itemFacts(projects),
-    device: itemFacts(device),
+    menuCount: screen.getAllByRole("button", { name: "Menu" }).length,
+    sessions: controlOutsideDialog("Sessions"),
+    projects: controlOutsideDialog("Projects"),
+    device: controlOutsideDialog("Device"),
+    sentenceOutsideDialog: sentence.closest("dialog") === null,
     skip: {
       text: visibleText(skip),
       ...classFlags(skip, SKIP_CHROME),
     },
-    route: [visit("Projects"), visit("Device"), visit("Sessions")],
-  };
-
-  expect(observed).toEqual({
-    navCount: 1,
+  }).toEqual({
+    nav: false,
+    navCount: 0,
     mainCount: 1,
-    current: "Sessions",
-    nav: {
-      "md:flex-col": false,
-      "md:border-r": false,
-      "md:top-0": true,
-      fixed: true,
-      "bottom-0": true,
-      "pb-[env(safe-area-inset-bottom)]": true,
-    },
-    shell: {
-      "md:grid-cols-[14rem_1fr]": false,
-    },
-    wordmark: {
-      text: "Roam",
-      uppercase: false,
-      "font-[650]": true,
-      "tracking-[-0.02em]": true,
-    },
-    sessions: {
-      ariaCurrent: "page",
-      classes: {
-        "text-accent": false,
-        "bg-surface-subtle": false,
-        underline: true,
-        "decoration-2": true,
-        "font-[650]": true,
-        "motion-safe:active:scale-[0.97]": true,
-        "active:scale-95": false,
-        "active:scale-97": false,
-        "active:scale-[0.97]": false,
-      },
-    },
-    projects: {
-      ariaCurrent: null,
-      classes: {
-        "text-accent": false,
-        "bg-surface-subtle": false,
-        underline: false,
-        "decoration-2": false,
-        "font-[650]": false,
-        "motion-safe:active:scale-[0.97]": true,
-        "active:scale-95": false,
-        "active:scale-97": false,
-        "active:scale-[0.97]": false,
-      },
-    },
-    device: {
-      ariaCurrent: null,
-      classes: {
-        "text-accent": false,
-        "bg-surface-subtle": false,
-        underline: false,
-        "decoration-2": false,
-        "font-[650]": false,
-        "motion-safe:active:scale-[0.97]": true,
-        "active:scale-95": false,
-        "active:scale-97": false,
-        "active:scale-[0.97]": false,
-      },
-    },
+    menuCount: 1,
+    sessions: false,
+    projects: false,
+    device: false,
+    sentenceOutsideDialog: true,
     skip: {
       text: "Skip to main content",
       "focus:bg-accent": false,
@@ -252,10 +251,31 @@ it("renders paired site chrome on the primary nav", async () => {
       "focus-visible:outline-2": true,
       "focus-visible:outline-offset-2": true,
     },
-    route: [
-      { current: "Projects", heading: "Projects" },
-      { current: "Device", heading: "Device" },
-      { current: "Sessions", heading: "Sessions" },
-    ],
   });
+
+  const menu = await openMenu();
+  fireEvent.click(within(menu).getByRole("button", { name: "Projects" }));
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Projects" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
+  expect(screen.getAllByRole("button", { name: "Menu" })).toHaveLength(1);
+
+  const fromProjects = await openMenu();
+  fireEvent.click(within(fromProjects).getByRole("button", { name: "Device" }));
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Device" }),
+  ).toBeVisible();
+  expect(screen.getByText("dev_shell_1")).toBeVisible();
+
+  const fromDevice = await openMenu();
+  fireEvent.click(
+    await within(fromDevice).findByRole("button", {
+      name: /claude-code · claude-sonnet/,
+    }),
+  );
+  expect(await screen.findByRole("textbox", { name: "Message" })).toBeVisible();
+  expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
+  expect(screen.getAllByRole("button", { name: "Menu" })).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "Press to speak" })).toBeVisible();
 });

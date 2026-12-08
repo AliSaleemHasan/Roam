@@ -684,7 +684,8 @@ describe("SessionsPanel mounted controls", () => {
     renderPanel(null, [ALPHA, BETA], [DIFF_SESSION]);
 
     expect(screen.queryByRole("button", { name: "Diff" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "beta" }));
+    const catalog = openSessionMenu();
+    fireEvent.click(within(catalog).getByRole("tab", { name: "beta" }));
     fireEvent.click(sessionRow("claude-code", "claude-sonnet"));
 
     const diffMenu = openSessionMenu();

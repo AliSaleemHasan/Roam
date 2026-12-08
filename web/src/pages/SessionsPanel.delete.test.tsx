@@ -299,10 +299,17 @@ describe("SessionsPanel delete session", () => {
     vi.restoreAllMocks();
   });
 
+  async function openCatalog(): Promise<HTMLElement> {
+    fireEvent.click(await screen.findByRole("button", { name: "Menu" }));
+    const dialog = await screen.findByRole("dialog", { name: "Sessions" });
+    expect(await within(dialog).findByRole("combobox", { name: "Project" })).toBeVisible();
+    return dialog;
+  }
+
   async function openSessionMenu(): Promise<HTMLElement> {
     render(<HomePage section="sessions" device={DEVICE} />);
-    expect(await screen.findByRole("combobox", { name: "Project" })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: OPEN_SESSION }));
+    const catalog = await openCatalog();
+    fireEvent.click(await within(catalog).findByRole("button", { name: OPEN_SESSION }));
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     return screen.getByRole("dialog", { name: "Sessions" });
   }
@@ -328,8 +335,8 @@ describe("SessionsPanel delete session", () => {
 
   it("sends DELETE for the open session and drops that row and the conversation while keeping the project row", async () => {
     const view = render(<HomePage section="sessions" device={DEVICE} />);
-    expect(await screen.findByRole("combobox", { name: "Project" })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: OPEN_SESSION }));
+    const catalog = await openCatalog();
+    fireEvent.click(await within(catalog).findByRole("button", { name: OPEN_SESSION }));
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     const menu = screen.getByRole("dialog", { name: "Sessions" });
     const confirm = openDeleteConfirm(menu);
@@ -342,13 +349,18 @@ describe("SessionsPanel delete session", () => {
       ]);
     });
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: OPEN_SESSION })).not.toBeInTheDocument();
+      expect(screen.queryByRole("list", { name: "Session stream" })).not.toBeInTheDocument();
     });
     expect(screen.queryByRole("heading", { level: 2, name: "claude-code · claude-sonnet" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Session stream" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Sessions" })).toBeVisible();
-    expect(screen.getByRole("button", { name: OTHER_SESSION })).toBeVisible();
-    expect(screen.getByRole("tab", { name: PROJECT.name })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    const after = screen.getByRole("dialog", { name: "Sessions" });
+    await waitFor(() => {
+      expect(within(after).queryByRole("button", { name: OPEN_SESSION })).not.toBeInTheDocument();
+    });
+    expect(within(after).getByRole("button", { name: OTHER_SESSION })).toBeVisible();
+    expect(within(after).getByRole("tab", { name: PROJECT.name })).toBeVisible();
+    fireEvent.click(within(after).getByRole("button", { name: "Close" }));
 
     view.rerender(<HomePage section="projects" device={DEVICE} />);
     const projectList = screen.getByRole("list", { name: "Projects" });

@@ -217,12 +217,18 @@ describe("SessionsPanel open session menu", () => {
     render(<HomePage section="sessions" device={DEVICE} />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Sessions" })).toBeVisible();
-    expect(await screen.findByRole("combobox", { name: "Project" })).toBeVisible();
-    expect(screen.getByRole("combobox", { name: "Agent" })).toBeVisible();
-    expect(screen.getByRole("combobox", { name: "Model" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Start session" })).toBeVisible();
+    expect(screen.queryByRole("combobox", { name: "Project" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /claude-code · claude-sonnet/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Menu" }));
+    const idle = await screen.findByRole("dialog", { name: "Sessions" });
+    expect(await within(idle).findByRole("combobox", { name: "Project" })).toBeVisible();
+    expect(within(idle).getByRole("combobox", { name: "Agent" })).toBeVisible();
+    expect(within(idle).getByRole("combobox", { name: "Model" })).toBeVisible();
+    expect(within(idle).getByRole("button", { name: "Start session" })).toBeVisible();
+
+    fireEvent.click(
+      await within(idle).findByRole("button", { name: /claude-code · claude-sonnet/ }),
+    );
 
     const sessionsButton = screen.getByRole("button", { name: "Menu" });
     expect(sessionsButton).toHaveAttribute("aria-expanded", "false");

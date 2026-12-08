@@ -219,21 +219,23 @@ function stubWorkspaceApi(options: WorkspaceApiStubOptions = {}): RecordedCalls 
 }
 
 async function startSessionViaForm(): Promise<void> {
-  const projectControl = await screen.findByLabelText(/project/i);
+  fireEvent.click(await screen.findByRole("button", { name: "Menu" }));
+  const dialog = await screen.findByRole("dialog", { name: "Sessions" });
+  const projectControl = await within(dialog).findByLabelText(/project/i);
   fireEvent.change(projectControl, { target: { value: "proj_1" } });
 
-  const agentControl = screen.getByLabelText(/agent|provider/i);
+  const agentControl = within(dialog).getByLabelText(/agent|provider/i);
   fireEvent.change(agentControl, { target: { value: "claude-code" } });
 
-  const modelControl = screen.getByLabelText(/model/i);
+  const modelControl = within(dialog).getByLabelText(/model/i);
   fireEvent.change(modelControl, { target: { value: "claude-sonnet-4-5" } });
 
-  const promptControl = screen.getByLabelText(/prompt/i);
+  const promptControl = within(dialog).getByLabelText(/prompt/i);
   fireEvent.change(promptControl, {
     target: { value: "Summarize the repo" },
   });
 
-  const startButton = screen.getByRole("button", {
+  const startButton = within(dialog).getByRole("button", {
     name: /start|create|launch|new session/i,
   });
   fireEvent.click(startButton);
