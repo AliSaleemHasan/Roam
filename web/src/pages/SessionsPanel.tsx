@@ -89,6 +89,32 @@ function sessionCanStop(status: SessionStatus): boolean {
 const stopFailure = "Could not stop this session.";
 const deleteFailure = "Could not delete this session.";
 
+// A missing updated_at is older than any timestamp. Equal timestamps use the greater id.
+function isNewerSession(candidate: SessionRecord, current: SessionRecord): boolean {
+  const candidateAt = candidate.updated_at;
+  const currentAt = current.updated_at;
+  if (candidateAt !== currentAt) {
+    if (candidateAt === undefined) {
+      return false;
+    }
+    if (currentAt === undefined) {
+      return true;
+    }
+    return candidateAt > currentAt;
+  }
+  return candidate.id > current.id;
+}
+
+function newestSession(sessions: readonly SessionRecord[]): SessionRecord | null {
+  let best: SessionRecord | null = null;
+  for (const session of sessions) {
+    if (best === null || isNewerSession(session, best)) {
+      best = session;
+    }
+  }
+  return best;
+}
+
 interface LiveSessionStatus {
   readonly status: SessionStatus;
   readonly base: string;
@@ -135,6 +161,9 @@ export function SessionsPanel({
   const [setupOpen, setSetupOpen] = useState(false);
   const [menuExpanded, setMenuExpanded] = useState(false);
   const [catalogProjectId, setCatalogProjectId] = useState<string | null>(null);
+  const [resumedVisit, setResumedVisit] = useState(false);
+  const [stayOnList, setStayOnList] = useState(false);
+  const [startOpen, setStartOpen] = useState(false);
   const [diffOpen, setDiffOpen] = useState(false);
   const { prompts, checkpointSummary, loadError, retry, noteEvent, dismiss } =
     useActiveSession(activeSessionId);
@@ -168,6 +197,23 @@ export function SessionsPanel({
       ? null
       : (listed.sessions.find((session) => session.id === activeSessionId) ??
         null);
+
+  if (
+    surface === "page" &&
+    !loading &&
+    error === null &&
+    !stayOnList &&
+    !resumedVisit
+  ) {
+    const newest = newestSession(listed.sessions);
+    if (newest !== null) {
+      setResumedVisit(true);
+      if (activeSessionId === null) {
+        setCatalogProjectId(newest.project_id);
+        setActiveSessionId(newest.id);
+      }
+    }
+  }
 
   useEffect(() => {
     setDiffOpen(false);
@@ -253,12 +299,20 @@ export function SessionsPanel({
     if (sessionId !== activeSessionId) {
       setEvents([]);
     }
+    const opened = sessionsRef.current.find((session) => session.id === sessionId);
+    if (opened !== undefined) {
+      setCatalogProjectId(opened.project_id);
+    }
     setActiveSessionId(sessionId);
+    setStartOpen(false);
     onOpenSessions?.();
   }
 
   function leaveForSection(section: SessionsMenuSection): void {
     setActiveSessionId(null);
+    if (section === "sessions") {
+      setStayOnList(true);
+    }
     onSelectSection?.(section);
   }
 
@@ -335,6 +389,14 @@ export function SessionsPanel({
   const showDiff = activeProject?.vcs_type === "git";
   const showStop =
     activeSession !== null && sessionCanStop(displayedStatus(activeSession));
+  const openCatalogProjectId =
+    catalogProjectId ?? activeSession?.project_id ?? null;
+  const showPageCatalog =
+    surface === "page" &&
+    !showConversation &&
+    !loading &&
+    error === null &&
+    (stayOnList || resumedVisit || listed.sessions.length === 0);
 
   function sessionCatalog(close: (() => void) | null): ReactElement {
     menuCloseRef.current = close;
@@ -386,7 +448,7 @@ export function SessionsPanel({
               sessions={sessionThreads}
               activeSessionId={activeSessionId}
               projectSelection={{
-                id: catalogProjectId,
+                id: openCatalogProjectId,
                 onSelect: setCatalogProjectId,
               }}
               onSelectSession={(sessionId) => {
@@ -535,11 +597,43 @@ export function SessionsPanel({
         </div>
       )}
 
-      {showConversation || surface === "menu" ? null : (
-        <p className="text-base text-fg">
-          Open the menu to start or continue a session.
-        </p>
-      )}
+      {showPageCatalog ? (
+        <div className="space-y-6">
+          {listed.sessions.length === 0 && projects.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setStartOpen(true);
+              }}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+            >
+              New session
+            </button>
+          ) : null}
+          {startOpen &&
+          !menuExpanded &&
+          listed.sessions.length === 0 &&
+          projects.length > 0 ? (
+            <NewSessionForm
+              projects={projects}
+              capabilities={capabilities}
+              onStartSession={handleStartSession}
+            />
+          ) : null}
+          <SessionList
+            projects={projectOptions}
+            sessions={sessionThreads}
+            activeSessionId={activeSessionId}
+            projectSelection={{
+              id: openCatalogProjectId,
+              onSelect: setCatalogProjectId,
+            }}
+            onSelectSession={(sessionId) => {
+              showSession(sessionId);
+            }}
+          />
+        </div>
+      ) : null}
 
       {showConversation ? (
         <div className="flex min-h-0 flex-1 flex-col gap-4">
