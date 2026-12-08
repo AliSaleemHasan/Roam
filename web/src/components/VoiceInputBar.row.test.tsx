@@ -89,30 +89,36 @@ function rowFacts(
   speak: HTMLElement,
   prompt: HTMLElement,
   send: HTMLElement,
-): { sharedParent: boolean; flexRow: boolean; order: readonly string[] } {
-  const parent = speak.parentElement;
-  const shared =
-    parent !== null &&
-    prompt.parentElement === parent &&
-    send.parentElement === parent;
-  const names = new Map<Element, string>([
+): { flexRow: boolean; order: readonly string[] } {
+  const names = new Map<HTMLElement, string>([
     [speak, "Press to speak"],
     [prompt, "Message"],
     [send, "Send"],
   ]);
-  const order =
-    shared && parent !== null
-      ? Array.from(parent.children).flatMap((child) => {
-          const name = names.get(child);
-          return name === undefined ? [] : [name];
-        })
-      : [];
+  const order = [speak, prompt, send]
+    .slice()
+    .sort((left, right) => {
+      if (left === right) {
+        return 0;
+      }
+      const position = left.compareDocumentPosition(right);
+      if ((position & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) {
+        return -1;
+      }
+      if ((position & Node.DOCUMENT_POSITION_PRECEDING) !== 0) {
+        return 1;
+      }
+      return 0;
+    })
+    .map((element) => names.get(element) ?? "");
+  const row = send.parentElement;
   const flexRow =
-    shared &&
-    parent !== null &&
-    (hasToken(parent, "flex") || hasToken(parent, "inline-flex")) &&
-    !hasToken(parent, "flex-col");
-  return { sharedParent: shared, flexRow, order };
+    row !== null &&
+    row.contains(speak) &&
+    row.contains(prompt) &&
+    (hasToken(row, "flex") || hasToken(row, "inline-flex")) &&
+    !hasToken(row, "flex-col");
+  return { flexRow, order };
 }
 
 function setNativeValue(element: HTMLTextAreaElement, value: string): void {
@@ -205,7 +211,6 @@ describe("VoiceInputBar row", () => {
         "text-danger": false,
       },
       inOneForm: true,
-      sharedParent: true,
       flexRow: true,
       order: ["Press to speak", "Message", "Send"],
     });
