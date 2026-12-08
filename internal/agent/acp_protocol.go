@@ -60,8 +60,16 @@ type clientInfo struct {
 type initializeResult struct {
 	ProtocolVersion   int `json:"protocolVersion"`
 	AgentCapabilities struct {
-		LoadSession bool `json:"loadSession"`
+		LoadSession         bool `json:"loadSession"`
+		SessionCapabilities struct {
+			Resume json.RawMessage `json:"resume"`
+		} `json:"sessionCapabilities"`
 	} `json:"agentCapabilities"`
+}
+
+func (r initializeResult) sessionResumeAdvertised() bool {
+	raw := bytes.TrimSpace(r.AgentCapabilities.SessionCapabilities.Resume)
+	return len(raw) > 0 && raw[0] == '{'
 }
 
 type sessionNewParams struct {
@@ -108,11 +116,8 @@ type sessionPromptParams struct {
 type sessionUpdateParams struct {
 	SessionID string `json:"sessionId"`
 	Update    struct {
-		SessionUpdate string `json:"sessionUpdate"`
-		Content       *struct {
-			Type string `json:"type"`
-			Text string `json:"text"`
-		} `json:"content,omitempty"`
+		SessionUpdate string         `json:"sessionUpdate"`
+		Content       *promptContent `json:"content,omitempty"`
 	} `json:"update"`
 }
 

@@ -343,7 +343,7 @@ func (h *apiHandlers) postSessionResume(w http.ResponseWriter, r *http.Request) 
 	}
 	sess, err := h.deps.Engine.Resume(r.Context(), id, req.OverridePrompt)
 	if err != nil {
-		writeAPIError(w, r, err)
+		writeResumeError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusAccepted, struct {
@@ -353,6 +353,16 @@ func (h *apiHandlers) postSessionResume(w http.ResponseWriter, r *http.Request) 
 		Session:                 sessionToJSON(sess),
 		ResumedFromCheckpointID: checkpointID,
 	})
+}
+
+func writeResumeError(w http.ResponseWriter, r *http.Request, err error) {
+	var agentErr *agent.AgentError
+	if errors.As(err, &agentErr) && agentErr != nil && agentErr.Kind == agent.ErrorProcessCrash {
+		status, code := classifyAPIError(err)
+		WriteProblem(w, status, code, http.StatusText(status), err.Error()+" Check that the agent is installed.", requestIDFromRequest(r))
+		return
+	}
+	writeAPIError(w, r, err)
 }
 
 func (h *apiHandlers) postSessionHandoff(w http.ResponseWriter, r *http.Request) {

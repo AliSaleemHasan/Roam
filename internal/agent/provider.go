@@ -14,8 +14,10 @@ const (
 	ErrorRateLimited  ErrorKind = "RATE_LIMITED_429"
 	ErrorAuth         ErrorKind = "AUTH_ERROR"
 	ErrorNetwork      ErrorKind = "NETWORK_ERROR"
-	ErrorProcessCrash ErrorKind = "PROCESS_CRASH"
-	ErrorUserStopped  ErrorKind = "USER_STOPPED"
+	ErrorProcessCrash          ErrorKind = "PROCESS_CRASH"
+	ErrorUserStopped           ErrorKind = "USER_STOPPED"
+	ErrorCapabilityUnsupported ErrorKind = "CAPABILITY_UNSUPPORTED"
+	ErrorSessionGone           ErrorKind = "SESSION_GONE"
 )
 
 // AgentError is a typed domain error carrying a normalized ErrorKind.

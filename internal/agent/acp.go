@@ -123,19 +123,30 @@ func (a *ACPAdapter) Resume(ctx context.Context, req ResumeRequest) (*SessionHan
 		_ = sess.stop(ctx)
 		return nil, err
 	}
-	if !initRes.AgentCapabilities.LoadSession {
-		_ = sess.stop(ctx)
-		return nil, &AgentError{Kind: ErrorProtocol, Message: "agent does not support session/load"}
-	}
 
-	err = sess.callRPC(ctx, "session/load", sessionLoadParams{
-		SessionID:  req.NativeSessionID,
-		Cwd:        req.WorkDir,
-		MCPServers: mergeMCPServers(a.cfg.MCPServers, req.MCPServers),
-	}, nil)
+	mcpServers := mergeMCPServers(a.cfg.MCPServers, req.MCPServers)
+	switch {
+	case initRes.sessionResumeAdvertised():
+		err = sess.callRPC(ctx, "session/resume", sessionLoadParams{
+			SessionID:  req.NativeSessionID,
+			Cwd:        req.WorkDir,
+			MCPServers: mcpServers,
+		}, nil)
+	case initRes.AgentCapabilities.LoadSession:
+		sess.setSuppressUpdates(true)
+		err = sess.callRPC(ctx, "session/load", sessionLoadParams{
+			SessionID:  req.NativeSessionID,
+			Cwd:        req.WorkDir,
+			MCPServers: mcpServers,
+		}, nil)
+		sess.setSuppressUpdates(false)
+	default:
+		_ = sess.stop(ctx)
+		return nil, &AgentError{Kind: ErrorCapabilityUnsupported, Message: "agent does not support session resume"}
+	}
 	if err != nil {
 		_ = sess.stop(ctx)
-		return nil, err
+		return nil, &AgentError{Kind: ErrorSessionGone, Message: "native session is gone", Err: err}
 	}
 
 	sess.setNativeSessionID(req.NativeSessionID)
@@ -275,6 +286,7 @@ type acpSession struct {
 	pendingPerms    map[string]pendingPermission
 	closed          bool
 	stopping        bool
+	suppressUpdates bool
 	termErr         error
 
 	stopOnce sync.Once
@@ -298,6 +310,19 @@ func (s *acpSession) getNativeSessionID() string {
 	id := s.nativeSessionID
 	s.mu.Unlock()
 	return id
+}
+
+func (s *acpSession) setSuppressUpdates(suppress bool) {
+	s.mu.Lock()
+	s.suppressUpdates = suppress
+	s.mu.Unlock()
+}
+
+func (s *acpSession) updatesSuppressed() bool {
+	s.mu.Lock()
+	suppress := s.suppressUpdates
+	s.mu.Unlock()
+	return suppress
 }
 
 func (s *acpSession) initialize(ctx context.Context) (initializeResult, error) {
@@ -497,7 +522,7 @@ func (s *acpSession) handleResponse(env *rpcEnvelope) {
 }
 
 func (s *acpSession) handleNotification(env *rpcEnvelope) {
-	if env.Method != "session/update" {
+	if env.Method != "session/update" || s.updatesSuppressed() {
 		return
 	}
 	var params sessionUpdateParams
