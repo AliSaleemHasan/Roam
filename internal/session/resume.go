@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/AliSaleemHasan/roam/internal/agent"
@@ -37,6 +38,13 @@ func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt st
 	if err != nil {
 		return store.Session{}, err
 	}
+	if !live {
+		ms, err = e.attachStoredSession(ctx, sess)
+		if err != nil {
+			return store.Session{}, err
+		}
+	}
+
 	ms.mu.Lock()
 	provider := ms.provider
 	handleNative := ""
@@ -45,7 +53,7 @@ func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt st
 	}
 	state := ms.state
 	ms.mu.Unlock()
-	if !live || provider == nil || state != agent.StatePausedResumable {
+	if provider == nil || state != agent.StatePausedResumable {
 		return store.Session{}, ErrInvalidTransition
 	}
 
@@ -147,6 +155,31 @@ func (e *SessionEngine) Resume(ctx context.Context, sessionID, overridePrompt st
 
 	go e.runSession(ms)
 	return e.Get(ctx, sessionID)
+}
+
+func (e *SessionEngine) attachStoredSession(ctx context.Context, sess store.Session) (*managedSession, error) {
+	proj, err := e.cfg.Store.GetProject(ctx, sess.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	provider, ok := e.providerFor(sess.AgentID)
+	if !ok || provider == nil {
+		return nil, fmt.Errorf("%w: %s", ErrProviderNotFound, sess.AgentID)
+	}
+	workDir := strings.TrimSpace(sess.WorktreePath)
+	if workDir == "" {
+		workDir = proj.Path
+	}
+	return &managedSession{
+		id:           sess.ID,
+		projectPath:  proj.Path,
+		workDir:      workDir,
+		useWorktree:  strings.TrimSpace(sess.WorktreePath) != "",
+		provider:     provider,
+		state:        agent.StatePausedResumable,
+		subs:         make(map[uint64]chan LiveEvent),
+		providerStop: make(chan error, 1),
+	}, nil
 }
 
 func (e *SessionEngine) abortResume(ms *managedSession, sessionID string) (store.Session, error) {
