@@ -71,7 +71,11 @@ it("stays open when the menu surface is clicked and closes from Close", () => {
   render(<SessionsMenu>{() => null}</SessionsMenu>);
 
   fireEvent.click(screen.getByRole("button", { name: "Menu" }));
-  const dialog = screen.getByRole("dialog", { name: "Sessions" });
+  const found = screen.getByRole("dialog", { name: "Sessions" });
+  if (!(found instanceof HTMLDialogElement)) {
+    throw new Error("Sessions is not a dialog element");
+  }
+  const dialog: HTMLDialogElement = found;
 
   fireEvent.click(dialog);
   expect({
