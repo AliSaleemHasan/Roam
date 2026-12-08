@@ -1230,6 +1230,13 @@ async function ensureStartForm(browser) {
     );
     if (pageProject) return "page";
     if (document.querySelector('dialog[open][aria-label="Sessions"]')) return "dialog";
+    const newSession = Array.from(document.querySelectorAll("button")).find(
+      (node) => node.textContent?.trim() === "New session" && !node.closest("dialog"),
+    );
+    if (newSession) {
+      newSession.click();
+      return "page";
+    }
     const button = Array.from(document.querySelectorAll("button")).find(
       (node) => {
         const namedMenu = node.getAttribute("aria-label") === "Menu" || node.textContent?.trim() === "Sessions";
