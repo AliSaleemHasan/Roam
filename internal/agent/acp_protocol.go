@@ -103,12 +103,6 @@ type sessionLoadParams struct {
 	MCPServers []MCPServerConfig `json:"mcpServers"`
 }
 
-type sessionResumeParams struct {
-	SessionID  string            `json:"sessionId"`
-	Cwd        string            `json:"cwd"`
-	MCPServers []MCPServerConfig `json:"mcpServers"`
-}
-
 type promptContent struct {
 	Type string `json:"type"`
 	Text string `json:"text"`
@@ -122,11 +116,8 @@ type sessionPromptParams struct {
 type sessionUpdateParams struct {
 	SessionID string `json:"sessionId"`
 	Update    struct {
-		SessionUpdate string `json:"sessionUpdate"`
-		Content       *struct {
-			Type string `json:"type"`
-			Text string `json:"text"`
-		} `json:"content,omitempty"`
+		SessionUpdate string         `json:"sessionUpdate"`
+		Content       *promptContent `json:"content,omitempty"`
 	} `json:"update"`
 }
 

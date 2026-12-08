@@ -127,7 +127,7 @@ func (a *ACPAdapter) Resume(ctx context.Context, req ResumeRequest) (*SessionHan
 	mcpServers := mergeMCPServers(a.cfg.MCPServers, req.MCPServers)
 	switch {
 	case initRes.sessionResumeAdvertised():
-		err = sess.callRPC(ctx, "session/resume", sessionResumeParams{
+		err = sess.callRPC(ctx, "session/resume", sessionLoadParams{
 			SessionID:  req.NativeSessionID,
 			Cwd:        req.WorkDir,
 			MCPServers: mcpServers,
