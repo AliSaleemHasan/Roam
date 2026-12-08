@@ -1189,12 +1189,22 @@ async function clickAllows(browser) {
 }
 
 async function activeSessionLine(browser) {
-  return browser.evalJS(`(() => {
-    const line = document.querySelector('p[aria-live="polite"]')?.textContent?.trim() ?? "";
-    const parts = line.split(" · ");
-    if (parts.length < 2 || !parts[0]) return null;
-    return { id: parts[0], status: parts.slice(1).join(" · "), line };
-  })()`);
+  const urls = [...browser.wsUrls.values()];
+  for (let index = urls.length - 1; index >= 0; index -= 1) {
+    const raw = urls[index];
+    if (typeof raw !== "string" || raw.length === 0) {
+      continue;
+    }
+    try {
+      const id = new URL(raw).searchParams.get("session_id");
+      if (id) {
+        return { id, status: "", line: id };
+      }
+    } catch {
+      // A socket URL that is not absolute does not name a session.
+    }
+  }
+  return null;
 }
 
 async function ensureStartForm(browser) {
@@ -1296,7 +1306,7 @@ async function runLiveMvpScenario(browser, evidenceDir, daemon) {
   while (Date.now() < grokReadyDeadline) {
     grokTerminal = await readTerminal(browser);
     const headingIsGrok = await browser.evalJS(
-      `Array.from(document.querySelectorAll("h2")).some((node) => (node.textContent ?? "").includes("grok"))`,
+      `Array.from(document.querySelectorAll("button")).some((node) => node.getAttribute("aria-current") === "true" && (node.textContent ?? "").toLowerCase().includes("grok"))`,
     );
     const payload = visibleTerminalText(roamWsPayload(browser, grokFramesBefore));
     const screen = visibleTerminalText(grokTerminal?.text ?? "");
@@ -1378,8 +1388,8 @@ async function runLiveMvpScenario(browser, evidenceDir, daemon) {
     `expected agy session 201, got ${agyCreate.status}; alerts=${JSON.stringify(await pageAlerts(browser))} logs=${JSON.stringify(daemon.logs())}`,
   );
   await browser.waitFor(
-    `Array.from(document.querySelectorAll("h2")).some((node) => (node.textContent ?? "").includes("agy"))`,
-    "active agy session heading",
+    `Array.from(document.querySelectorAll("button")).some((node) => node.getAttribute("aria-current") === "true" && (node.textContent ?? "").includes("agy")) && Boolean(document.querySelector('[aria-label="Press to speak"]'))`,
+    "active agy session",
     15_000,
   );
 
