@@ -11,7 +11,12 @@ import (
 	"github.com/AliSaleemHasan/roam/internal/store"
 )
 
-const permissionPromptPending = "pending"
+const (
+	permissionPromptPending = "pending"
+	permissionPromptExpired = "expired"
+)
+
+var ErrPermissionExpired = errors.New("This permission expired. Send a message to continue.")
 
 // HandlePermissionRequest stores req on permission_prompts and moves the
 // session to waiting_permission. ToolName is req.Title, status is pending,
@@ -70,6 +75,7 @@ func (e *SessionEngine) permissionRowExists(ctx context.Context, sessionID, perm
 }
 
 // ResolvePermission delivers decision to the waiting agent once.
+// A pending prompt whose stored session is not held by this process is marked expired.
 // A second call for the same perm_id keeps the first decision and does not reply again.
 func (e *SessionEngine) ResolvePermission(ctx context.Context, sessionID, permID string, decision agent.PermissionDecision) (err error) {
 	if ctx == nil {
@@ -122,8 +128,12 @@ func (e *SessionEngine) ResolvePermission(ctx context.Context, sessionID, permID
 		return errEngineClosed
 	}
 	if !live {
-		return ErrSessionNotFound
+		return e.expireDetachedPermission(ctx, sessionID, permID)
 	}
+	return e.respondLivePermission(ctx, ms, sessionID, permID, decision)
+}
+
+func (e *SessionEngine) respondLivePermission(ctx context.Context, ms *managedSession, sessionID, permID string, decision agent.PermissionDecision) error {
 	provider := ms.getProvider()
 	if provider == nil {
 		return ErrSessionNotFound
@@ -131,14 +141,14 @@ func (e *SessionEngine) ResolvePermission(ctx context.Context, sessionID, permID
 
 	persistCtx := context.WithoutCancel(ctx)
 	if sent, ok := e.sentPerm(permID); ok {
-		err = e.cfg.Store.ResolvePermissionPrompt(persistCtx, permID, string(sent))
+		err := e.cfg.Store.ResolvePermissionPrompt(persistCtx, permID, string(sent))
 		if err == nil {
 			e.clearSentPerm(permID)
 		}
 		return err
 	}
 
-	if err = provider.RespondPermission(ctx, sessionID, agent.PermissionReply{
+	if err := provider.RespondPermission(ctx, sessionID, agent.PermissionReply{
 		PermissionID: permID,
 		Decision:     decision,
 	}); err != nil {
@@ -146,11 +156,25 @@ func (e *SessionEngine) ResolvePermission(ctx context.Context, sessionID, permID
 	}
 	e.markSentPerm(permID, decision)
 
-	err = e.cfg.Store.ResolvePermissionPrompt(persistCtx, permID, string(decision))
+	err := e.cfg.Store.ResolvePermissionPrompt(persistCtx, permID, string(decision))
 	if err == nil {
 		e.clearSentPerm(permID)
 	}
 	return err
+}
+
+func (e *SessionEngine) expireDetachedPermission(ctx context.Context, sessionID, permID string) error {
+	_, err := e.cfg.Store.GetSession(ctx, sessionID)
+	if errors.Is(err, store.ErrNotFound) {
+		return ErrSessionNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if err := e.cfg.Store.ResolvePermissionPrompt(ctx, permID, permissionPromptExpired); err != nil {
+		return err
+	}
+	return ErrPermissionExpired
 }
 
 type permResolve struct {
