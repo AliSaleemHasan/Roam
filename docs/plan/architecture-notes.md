@@ -114,3 +114,12 @@
 - Keyboard focus keeps a visible ring. The composer is not auto-focused. The dialog contains its scroll.
 - No API change. Do not merge to `main`. Land on `merge/progress-till-now`.
 - The review checklist is the vendored Vercel guidelines at `.agents/skills/web-design-guidelines/`. The snapshot hash matches `d246b026f4f29b5823a9cc857f9edf3d2507002e055e32040cadeaf3b38e0234`.
+
+## Full-page menu and a visible composer
+
+- The quiet-screen plan is kept at `docs/plan/plan-quiet-screen.md`.
+- The sessions menu fills the viewport on every width. Close and Escape dismiss it. A tap on the menu surface does not.
+- The first Sessions page opens the newest session from `GET /api/v1/sessions` (`updated_at` descending) and that session's project. An empty list is the page: the session list and a New session button. Choosing Sessions shows that list and does not reopen the newest session by itself.
+- The message field uses the existing surface and a hairline so it separates from the page. The microphone stays a small icon named Press to speak. Send stays ink. The transcript stays unframed.
+- The system keyboard stays down until the person taps the field. When it is open, the field stays above it. There is no custom keyboard.
+- No API change. Do not merge to `main`. Land on `merge/progress-till-now`.
