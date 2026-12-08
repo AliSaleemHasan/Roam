@@ -259,19 +259,20 @@ afterEach(() => {
   window.history.pushState({}, "", "/");
 });
 
-it("shows a paired sessions page as the menu and one sentence", async () => {
+it("opens the paired session and keeps the menu chrome", async () => {
   await renderPairedSessions();
+  expect(await screen.findByRole("textbox", { name: "Message" })).toBeVisible();
 
   expect({
     ...pageChrome(),
     sentence: sentenceOnPage(),
     promptOutsideDialog: promptOutsideSessionsDialog(),
-    sessionRowOutsideDialog: controlOutsideDialog("button", SESSION_ROW),
+    sessionListOnPage: screen.queryByRole("list", { name: "Sessions" }) !== null,
   }).toEqual({
     ...MENU_PAGE,
-    sentence: true,
+    sentence: false,
     promptOutsideDialog: false,
-    sessionRowOutsideDialog: false,
+    sessionListOnPage: false,
   });
 });
 

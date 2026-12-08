@@ -21,6 +21,7 @@ const CLAUDE: SessionRecord = {
   agent_id: "claude-code",
   model_id: "claude-sonnet",
   status: "running",
+  updated_at: 1_800_000_000,
 };
 
 const CODEX: SessionRecord = {
@@ -29,6 +30,7 @@ const CODEX: SessionRecord = {
   agent_id: "codex-cli",
   model_id: "gpt-5",
   status: "running",
+  updated_at: 1_700_000_000,
 };
 
 class FakeWebSocket extends EventTarget {
@@ -213,40 +215,26 @@ describe("SessionsPanel open session menu", () => {
     vi.restoreAllMocks();
   });
 
-  it("keeps the idle Sessions heading and moves an open session into the Sessions dialog", async () => {
+  it("opens the newest session and keeps its list inside the Sessions dialog", async () => {
     render(<HomePage section="sessions" device={DEVICE} />);
 
-    expect(screen.getByRole("heading", { level: 1, name: "Sessions" })).toBeVisible();
-    expect(screen.queryByRole("combobox", { name: "Project" })).not.toBeInTheDocument();
-
-    fireEvent.click(await screen.findByRole("button", { name: "Menu" }));
-    const idle = await screen.findByRole("dialog", { name: "Sessions" });
-    expect(await within(idle).findByRole("combobox", { name: "Project" })).toBeVisible();
-    expect(within(idle).getByRole("combobox", { name: "Agent" })).toBeVisible();
-    expect(within(idle).getByRole("combobox", { name: "Model" })).toBeVisible();
-    expect(within(idle).getByRole("button", { name: "Start session" })).toBeVisible();
-
-    fireEvent.click(
-      await within(idle).findByRole("button", { name: /claude-code · claude-sonnet/ }),
-    );
-
-    const sessionsButton = screen.getByRole("button", { name: "Menu" });
-    expect(sessionsButton).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("heading", { level: 1, name: "Sessions" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("textbox", { name: "Message" })).toBeVisible();
     expect(screen.queryByRole("list", { name: "Sessions" })).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Project" })).not.toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Message" })).toBeVisible();
     expect(
       screen.queryByRole("heading", { level: 2, name: /claude-code/ }),
     ).not.toBeInTheDocument();
 
+    const sessionsButton = screen.getByRole("button", { name: "Menu" });
     sessionsButton.focus();
     fireEvent.click(sessionsButton);
     expect(sessionsButton).toHaveAttribute("aria-expanded", "true");
     const dialog = screen.getByRole("dialog", { name: "Sessions" });
     expect(dialog.tagName).toBe("DIALOG");
     expect(within(dialog).getByRole("list", { name: "Sessions" })).toBeVisible();
-    expect(within(dialog).getByRole("button", { name: /claude-code · claude-sonnet/ })).toBeVisible();
+    expect(
+      within(dialog).getByRole("button", { name: /claude-code · claude-sonnet/ }),
+    ).toHaveAttribute("aria-current", "true");
     expect(within(dialog).getByRole("button", { name: /codex-cli · gpt-5/ })).toBeVisible();
     expect(within(dialog).getByRole("combobox", { name: "Project" })).toBeVisible();
     expect(within(dialog).getByRole("combobox", { name: "Agent" })).toBeVisible();
