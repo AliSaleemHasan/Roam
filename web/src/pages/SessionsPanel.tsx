@@ -562,7 +562,7 @@ export function SessionsPanel({
             />
           ) : null}
 
-          <div className="min-h-0 flex-1 border border-border">
+          <div className="min-h-0 flex-1">
             <SessionStream
               key={activeSession.id}
               events={events}
