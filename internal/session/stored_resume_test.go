@@ -17,6 +17,7 @@ import (
 
 const (
 	storedBriefPrefix = "STORED_CHECKPOINT_BRIEF_PREFIX"
+	storedBriefMarker = "STORED_CHECKPOINT_BRIEF_MARKER"
 	storedBriefTail   = "STORED_CHECKPOINT_BRIEF_TAIL"
 	storedBriefLimit  = 16 * 1024
 )
@@ -221,7 +222,7 @@ func assertFreshStartFromTypedResumeError(t *testing.T, live bool, resumeErr *ag
 	st, project := openStoredResumeStore(t)
 	provider := newStoredResumeDouble()
 	eng := newStoredResumeEngine(t, st, map[string]agent.AgentProvider{"agy": provider})
-	summary, prefix, tail := longCheckpointBrief()
+	summary, marker, tail := longCheckpointBrief()
 	const override = "continue-stored-session"
 	var sessionID, nativeID string
 	if live {
@@ -265,8 +266,11 @@ func assertFreshStartFromTypedResumeError(t *testing.T, live bool, resumeErr *ag
 		t.Fatalf("StartSession calls = %d, want 1; Resume err = %v", len(starts), err)
 	}
 	prompt := starts[0].InitialPrompt
-	if !strings.Contains(prompt, prefix) {
-		t.Fatalf("StartSession prompt missing checkpoint brief %q\nprompt:\n%s", prefix, prompt)
+	if !strings.Contains(prompt, storedBriefPrefix) {
+		t.Fatalf("StartSession prompt missing checkpoint brief %q\nprompt:\n%s", storedBriefPrefix, prompt)
+	}
+	if !strings.Contains(prompt, marker) {
+		t.Fatalf("StartSession prompt missing checkpoint brief marker %q inside the 16KiB bound\nprompt:\n%s", marker, prompt)
 	}
 	if strings.Contains(prompt, tail) {
 		t.Fatalf("StartSession prompt contains the checkpoint brief past the 16KiB bound")
@@ -391,11 +395,13 @@ func createPausedLiveSession(t *testing.T, eng *SessionEngine, project string) s
 	return got
 }
 
-func longCheckpointBrief() (summary, prefix, tail string) {
-	prefix = storedBriefPrefix
+func longCheckpointBrief() (summary, marker, tail string) {
+	marker = storedBriefMarker
 	tail = storedBriefTail
-	summary = prefix + strings.Repeat("x", 20*1024) + tail
-	return summary, prefix, tail
+	// Marker occupies the last bytes inside the 16KiB handoff bound. Tail starts past that bound.
+	pad := storedBriefLimit - len(storedBriefPrefix) - len(marker)
+	summary = storedBriefPrefix + strings.Repeat("x", pad) + marker + strings.Repeat("x", 4*1024) + tail
+	return summary, marker, tail
 }
 
 type storedResumeCall struct {

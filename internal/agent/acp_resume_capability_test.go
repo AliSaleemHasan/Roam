@@ -236,6 +236,15 @@ func countMethod(methods []string, method string) int {
 	return n
 }
 
+func methodsAfter(methods []string, method string) []string {
+	for i, got := range methods {
+		if got == method {
+			return methods[i+1:]
+		}
+	}
+	return nil
+}
+
 func TestACPResumeUsesSessionResumeWhenInitializeAdvertisesIt(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -323,8 +332,18 @@ func TestACPResumeReturnsSessionGoneWhenLoadOrResumeRPCFails(t *testing.T) {
 				}
 				t.Fatalf("Kind = %q, want %q; err = %v; methods %v", got, agent.ErrorKind("SESSION_GONE"), err, methods)
 			}
-			if countMethod(methods, "session/new") != 0 {
-				t.Fatalf("session/new was called: %v", methods)
+			after := methodsAfter(methods, "initialize")
+			switch mode {
+			case "resume-gone":
+				if countMethod(methods, "session/resume") != 1 || countMethod(after, "session/resume") != 1 || countMethod(methods, "session/load") != 0 || countMethod(methods, "session/new") != 0 {
+					t.Fatalf("methods = %v, want one session/resume after initialize and no session/load or session/new", methods)
+				}
+			case "load-gone":
+				if countMethod(methods, "session/load") != 1 || countMethod(after, "session/load") != 1 || countMethod(methods, "session/resume") != 0 || countMethod(methods, "session/new") != 0 {
+					t.Fatalf("methods = %v, want one session/load after initialize and no session/resume or session/new", methods)
+				}
+			default:
+				t.Fatalf("unknown mode %q", mode)
 			}
 		})
 	}
