@@ -11,7 +11,12 @@ import (
 	"github.com/AliSaleemHasan/roam/internal/store"
 )
 
-const permissionPromptPending = "pending"
+const (
+	permissionPromptPending = "pending"
+	permissionPromptExpired = "expired"
+)
+
+var ErrPermissionExpired = errors.New("This permission expired. Send a message to continue.")
 
 // HandlePermissionRequest stores req on permission_prompts and moves the
 // session to waiting_permission. ToolName is req.Title, status is pending,
@@ -70,6 +75,7 @@ func (e *SessionEngine) permissionRowExists(ctx context.Context, sessionID, perm
 }
 
 // ResolvePermission delivers decision to the waiting agent once.
+// A pending prompt whose stored session is not held by this process is marked expired.
 // A second call for the same perm_id keeps the first decision and does not reply again.
 func (e *SessionEngine) ResolvePermission(ctx context.Context, sessionID, permID string, decision agent.PermissionDecision) (err error) {
 	if ctx == nil {
@@ -122,7 +128,7 @@ func (e *SessionEngine) ResolvePermission(ctx context.Context, sessionID, permID
 		return errEngineClosed
 	}
 	if !live {
-		return ErrSessionNotFound
+		return e.expireDetachedPermission(ctx, sessionID, permID)
 	}
 	provider := ms.getProvider()
 	if provider == nil {
@@ -151,6 +157,20 @@ func (e *SessionEngine) ResolvePermission(ctx context.Context, sessionID, permID
 		e.clearSentPerm(permID)
 	}
 	return err
+}
+
+func (e *SessionEngine) expireDetachedPermission(ctx context.Context, sessionID, permID string) error {
+	_, err := e.cfg.Store.GetSession(ctx, sessionID)
+	if errors.Is(err, store.ErrNotFound) {
+		return ErrSessionNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if err := e.cfg.Store.ResolvePermissionPrompt(ctx, permID, permissionPromptExpired); err != nil {
+		return err
+	}
+	return ErrPermissionExpired
 }
 
 type permResolve struct {
