@@ -729,6 +729,9 @@ async function verifySessionsScenario(
     15_000,
   );
 
+  // The start form mounts only while the Sessions menu is open.
+  await ensureStartForm(browser);
+
   const readSelectsExpr = `(() => {
     const findSelectByLabel = (text) => {
       const label = Array.from(document.querySelectorAll("label")).find(
@@ -2008,6 +2011,7 @@ async function runWebScenarios(browser, evidenceDir, scratchDir) {
 
     // 7. Start a real session on the plain non-git project ("plain-notes")
     browser.resetTrackers();
+    await ensureStartForm(browser);
     await browser.evalJS(`(() => {
       const label = Array.from(document.querySelectorAll("label")).find(
         (l) => l.textContent?.trim() === "Project",
