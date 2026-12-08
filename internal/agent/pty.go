@@ -184,7 +184,7 @@ func (a *PTYAdapter) Resize(ctx context.Context, sessionID string, rows, cols ui
 }
 
 func (a *PTYAdapter) Resume(ctx context.Context, req ResumeRequest) (*SessionHandle, error) {
-	return nil, &AgentError{Kind: ErrorProtocol, Message: "PTY adapter does not support session resume"}
+	return nil, &AgentError{Kind: ErrorCapabilityUnsupported, Message: "PTY adapter does not support session resume"}
 }
 
 func (a *PTYAdapter) RespondPermission(ctx context.Context, sessionID string, reply PermissionReply) error {

@@ -60,8 +60,16 @@ type clientInfo struct {
 type initializeResult struct {
 	ProtocolVersion   int `json:"protocolVersion"`
 	AgentCapabilities struct {
-		LoadSession bool `json:"loadSession"`
+		LoadSession         bool `json:"loadSession"`
+		SessionCapabilities struct {
+			Resume json.RawMessage `json:"resume"`
+		} `json:"sessionCapabilities"`
 	} `json:"agentCapabilities"`
+}
+
+func (r initializeResult) sessionResumeAdvertised() bool {
+	raw := bytes.TrimSpace(r.AgentCapabilities.SessionCapabilities.Resume)
+	return len(raw) > 0 && raw[0] == '{'
 }
 
 type sessionNewParams struct {
@@ -90,6 +98,12 @@ type sessionSetModelParams struct {
 }
 
 type sessionLoadParams struct {
+	SessionID  string            `json:"sessionId"`
+	Cwd        string            `json:"cwd"`
+	MCPServers []MCPServerConfig `json:"mcpServers"`
+}
+
+type sessionResumeParams struct {
 	SessionID  string            `json:"sessionId"`
 	Cwd        string            `json:"cwd"`
 	MCPServers []MCPServerConfig `json:"mcpServers"`
