@@ -34,6 +34,7 @@ export interface SessionsMenuProps {
   readonly children: (menu: SessionsMenuApi) => ReactNode;
   readonly closedTargets?: ReactNode;
   readonly onSelectSection?: (section: SessionsMenuSection) => void;
+  readonly onExpandedChange?: (expanded: boolean) => void;
 }
 
 function pointerOutside(dialog: HTMLDialogElement, event: PointerEvent): boolean {
@@ -50,6 +51,7 @@ export function SessionsMenu({
   children,
   closedTargets,
   onSelectSection,
+  onExpandedChange,
 }: SessionsMenuProps): ReactElement {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const menuId = useId();
@@ -62,6 +64,7 @@ export function SessionsMenu({
       dialog.close();
     }
     setExpanded(false);
+    onExpandedChange?.(false);
   }
   dismissRef.current = dismiss;
 
@@ -96,6 +99,7 @@ export function SessionsMenu({
       dialog.showModal();
     }
     setExpanded(true);
+    onExpandedChange?.(true);
   }
 
   function onDialogClick(event: MouseEvent<HTMLDialogElement>): void {
@@ -152,6 +156,7 @@ export function SessionsMenu({
         closedby="any"
         onClose={() => {
           setExpanded(false);
+          onExpandedChange?.(false);
         }}
         onClick={onDialogClick}
       >

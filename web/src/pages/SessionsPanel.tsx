@@ -129,6 +129,8 @@ export function SessionsPanel({
   const [stopError, setStopError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [menuExpanded, setMenuExpanded] = useState(false);
+  const [catalogProjectId, setCatalogProjectId] = useState<string | null>(null);
   const [diffOpen, setDiffOpen] = useState(false);
   const { prompts, checkpointSummary, loadError, retry, noteEvent, dismiss } =
     useActiveSession(activeSessionId);
@@ -372,6 +374,10 @@ export function SessionsPanel({
               projects={projectOptions}
               sessions={sessionThreads}
               activeSessionId={activeSessionId}
+              projectSelection={{
+                id: catalogProjectId,
+                onSelect: setCatalogProjectId,
+              }}
               onSelectSession={(sessionId) => {
                 showSession(sessionId);
                 close?.();
@@ -384,6 +390,37 @@ export function SessionsPanel({
             />
           </div>
         ) : null}
+      </>
+    );
+  }
+
+  function menuBody(close: () => void): ReactElement {
+    return (
+      <>
+        {hasConfiguredTarget ? (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              aria-expanded={setupOpen}
+              onClick={() => {
+                setSetupOpen((current) => !current);
+              }}
+              className="inline-flex min-h-11 items-center justify-center rounded border border-border bg-canvas px-3.5 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+            >
+              Connect / Scan
+            </button>
+          </div>
+        ) : null}
+        {showSetupCard ? (
+          <ConnectProviderCard
+            onRescan={onRescan}
+            onConnectProvider={onConnectProvider}
+            onSuccess={() => {
+              setSetupOpen(false);
+            }}
+          />
+        ) : null}
+        {sessionOpen || menuExpanded ? sessionCatalog(close) : null}
       </>
     );
   }
@@ -418,32 +455,18 @@ export function SessionsPanel({
         </div>
       ) : null}
 
-      {hasConfiguredTarget ? (
+      {sessionOpen ? null : (
         <div className="flex justify-end">
-          <button
-            type="button"
-            aria-expanded={setupOpen}
-            onClick={() => {
-              setSetupOpen((current) => !current);
-            }}
-            className="inline-flex min-h-11 items-center justify-center rounded border border-border bg-canvas px-3.5 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+          <SessionsMenu
+            onSelectSection={onSelectSection}
+            onExpandedChange={setMenuExpanded}
           >
-            Connect / Scan
-          </button>
+            {(menu) => menuBody(menu.close)}
+          </SessionsMenu>
         </div>
-      ) : null}
+      )}
 
-      {showSetupCard ? (
-        <ConnectProviderCard
-          onRescan={onRescan}
-          onConnectProvider={onConnectProvider}
-          onSuccess={() => {
-            setSetupOpen(false);
-          }}
-        />
-      ) : null}
-
-      {sessionOpen ? null : sessionCatalog(null)}
+      {sessionOpen || menuExpanded ? null : sessionCatalog(null)}
 
       {activeSession !== null ? (
         <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -464,8 +487,9 @@ export function SessionsPanel({
               <SessionsMenu
                 closedTargets={closedTargets}
                 onSelectSection={onSelectSection}
+                onExpandedChange={setMenuExpanded}
               >
-                {(menu) => sessionCatalog(menu.close)}
+                {(menu) => menuBody(menu.close)}
               </SessionsMenu>
               {showDiff ? (
                 <button

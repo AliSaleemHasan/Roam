@@ -768,7 +768,13 @@ async function verifySessionsScenario(
   ).length;
 
   const clickedConnect = await browser.evalJS(`(() => {
-    const btn = Array.from(document.querySelectorAll("button")).find(
+    const menu = Array.from(document.querySelectorAll("button")).find(
+      (b) => b.getAttribute("aria-label") === "Menu" && !b.closest("dialog"),
+    );
+    if (menu) menu.click();
+    const dialog = document.querySelector('dialog[open][aria-label="Sessions"]');
+    const root = dialog ?? document;
+    const btn = Array.from(root.querySelectorAll("button")).find(
       (b) => b.textContent?.trim() === "Connect / Scan",
     );
     if (!btn) return false;
