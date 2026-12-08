@@ -36,7 +36,7 @@ import {
 } from "./DeleteSessionDialog";
 import { NewSessionForm } from "./NewSessionForm";
 import { PausedSessionHandoff } from "./PausedSessionHandoff";
-import { SessionsMenu } from "./SessionsMenu";
+import { SessionsMenu, type SessionsMenuSection } from "./SessionsMenu";
 import { useActiveSession } from "./useActiveSession";
 import { useSessionList } from "./useSessionList";
 
@@ -57,6 +57,7 @@ export interface SessionsPanelProps {
     request: ConnectProviderRequest,
   ) => Promise<ConnectProviderResponse>;
   readonly onConversationChange?: (open: boolean) => void;
+  readonly onSelectSection?: (section: SessionsMenuSection) => void;
 }
 
 function isSessionStatus(status: string): status is SessionStatus {
@@ -117,6 +118,7 @@ export function SessionsPanel({
   onRescan,
   onConnectProvider,
   onConversationChange,
+  onSelectSection,
 }: SessionsPanelProps): ReactElement {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [events, setEvents] = useState<readonly AppliedServerEvent[]>([]);
@@ -459,7 +461,10 @@ export function SessionsPanel({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <SessionsMenu closedTargets={closedTargets}>
+              <SessionsMenu
+                closedTargets={closedTargets}
+                onSelectSection={onSelectSection}
+              >
                 {(menu) => sessionCatalog(menu.close)}
               </SessionsMenu>
               {showDiff ? (
