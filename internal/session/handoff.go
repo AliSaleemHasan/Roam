@@ -152,7 +152,7 @@ func (e *SessionEngine) Handoff(ctx context.Context, sessionID, targetAgentID, t
 	}
 	provider, ok := e.providerFor(targetAgentID)
 	if !ok || provider == nil {
-		return store.Session{}, fmt.Errorf("%w: %s", ErrProviderNotFound, targetAgentID)
+		return store.Session{}, &agentNotConnectedError{id: targetAgentID}
 	}
 	ctx, release, err := e.beginSessionOp(ctx, sessionID)
 	if err != nil {
