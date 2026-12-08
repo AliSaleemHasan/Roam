@@ -1,17 +1,17 @@
 # Issue index
 
 Project: Roam
-Issues: 104  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095, issue-098, issue-100, issue-101
+Issues: 109  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095, issue-098, issue-100, issue-101, issue-105
 
 ## Layers
 
 | layer | issues |
 |---|---|
-| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095, issue-098, issue-100, issue-101 |
-| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-063, issue-064, issue-066, issue-076, issue-081, issue-085, issue-088, issue-091, issue-099, issue-102, issue-103 |
-| 2 | issue-003, issue-006, issue-008, issue-011, issue-029, issue-036, issue-053, issue-059, issue-067, issue-077, issue-089, issue-092, issue-093, issue-104 |
-| 3 | issue-004, issue-007, issue-009, issue-012, issue-030, issue-037, issue-068, issue-094 |
-| 4 | issue-005, issue-010, issue-013, issue-031, issue-070, issue-096 |
+| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095, issue-098, issue-100, issue-101, issue-105 |
+| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-063, issue-064, issue-066, issue-076, issue-081, issue-085, issue-088, issue-091, issue-099, issue-102, issue-103, issue-106 |
+| 2 | issue-003, issue-006, issue-008, issue-011, issue-029, issue-036, issue-053, issue-059, issue-067, issue-077, issue-089, issue-092, issue-093, issue-104, issue-107 |
+| 3 | issue-004, issue-007, issue-009, issue-012, issue-030, issue-037, issue-068, issue-094, issue-108 |
+| 4 | issue-005, issue-010, issue-013, issue-031, issue-070, issue-096, issue-109 |
 | 5 | issue-014, issue-015, issue-032, issue-072, issue-097 |
 | 6 | issue-016, issue-017, issue-033, issue-073 |
 | 7 | issue-018, issue-026, issue-074 |
@@ -130,6 +130,10 @@ flowchart TB
   issue-101 --> issue-103
   issue-099 --> issue-104
   issue-101 --> issue-104
+  issue-105 --> issue-106
+  issue-106 --> issue-107
+  issue-107 --> issue-108
+  issue-108 --> issue-109
   issue-044
   issue-060
   issue-061
@@ -247,3 +251,8 @@ flowchart TB
 | issue-102 | — | issue/issue-102 | Make the composer one phone row | ui | issue-101 | [issue-102.md](./issue-102.md) |
 | issue-103 | — | issue/issue-103 | Hide Diff and Stop until they apply | ui | issue-101 | [issue-103.md](./issue-103.md) |
 | issue-104 | — | issue/issue-104 | Delete a session from the side menu | ui | issue-099, issue-101 | [issue-104.md](./issue-104.md) |
+| issue-105 | — | issue/issue-105 | Hide the tab bar inside an open session | ui | — | [issue-105.md](./issue-105.md) |
+| issue-106 | issue-105 | issue/issue-105 | Pin a borderless composer under the transcript | ui | issue-105 | [issue-106.md](./issue-106.md) |
+| issue-107 | issue-105 | issue/issue-105 | Move connect and scan into the menu | ui | issue-106 | [issue-107.md](./issue-107.md) |
+| issue-108 | issue-105 | issue/issue-105 | Move session actions into the menu | ui | issue-107 | [issue-108.md](./issue-108.md) |
+| issue-109 | issue-105 | issue/issue-105 | Make the menu the only navigation | ui | issue-108 | [issue-109.md](./issue-109.md) |

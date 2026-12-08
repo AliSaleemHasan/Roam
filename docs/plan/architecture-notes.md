@@ -100,3 +100,17 @@
 - Remove `internal/forge/`, `internal/mcp/forge_tools.go`, `github.com/drone/go-scm` from `go.mod`, forge CLI probing (`gh`, `glab`, `tea`) from `internal/discovery/`, forge capability/project fields from `internal/server/` and `web/src/`, and stale "any forge" copy from `site/`.
 - Keep `internal/vcs/` (local `git` diff and optional worktree isolation) and keep existing SQLite `0001_init.sql` columns untouched so existing `roam.db` files remain backward-compatible without a destructive migration.
 - Do not merge to `main`. Land on `merge/progress-till-now`.
+
+## Quiet session screen
+
+- The phone-session plan is kept at `docs/plan/plan-session-page.md`.
+- An open session is the conversation. The composer is the main control: a full-width row pinned to the bottom safe area, with no resting border. The message field takes the width. Voice is a small microphone icon, the way WhatsApp and Telegram mark it, with the accessible name Press to speak. The transcript has no frame.
+- One menu button sits at the top left. Its accessible name is Menu. It opens the existing sessions dialog.
+- The conversation does not show the shell tabs, Connect / Scan, the agent and model line, Diff, Stop, Resume, or Switch Model. Those stay in the menu, with the session list.
+- Projects and Device move into that menu. The tab bar goes away, so the app has one navigation.
+- With no session open, the page is the menu button and one sentence. The list and the new-session form stay in the menu.
+- Permission prompts stay in the transcript. Voice stays in the composer. Delete still asks first.
+- No sparkle, suggestion chips, avatar, gradient, pill, or new palette. The site tokens stay.
+- Keyboard focus keeps a visible ring. The composer is not auto-focused. The dialog contains its scroll.
+- No API change. Do not merge to `main`. Land on `merge/progress-till-now`.
+- The review checklist is the vendored Vercel guidelines at `.agents/skills/web-design-guidelines/`. The snapshot hash matches `d246b026f4f29b5823a9cc857f9edf3d2507002e055e32040cadeaf3b38e0234`.
