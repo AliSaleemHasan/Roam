@@ -96,7 +96,7 @@ export function App(): ReactElement {
         className={
           showPrimaryNav
             ? "mx-auto w-full max-w-3xl px-4 pt-6 pb-24 md:px-8 md:pt-24 md:pb-8"
-            : "mx-auto w-full max-w-3xl px-4 pt-6 md:px-8 md:pb-8"
+            : "mx-auto w-full max-w-3xl px-4 pt-6 md:px-8"
         }
       >
         <HomePage

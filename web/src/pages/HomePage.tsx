@@ -67,7 +67,7 @@ export function HomePage({
       aria-labelledby={conversation ? undefined : "section-heading"}
       className={
         conversation
-          ? "flex h-[calc(100dvh-1.5rem)] min-h-0 flex-col md:h-[calc(100dvh-3.5rem)]"
+          ? "flex h-[calc(100dvh-1.5rem)] min-h-0 flex-col"
           : "space-y-6"
       }
     >
