@@ -256,12 +256,10 @@ it("keeps Connect / Scan inside the Sessions menu and rescans from there", async
   }
   fireEvent.click(sessionButton);
 
+  expect(await screen.findByRole("textbox", { name: "Message" })).toBeVisible();
   expect(
-    await screen.findByRole("heading", {
-      level: 2,
-      name: /claude-code/,
-    }),
-  ).toBeVisible();
+    screen.queryByRole("heading", { level: 2, name: /claude-code/ }),
+  ).not.toBeInTheDocument();
   expect(connectScanOutsideSessionsDialog()).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "Menu" }));

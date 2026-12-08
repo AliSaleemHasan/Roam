@@ -377,7 +377,10 @@ describe("SessionsPanel delete session", () => {
         { name: OPEN_SESSION },
       ),
     ).toBeVisible();
-    expect(screen.getByRole("heading", { level: 2, name: "claude-code · claude-sonnet" })).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Message" })).toBeVisible();
+    expect(
+      screen.queryByRole("heading", { level: 2, name: "claude-code · claude-sonnet" }),
+    ).not.toBeInTheDocument();
 
     const again = openDeleteConfirm(screen.getByRole("dialog", { name: "Sessions" }));
     fireEvent.keyDown(again, { key: "Escape" });
@@ -409,7 +412,10 @@ describe("SessionsPanel delete session", () => {
     expect(deleteCalls(calls).map((call) => call.pathname)).toEqual([
       `/api/v1/sessions/${CLAUDE.id}`,
     ]);
-    expect(screen.getByRole("heading", { level: 2, name: "claude-code · claude-sonnet" })).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Message" })).toBeVisible();
+    expect(
+      screen.queryByRole("heading", { level: 2, name: "claude-code · claude-sonnet" }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 1, name: "Sessions" })).not.toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Session stream" })).toBeVisible();
 

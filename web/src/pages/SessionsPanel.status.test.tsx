@@ -182,7 +182,7 @@ describe("SessionsPanel live status", () => {
       name: /claude-code \(main\)/,
     });
     expect(row).toHaveTextContent("Thinking");
-    expect(screen.getByText("sess_live · Thinking")).toBeInTheDocument();
+    expect(screen.queryByText(/sess_live · /)).not.toBeInTheDocument();
 
     const socket = FakeWebSocket.sockets[0];
     if (socket === undefined) {
@@ -198,9 +198,8 @@ describe("SessionsPanel live status", () => {
 
     await waitFor(() => {
       expect(row).toHaveTextContent("Waiting for you");
-      expect(screen.getByText("sess_live · Waiting for you")).toBeInTheDocument();
     });
     expect(row).not.toHaveTextContent("Thinking");
-    expect(screen.queryByText("sess_live · Thinking")).not.toBeInTheDocument();
+    expect(screen.queryByText(/sess_live · /)).not.toBeInTheDocument();
   });
 });

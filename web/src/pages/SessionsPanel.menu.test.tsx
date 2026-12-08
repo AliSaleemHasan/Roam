@@ -188,12 +188,10 @@ it("hides the Primary nav behind a borderless Menu while a session is open", asy
   fireEvent.click(
     await screen.findByRole("button", { name: /claude-code · claude-sonnet/ }),
   );
+  expect(await screen.findByRole("textbox", { name: "Message" })).toBeVisible();
   expect(
-    await screen.findByRole("heading", {
-      level: 2,
-      name: /claude-code · claude-sonnet/,
-    }),
-  ).toBeVisible();
+    screen.queryByRole("heading", { level: 2, name: /claude-code · claude-sonnet/ }),
+  ).not.toBeInTheDocument();
 
   expect({
     primaryNav: screen.queryByRole("navigation", { name: "Primary" }) !== null,

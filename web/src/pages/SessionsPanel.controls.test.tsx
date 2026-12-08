@@ -293,6 +293,19 @@ function openSessionMenu(): HTMLElement {
   return screen.getByRole("dialog", { name: "Sessions" });
 }
 
+function switchModelDialog(): HTMLElement {
+  const dialog = screen.getAllByRole("dialog").find((node) => {
+    return (
+      node.getAttribute("aria-label") !== "Sessions" &&
+      within(node).queryByRole("textbox", { name: "Note" }) !== null
+    );
+  });
+  if (dialog === undefined) {
+    throw new Error("Switch Model did not open its dialog");
+  }
+  return dialog;
+}
+
 function sessionList(): HTMLElement {
   if (sessionIsOpen()) {
     return within(openSessionMenu()).getByRole("list", { name: "Sessions" });
@@ -565,15 +578,16 @@ describe("SessionsPanel mounted controls", () => {
     expect(screen.queryByRole("button", { name: /^Resume\b/i })).not.toBeInTheDocument();
     fireEvent.click(sessionRow("claude-code", "claude-opus"));
 
-    expect(await screen.findByRole("button", { name: /^Resume\b/i })).toBeVisible();
-    expect(screen.getByRole("button", { name: /^Switch Model\b/i })).toBeVisible();
-    expect(screen.getByText(HANDOFF_SUMMARY)).toBeVisible();
+    const handoffMenu = openSessionMenu();
+    expect(await within(handoffMenu).findByRole("button", { name: /^Resume\b/i })).toBeVisible();
+    expect(within(handoffMenu).getByRole("button", { name: /^Switch Model\b/i })).toBeVisible();
+    expect(within(handoffMenu).getByText(HANDOFF_SUMMARY)).toBeVisible();
     expect(screen.queryByText(RESUME_SUMMARY)).not.toBeInTheDocument();
-    expect(screen.getByRole("status", { name: "Active agent claude-code" })).toBeVisible();
-    expect(screen.getByRole("status", { name: "Active model claude-opus" })).toBeVisible();
+    expect(within(handoffMenu).getByRole("status", { name: "Active agent claude-code" })).toBeVisible();
+    expect(within(handoffMenu).getByRole("status", { name: "Active model claude-opus" })).toBeVisible();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Switch Model\b/i }));
-    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(handoffMenu).getByRole("button", { name: /^Switch Model\b/i }));
+    const dialog = switchModelDialog();
     const agentSelect = within(dialog).getByRole("combobox", { name: "Agent" });
     expect(within(agentSelect).getByRole("option", { name: "claude-code" })).toHaveProperty(
       "value",
@@ -626,8 +640,9 @@ describe("SessionsPanel mounted controls", () => {
     expect(sessionRow("claude-code", "claude-sonnet")).toHaveTextContent("Paused");
 
     fireEvent.click(sessionRow("claude-code", "claude-sonnet"));
-    expect(await screen.findByText(RESUME_SUMMARY)).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: /^Resume\b/i }));
+    const resumeMenu = openSessionMenu();
+    expect(await within(resumeMenu).findByText(RESUME_SUMMARY)).toBeVisible();
+    fireEvent.click(within(resumeMenu).getByRole("button", { name: /^Resume\b/i }));
 
     await waitFor(() => {
       const resumeCall = requireOne(
@@ -672,15 +687,17 @@ describe("SessionsPanel mounted controls", () => {
     fireEvent.click(screen.getByRole("tab", { name: "beta" }));
     fireEvent.click(sessionRow("claude-code", "claude-sonnet"));
 
-    expect(await screen.findByRole("button", { name: "Diff" })).toBeVisible();
-    expect(screen.getByText(`${DIFF_SESSION.id} · Thinking`)).toBeVisible();
-    fireEvent.click(within(openSessionMenu()).getByRole("tab", { name: "alpha" }));
+    const diffMenu = openSessionMenu();
+    expect(await within(diffMenu).findByRole("button", { name: "Diff" })).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Message" })).toBeVisible();
+    expect(screen.queryByText(`${DIFF_SESSION.id} · Thinking`)).not.toBeInTheDocument();
+    fireEvent.click(within(diffMenu).getByRole("tab", { name: "alpha" }));
 
-    expect(screen.getByRole("button", { name: "Diff" })).toBeVisible();
+    expect(within(diffMenu).getByRole("button", { name: "Diff" })).toBeVisible();
     expect(screen.queryByRole("region", { name: "Project diff" })).not.toBeInTheDocument();
     expect(calls.some((call) => call.url.pathname.endsWith("/diff"))).toBe(false);
 
-    fireEvent.click(screen.getByRole("button", { name: "Diff" }));
+    fireEvent.click(within(diffMenu).getByRole("button", { name: "Diff" }));
 
     const drawer = await screen.findByRole("region", { name: "Project diff" });
     const fileButton = await within(drawer).findByRole("button", {
@@ -781,8 +798,9 @@ describe("SessionsPanel mounted controls", () => {
         fireEvent.click(screen.getByRole("tab", { name: item.project }));
         fireEvent.click(sessionRow("claude-code", "claude-sonnet"));
       }
-      await screen.findByText(`${item.sessionId} · Thinking`);
-      seen[item.key] = screen.queryByRole("button", { name: "Diff" }) !== null;
+      await screen.findByRole("textbox", { name: "Message" });
+      const actionMenu = openSessionMenu();
+      seen[item.key] = within(actionMenu).queryByRole("button", { name: "Diff" }) !== null;
     }
 
     expect(seen).toEqual({
@@ -853,7 +871,7 @@ describe("SessionsPanel mounted controls", () => {
 
     renderPanel(CAPABILITIES, [project], sessions);
 
-    async function openStatus(session: SessionRecord, label: string): Promise<void> {
+    async function openStatus(session: SessionRecord, label: string): Promise<HTMLElement> {
       const name = new RegExp(`${session.agent_id} · ${session.model_id}`);
       if (screen.queryByRole("button", { name: "Menu" }) !== null) {
         const menu = openSessionMenu();
@@ -861,33 +879,36 @@ describe("SessionsPanel mounted controls", () => {
       } else {
         fireEvent.click(sessionRow(session.agent_id, session.model_id));
       }
-      await screen.findByText(`${session.id} · ${label}`);
+      await screen.findByRole("textbox", { name: "Message" });
+      const menu = openSessionMenu();
+      expect(within(menu).getByRole("button", { name })).toHaveTextContent(label);
+      return menu;
     }
 
-    function controls(): {
+    function controls(menu: HTMLElement): {
       readonly stops: number;
       readonly resume: boolean;
       readonly switchModel: boolean;
     } {
       return {
-        stops: screen.queryAllByRole("button", { name: "Stop" }).length,
-        resume: screen.queryByRole("button", { name: /^Resume\b/i }) !== null,
-        switchModel: screen.queryByRole("button", { name: /^Switch Model\b/i }) !== null,
+        stops: within(menu).queryAllByRole("button", { name: "Stop" }).length,
+        resume: within(menu).queryByRole("button", { name: /^Resume\b/i }) !== null,
+        switchModel: within(menu).queryByRole("button", { name: /^Switch Model\b/i }) !== null,
       };
     }
 
-    await openStatus(running, "Thinking");
-    const runningControls = controls();
-    await openStatus(waiting, "Waiting for you");
-    const waitingControls = controls();
-    await openStatus(paused, "Paused");
-    await screen.findByRole("button", { name: /^Resume\b/i });
-    await screen.findByRole("button", { name: /^Switch Model\b/i });
-    const pausedControls = controls();
-    await openStatus(completed, "Done");
-    const completedControls = controls();
-    await openStatus(failed, "Failed");
-    const failedControls = controls();
+    const runningMenu = await openStatus(running, "Thinking");
+    const runningControls = controls(runningMenu);
+    const waitingMenu = await openStatus(waiting, "Waiting for you");
+    const waitingControls = controls(waitingMenu);
+    const pausedMenu = await openStatus(paused, "Paused");
+    await within(pausedMenu).findByRole("button", { name: /^Resume\b/i });
+    await within(pausedMenu).findByRole("button", { name: /^Switch Model\b/i });
+    const pausedControls = controls(pausedMenu);
+    const completedMenu = await openStatus(completed, "Done");
+    const completedControls = controls(completedMenu);
+    const failedMenu = await openStatus(failed, "Failed");
+    const failedControls = controls(failedMenu);
 
     expect({
       running: runningControls,

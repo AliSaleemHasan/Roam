@@ -229,7 +229,10 @@ describe("SessionsPanel open session menu", () => {
     expect(screen.queryByRole("heading", { level: 1, name: "Sessions" })).not.toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Sessions" })).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Project" })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: /claude-code/ })).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Message" })).toBeVisible();
+    expect(
+      screen.queryByRole("heading", { level: 2, name: /claude-code/ }),
+    ).not.toBeInTheDocument();
 
     sessionsButton.focus();
     fireEvent.click(sessionsButton);
@@ -247,12 +250,20 @@ describe("SessionsPanel open session menu", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: /codex-cli · gpt-5/ }));
     expect(screen.queryByRole("dialog", { name: "Sessions" })).not.toBeInTheDocument();
     expect(sessionsButton).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByRole("heading", { level: 2, name: /codex-cli/ })).toBeVisible();
-    expect(screen.queryByRole("heading", { level: 2, name: /claude-code/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Message" })).toBeVisible();
+    expect(
+      screen.queryByRole("heading", { level: 2, name: /codex-cli|claude-code/ }),
+    ).not.toBeInTheDocument();
 
     sessionsButton.focus();
     fireEvent.click(sessionsButton);
     const reopened = screen.getByRole("dialog", { name: "Sessions" });
+    expect(
+      within(reopened).getByRole("button", { name: /codex-cli · gpt-5/ }),
+    ).toHaveAttribute("aria-current", "true");
+    expect(
+      within(reopened).getByRole("button", { name: /claude-code · claude-sonnet/ }),
+    ).not.toHaveAttribute("aria-current");
     fireEvent.keyDown(reopened, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Sessions" })).not.toBeInTheDocument();
     expect(sessionsButton).toHaveAttribute("aria-expanded", "false");

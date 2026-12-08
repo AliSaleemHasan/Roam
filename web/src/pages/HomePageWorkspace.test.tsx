@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PairResponse } from "../types/device";
@@ -238,14 +239,44 @@ async function startSessionViaForm(): Promise<void> {
   fireEvent.click(startButton);
 }
 
+// jsdom has no HTMLDialogElement.showModal. Opening sets the open attribute.
+function installModalDialog(): () => void {
+  const proto = HTMLDialogElement.prototype;
+  const previousShowModal = proto.showModal;
+  const previousClose = proto.close;
+  proto.showModal = function showModal(this: HTMLDialogElement): void {
+    this.open = true;
+  };
+  proto.close = function close(this: HTMLDialogElement): void {
+    this.open = false;
+  };
+  return () => {
+    if (typeof previousShowModal === "function") {
+      proto.showModal = previousShowModal;
+    } else {
+      Reflect.deleteProperty(proto, "showModal");
+    }
+    if (typeof previousClose === "function") {
+      proto.close = previousClose;
+    } else {
+      Reflect.deleteProperty(proto, "close");
+    }
+  };
+}
+
 describe("HomePage workspace", () => {
+  let restoreModalDialog: (() => void) | null = null;
+
   beforeEach(() => {
     FakeWebSocket.sockets = [];
     vi.stubGlobal("WebSocket", FakeWebSocket);
+    restoreModalDialog = installModalDialog();
   });
 
   afterEach(() => {
     cleanup();
+    restoreModalDialog?.();
+    restoreModalDialog = null;
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -325,7 +356,11 @@ describe("HomePage workspace", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^send$/i })).toBeInTheDocument();
 
-    const stopButton = screen.getByRole("button", { name: /stop/i });
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    const stopButton = within(screen.getByRole("dialog", { name: "Sessions" })).getByRole(
+      "button",
+      { name: /stop/i },
+    );
     fireEvent.click(stopButton);
 
     await waitFor(() => {

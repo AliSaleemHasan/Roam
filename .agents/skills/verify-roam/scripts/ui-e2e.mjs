@@ -1070,6 +1070,25 @@ async function clickNamedButton(browser, label) {
   assert(clicked, `expected an enabled "${label}" button`);
 }
 
+async function clickMenuAction(browser, label) {
+  const clicked = await browser.evalJS(`(() => {
+    const menu = Array.from(document.querySelectorAll("button")).find(
+      (node) => node.getAttribute("aria-label") === "Menu" && !node.closest("dialog"),
+    );
+    if (!menu) return "missing-menu";
+    if (menu.getAttribute("aria-expanded") !== "true") menu.click();
+    const dialog = document.querySelector('dialog[open][aria-label="Sessions"]');
+    if (!dialog) return "missing-dialog";
+    const button = Array.from(dialog.querySelectorAll("button")).find(
+      (node) => node.textContent?.trim() === ${JSON.stringify(label)} && !node.disabled,
+    );
+    if (!button) return "missing-action";
+    button.click();
+    return "clicked";
+  })()`);
+  assert(clicked === "clicked", `expected "${label}" inside the Sessions menu, got ${clicked}`);
+}
+
 async function clickNav(browser, label) {
   const clicked = await browser.evalJS(`(() => {
     const navButton = Array.from(document.querySelectorAll("nav button")).find(
@@ -1478,7 +1497,7 @@ async function runLiveMvpScenario(browser, evidenceDir, daemon) {
     ignoredFailureIndexes.add(index);
   }
 
-  await clickNamedButton(browser, "Diff");
+  await clickMenuAction(browser, "Diff");
   const diffText = await browser.waitFor(
     `(() => {
       const region = document.querySelector('[aria-label="Project diff"]');
@@ -1501,7 +1520,7 @@ async function runLiveMvpScenario(browser, evidenceDir, daemon) {
     browser,
     (response) => response.method === "POST" && response.url.includes("/stop"),
   );
-  await clickNamedButton(browser, "Stop");
+  await clickMenuAction(browser, "Stop");
   const stopResponse = await waitForNewResponse(
     browser,
     (response) => response.method === "POST" && response.url.includes("/stop"),
@@ -1517,14 +1536,20 @@ async function runLiveMvpScenario(browser, evidenceDir, daemon) {
   );
   const handoffShot = path.join(evidenceDir, "web-handoff-desktop.png");
   await browser.captureScreenshot(handoffShot);
-  await clickNamedButton(browser, "Switch Model");
-  await browser.waitFor(`Boolean(document.querySelector("dialog[open]"))`, "handoff dialog", 5_000);
+  await clickMenuAction(browser, "Switch Model");
+  await browser.waitFor(
+    `Boolean(Array.from(document.querySelectorAll("dialog[open]")).find((dialog) => dialog.querySelector('[aria-label="Note"]')))`,
+    "handoff dialog",
+    5_000,
+  );
   const handoffsBefore = countResponses(
     browser,
     (response) => response.method === "POST" && response.url.includes("/handoff"),
   );
   await browser.evalJS(`(() => {
-    const dialog = document.querySelector("dialog[open]");
+    const dialog = Array.from(document.querySelectorAll("dialog[open]")).find(
+      (node) => node.querySelector('[aria-label="Note"]'),
+    );
     if (!dialog) throw new Error("handoff dialog missing");
     const note = dialog.querySelector('[aria-label="Note"]');
     if (!note) throw new Error("handoff note missing");

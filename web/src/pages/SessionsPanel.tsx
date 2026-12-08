@@ -140,7 +140,7 @@ export function SessionsPanel({
   const sessionsRef = useRef(listed.sessions);
   sessionsRef.current = listed.sessions;
   const clientRef = useRef<RoamWSClient | null>(null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
+  const conversationRef = useRef<HTMLDivElement>(null);
   const deleteDialogRef = useRef<DeleteSessionDialogApi | null>(null);
   const menuCloseRef = useRef<(() => void) | null>(null);
   const deleteTargetRef = useRef<string | null>(null);
@@ -177,7 +177,7 @@ export function SessionsPanel({
     if (activeSessionId === null) {
       return;
     }
-    titleRef.current?.focus();
+    conversationRef.current?.focus();
   }, [activeSessionId]);
 
   const activeProtocol =
@@ -390,6 +390,56 @@ export function SessionsPanel({
             />
           </div>
         ) : null}
+        {activeSession !== null &&
+        (showDiff ||
+          showStop ||
+          (displayedStatus(activeSession) === "paused_resumable" &&
+            checkpointSummary !== null)) ? (
+          <div className="flex flex-col gap-3 border-b border-border py-5">
+            {showDiff || showStop ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {showDiff ? (
+                  <button
+                    type="button"
+                    aria-expanded={diffOpen}
+                    onClick={() => {
+                      setDiffOpen((open) => !open);
+                    }}
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+                  >
+                    Diff
+                  </button>
+                ) : null}
+                {showStop ? (
+                  <button
+                    type="button"
+                    disabled={stopping}
+                    onClick={() => {
+                      void handleStopSession(activeSession.id);
+                    }}
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
+                  >
+                    {stopping ? "Stopping…" : "Stop"}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            {diffOpen && showDiff ? (
+              <DiffDrawer projectId={activeSession.project_id} />
+            ) : null}
+            {displayedStatus(activeSession) === "paused_resumable" &&
+            checkpointSummary !== null ? (
+              <PausedSessionHandoff
+                session={activeSession}
+                capabilities={capabilities}
+                checkpointSummary={checkpointSummary}
+                onSessionUpdated={() => {
+                  void listed.reload();
+                }}
+              />
+            ) : null}
+          </div>
+        ) : null}
       </>
     );
   }
@@ -470,57 +520,15 @@ export function SessionsPanel({
 
       {activeSession !== null ? (
         <div className="flex min-h-0 flex-1 flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h2
-                ref={titleRef}
-                tabIndex={-1}
-                className="truncate text-base font-semibold text-fg focus:outline-none"
-              >
-                {activeSession.agent_id} · {activeSession.model_id}
-              </h2>
-              <p className="font-mono text-xs text-fg-muted" aria-live="polite">
-                {activeSession.id} · {statusLabel(displayedStatus(activeSession))}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <SessionsMenu
-                closedTargets={closedTargets}
-                onSelectSection={onSelectSection}
-                onExpandedChange={setMenuExpanded}
-              >
-                {(menu) => menuBody(menu.close)}
-              </SessionsMenu>
-              {showDiff ? (
-                <button
-                  type="button"
-                  aria-expanded={diffOpen}
-                  onClick={() => {
-                    setDiffOpen((open) => !open);
-                  }}
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
-                >
-                  Diff
-                </button>
-              ) : null}
-              {showStop ? (
-                <button
-                  type="button"
-                  disabled={stopping}
-                  onClick={() => {
-                    void handleStopSession(activeSession.id);
-                  }}
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
-                >
-                  {stopping ? "Stopping…" : "Stop"}
-                </button>
-              ) : null}
-            </div>
+          <div className="flex justify-end">
+            <SessionsMenu
+              closedTargets={closedTargets}
+              onSelectSection={onSelectSection}
+              onExpandedChange={setMenuExpanded}
+            >
+              {(menu) => menuBody(menu.close)}
+            </SessionsMenu>
           </div>
-
-          {diffOpen && showDiff ? (
-            <DiffDrawer projectId={activeSession.project_id} />
-          ) : null}
 
           {stopError !== null ? (
             <p
@@ -574,19 +582,11 @@ export function SessionsPanel({
             </ul>
           ) : null}
 
-          {displayedStatus(activeSession) === "paused_resumable" &&
-          checkpointSummary !== null ? (
-            <PausedSessionHandoff
-              session={activeSession}
-              capabilities={capabilities}
-              checkpointSummary={checkpointSummary}
-              onSessionUpdated={() => {
-                void listed.reload();
-              }}
-            />
-          ) : null}
-
-          <div className="min-h-0 flex-1">
+          <div
+            ref={conversationRef}
+            tabIndex={-1}
+            className="min-h-0 flex-1 focus:outline-none"
+          >
             <SessionStream
               key={activeSession.id}
               events={events}
