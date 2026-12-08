@@ -1013,7 +1013,8 @@ async function pageAlerts(browser) {
 function sessionsSurfaceReady() {
   return `(() => {
     const sessionMenu = Array.from(document.querySelectorAll("button")).some((node) => {
-      return node.textContent?.trim() === "Sessions" && node.hasAttribute("aria-expanded") && !node.closest("nav");
+      const namedMenu = node.getAttribute("aria-label") === "Menu" || node.textContent?.trim() === "Sessions";
+      return namedMenu && node.hasAttribute("aria-expanded") && !node.closest("nav");
     });
     if (sessionMenu) return true;
     return document.querySelector("h1")?.textContent?.trim() === "Sessions";
@@ -1065,14 +1066,31 @@ async function clickNamedButton(browser, label) {
 
 async function clickNav(browser, label) {
   const clicked = await browser.evalJS(`(() => {
-    const button = Array.from(document.querySelectorAll("nav button")).find(
+    const navButton = Array.from(document.querySelectorAll("nav button")).find(
       (node) => node.textContent?.trim() === ${JSON.stringify(label)},
     );
-    if (!button) return false;
-    button.click();
-    return true;
+    if (navButton) {
+      navButton.click();
+      return "nav";
+    }
+    const menu = Array.from(document.querySelectorAll("button")).find(
+      (node) => node.getAttribute("aria-label") === "Menu" && !node.closest("nav"),
+    );
+    if (!menu) return "missing";
+    if (${JSON.stringify(label)} === "Sessions") return "already-sessions";
+    menu.click();
+    const dialog = document.querySelector('dialog[open][aria-label="Sessions"]');
+    const choice = dialog && Array.from(dialog.querySelectorAll("button")).find(
+      (node) => node.textContent?.trim() === ${JSON.stringify(label)},
+    );
+    if (!choice) return "missing-choice";
+    choice.click();
+    return "menu";
   })()`);
-  assert(clicked, `expected nav button "${label}"`);
+  assert(
+    clicked === "nav" || clicked === "menu" || clicked === "already-sessions",
+    `expected nav button "${label}"`,
+  );
 }
 
 async function readTerminal(browser) {
@@ -1162,7 +1180,10 @@ async function ensureStartForm(browser) {
     if (pageProject) return "page";
     if (document.querySelector('dialog[open][aria-label="Sessions"]')) return "dialog";
     const button = Array.from(document.querySelectorAll("button")).find(
-      (node) => node.textContent?.trim() === "Sessions" && node.hasAttribute("aria-expanded") && !node.closest("nav"),
+      (node) => {
+        const namedMenu = node.getAttribute("aria-label") === "Menu" || node.textContent?.trim() === "Sessions";
+        return namedMenu && node.hasAttribute("aria-expanded") && !node.closest("nav");
+      },
     );
     if (!button) return "missing";
     button.click();
