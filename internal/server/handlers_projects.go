@@ -513,7 +513,7 @@ func classifyAPIError(err error) (int, string) {
 		return http.StatusNotFound, "NOT_FOUND"
 	case errors.Is(err, store.ErrInvalidCursor):
 		return http.StatusBadRequest, "BAD_REQUEST"
-	case errors.Is(err, session.ErrInvalidTransition), errors.Is(err, session.ErrWorkingTreeBusy), errors.Is(err, session.ErrSessionFolderMissing):
+	case errors.Is(err, session.ErrInvalidTransition), errors.Is(err, session.ErrWorkingTreeBusy), errors.Is(err, session.ErrSessionFolderMissing), errors.Is(err, session.ErrPermissionExpired):
 		return http.StatusConflict, "CONFLICT"
 	case errors.Is(err, session.ErrProviderNotFound):
 		return http.StatusBadRequest, "BAD_REQUEST"
