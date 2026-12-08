@@ -1398,10 +1398,10 @@ async function runLiveMvpScenario(browser, evidenceDir, daemon) {
   await browser.captureScreenshot(agyMobileShot);
   await browser.setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height, false);
 
-  await browser.evalJS(`document.querySelector("button") && Array.from(document.querySelectorAll("button")).find((node) => node.textContent?.trim() === "Press to speak")?.scrollIntoView({ block: "center" })`);
+  await browser.evalJS(`document.querySelector("button") && Array.from(document.querySelectorAll("button")).find((node) => node.getAttribute("aria-label") === "Press to speak" || node.textContent?.trim() === "Press to speak")?.scrollIntoView({ block: "center" })`);
   await browser.evalJS(`(() => {
     const button = Array.from(document.querySelectorAll("button")).find(
-      (node) => node.textContent?.trim() === "Press to speak",
+      (node) => node.getAttribute("aria-label") === "Press to speak" || node.textContent?.trim() === "Press to speak",
     );
     if (!button) throw new Error("Press to speak missing");
     button.dispatchEvent(new PointerEvent("pointerdown", {
@@ -1432,7 +1432,7 @@ async function runLiveMvpScenario(browser, evidenceDir, daemon) {
   }
   await browser.evalJS(`(() => {
     const button = Array.from(document.querySelectorAll("button")).find(
-      (node) => node.textContent?.trim() === "Press to speak",
+      (node) => node.getAttribute("aria-label") === "Press to speak" || node.textContent?.trim() === "Press to speak",
     );
     button?.dispatchEvent(new PointerEvent("pointerup", {
       bubbles: true,
