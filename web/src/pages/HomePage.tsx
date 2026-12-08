@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import type { PairResponse } from "../types/device";
 import { ProjectsPanel } from "./ProjectsPanel";
+import type { SessionsMenuSection } from "./SessionsMenu";
 import { SessionsPanel } from "./SessionsPanel";
 import { useWorkspaceData } from "./useWorkspaceData";
 
-export type ShellSection = "sessions" | "projects" | "device";
+export type ShellSection = SessionsMenuSection;
 
 export interface HomePageProps {
   readonly section: ShellSection;
