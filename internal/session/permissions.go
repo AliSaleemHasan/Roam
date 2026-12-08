@@ -130,6 +130,10 @@ func (e *SessionEngine) ResolvePermission(ctx context.Context, sessionID, permID
 	if !live {
 		return e.expireDetachedPermission(ctx, sessionID, permID)
 	}
+	return e.respondLivePermission(ctx, ms, sessionID, permID, decision)
+}
+
+func (e *SessionEngine) respondLivePermission(ctx context.Context, ms *managedSession, sessionID, permID string, decision agent.PermissionDecision) error {
 	provider := ms.getProvider()
 	if provider == nil {
 		return ErrSessionNotFound
@@ -137,14 +141,14 @@ func (e *SessionEngine) ResolvePermission(ctx context.Context, sessionID, permID
 
 	persistCtx := context.WithoutCancel(ctx)
 	if sent, ok := e.sentPerm(permID); ok {
-		err = e.cfg.Store.ResolvePermissionPrompt(persistCtx, permID, string(sent))
+		err := e.cfg.Store.ResolvePermissionPrompt(persistCtx, permID, string(sent))
 		if err == nil {
 			e.clearSentPerm(permID)
 		}
 		return err
 	}
 
-	if err = provider.RespondPermission(ctx, sessionID, agent.PermissionReply{
+	if err := provider.RespondPermission(ctx, sessionID, agent.PermissionReply{
 		PermissionID: permID,
 		Decision:     decision,
 	}); err != nil {
@@ -152,7 +156,7 @@ func (e *SessionEngine) ResolvePermission(ctx context.Context, sessionID, permID
 	}
 	e.markSentPerm(permID, decision)
 
-	err = e.cfg.Store.ResolvePermissionPrompt(persistCtx, permID, string(decision))
+	err := e.cfg.Store.ResolvePermissionPrompt(persistCtx, permID, string(decision))
 	if err == nil {
 		e.clearSentPerm(permID)
 	}
