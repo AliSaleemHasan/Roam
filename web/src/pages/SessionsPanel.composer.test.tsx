@@ -259,18 +259,17 @@ function voiceGraphic(button: HTMLElement): {
   ariaHidden: string | null;
 } {
   const children = Array.from(button.children);
-  const only = children.length === 1 ? children[0] : null;
-  const svg = only !== null && only.tagName.toLowerCase() === "svg";
-  return {
-    svg,
-    ariaHidden: svg ? only.getAttribute("aria-hidden") : null,
-  };
+  const only = children.length === 1 ? (children[0] ?? null) : null;
+  if (only === null || only.tagName.toLowerCase() !== "svg") {
+    return { svg: false, ariaHidden: null };
+  }
+  return { svg: true, ariaHidden: only.getAttribute("aria-hidden") };
 }
 
 function transcriptFrame(list: HTMLElement): HTMLElement {
   let node: HTMLElement | null = list;
   while (node !== null) {
-    const parent = node.parentElement;
+    const parent: HTMLElement | null = node.parentElement;
     if (parent === null) {
       return node;
     }
