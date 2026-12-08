@@ -332,7 +332,7 @@ func (e *SessionEngine) SendInput(ctx context.Context, sessionID string, input a
 	ms, ok := e.sessions[sessionID]
 	e.mu.Unlock()
 	if !ok {
-		return ErrSessionNotFound
+		return e.sendStoredInput(ctx, sessionID, input)
 	}
 
 	state := ms.getState()
@@ -341,6 +341,14 @@ func (e *SessionEngine) SendInput(ctx context.Context, sessionID string, input a
 	}
 
 	return ms.getProvider().SendInput(ctx, sessionID, input)
+}
+
+func (e *SessionEngine) sendStoredInput(ctx context.Context, sessionID string, input agent.Input) error {
+	if input.Audio != nil {
+		return ErrSessionNotFound
+	}
+	_, err := e.Resume(ctx, sessionID, input.Text)
+	return err
 }
 
 func (e *SessionEngine) Resize(ctx context.Context, sessionID string, rows, cols uint16) error {
