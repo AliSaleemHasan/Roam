@@ -104,6 +104,25 @@ export function HomePage({
         </header>
       )}
 
+      <SessionsPanel
+        capabilities={workspace.capabilities}
+        projects={workspace.projects}
+        sessions={workspace.sessions}
+        loading={workspace.loading}
+        error={workspace.error}
+        onStartSession={workspace.startSession}
+        onEndSession={workspace.endSession}
+        onDeleteSession={workspace.deleteSession}
+        onSessionsChanged={workspace.replaceSessions}
+        onRescan={workspace.rescan}
+        onConnectProvider={workspace.connectProvider}
+        onConversationChange={reportConversation}
+        onSelectSection={onSelectSection}
+        onOpenSessions={() => {
+          onSelectSection?.("sessions");
+        }}
+        surface={section === "sessions" ? "page" : "menu"}
+      />
       {section === "device" ? (
         <dl className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
           <div>
@@ -135,23 +154,7 @@ export function HomePage({
           error={workspace.error}
           onAddProject={workspace.addProject}
         />
-      ) : (
-        <SessionsPanel
-          capabilities={workspace.capabilities}
-          projects={workspace.projects}
-          sessions={workspace.sessions}
-          loading={workspace.loading}
-          error={workspace.error}
-          onStartSession={workspace.startSession}
-          onEndSession={workspace.endSession}
-          onDeleteSession={workspace.deleteSession}
-          onSessionsChanged={workspace.replaceSessions}
-          onRescan={workspace.rescan}
-          onConnectProvider={workspace.connectProvider}
-          onConversationChange={reportConversation}
-          onSelectSection={onSelectSection}
-        />
-      )}
+      ) : null}
     </section>
   );
 }

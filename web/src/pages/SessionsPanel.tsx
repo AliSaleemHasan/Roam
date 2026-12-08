@@ -58,6 +58,8 @@ export interface SessionsPanelProps {
   ) => Promise<ConnectProviderResponse>;
   readonly onConversationChange?: (open: boolean) => void;
   readonly onSelectSection?: (section: SessionsMenuSection) => void;
+  readonly onOpenSessions?: () => void;
+  readonly surface?: "page" | "menu";
 }
 
 function isSessionStatus(status: string): status is SessionStatus {
@@ -119,6 +121,8 @@ export function SessionsPanel({
   onConnectProvider,
   onConversationChange,
   onSelectSection,
+  onOpenSessions,
+  surface = "page",
 }: SessionsPanelProps): ReactElement {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [events, setEvents] = useState<readonly AppliedServerEvent[]>([]);
@@ -250,6 +254,12 @@ export function SessionsPanel({
       setEvents([]);
     }
     setActiveSessionId(sessionId);
+    onOpenSessions?.();
+  }
+
+  function leaveForSection(section: SessionsMenuSection): void {
+    setActiveSessionId(null);
+    onSelectSection?.(section);
   }
 
   async function handleStartSession(
@@ -317,6 +327,7 @@ export function SessionsPanel({
   }));
 
   const sessionOpen = activeSession !== null;
+  const showConversation = sessionOpen && surface !== "menu";
   const activeProject =
     activeSession === null
       ? undefined
@@ -495,8 +506,16 @@ export function SessionsPanel({
   );
 
   return (
-    <div className={sessionOpen ? "flex min-h-0 flex-1 flex-col gap-4" : "space-y-6"}>
-      {error !== null ? (
+    <div
+      className={
+        showConversation
+          ? "flex min-h-0 flex-1 flex-col gap-4"
+          : surface === "menu"
+            ? "flex justify-end"
+            : "space-y-6"
+      }
+    >
+      {error !== null && surface !== "menu" ? (
         <div
           role="alert"
           className="border border-border px-3 py-2 text-sm text-fg"
@@ -505,10 +524,10 @@ export function SessionsPanel({
         </div>
       ) : null}
 
-      {sessionOpen ? null : (
+      {showConversation ? null : (
         <div className="flex justify-end">
           <SessionsMenu
-            onSelectSection={onSelectSection}
+            onSelectSection={leaveForSection}
             onExpandedChange={setMenuExpanded}
           >
             {(menu) => menuBody(menu.close)}
@@ -516,14 +535,18 @@ export function SessionsPanel({
         </div>
       )}
 
-      {sessionOpen || menuExpanded ? null : sessionCatalog(null)}
+      {showConversation || surface === "menu" ? null : (
+        <p className="text-base text-fg">
+          Open the menu to start or continue a session.
+        </p>
+      )}
 
-      {activeSession !== null ? (
+      {showConversation ? (
         <div className="flex min-h-0 flex-1 flex-col gap-4">
           <div className="flex justify-end">
             <SessionsMenu
               closedTargets={closedTargets}
-              onSelectSection={onSelectSection}
+              onSelectSection={leaveForSection}
               onExpandedChange={setMenuExpanded}
             >
               {(menu) => menuBody(menu.close)}
