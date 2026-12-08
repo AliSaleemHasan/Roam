@@ -160,6 +160,15 @@ function borderUtilities(className: string): readonly string[] {
   });
 }
 
+// Absence is false. A rounded card returns the utilities so the failure names them.
+function roundedCard(className: string): false | readonly string[] {
+  const utilities = className.split(/\s+/).filter((token) => {
+    const utility = token.slice(token.lastIndexOf(":") + 1);
+    return utility === "rounded" || utility.startsWith("rounded-");
+  });
+  return utilities.length > 0 ? utilities : false;
+}
+
 function visibleText(element: HTMLElement): string {
   const parts: string[] = [];
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -317,6 +326,10 @@ it("pins a borderless Message field and a microphone under the transcript", asyn
 
   const voice = screen.getByRole("button", { name: "Press to speak" });
   const field = messageField(voice);
+  const form = voice.closest("form");
+  if (!(form instanceof HTMLFormElement)) {
+    throw new Error("open session voice control is not in a form");
+  }
   const stream = screen.getByRole("list", { name: "Session stream" });
   const region = stream.parentElement ?? stream;
   const frame = transcriptFrame(region);
@@ -330,6 +343,8 @@ it("pins a borderless Message field and a microphone under the transcript", asyn
     voiceBorders: borderUtilities(voice.className),
     fieldWider: boxWidth(field) > boxWidth(voice),
     transcriptBorders: borderUtilities(frame.className),
+    composerBorders: borderUtilities(form.className),
+    composerRounded: roundedCard(form.className),
   }).toEqual({
     fieldName: "Message",
     fieldBorders: [],
@@ -339,5 +354,7 @@ it("pins a borderless Message field and a microphone under the transcript", asyn
     voiceBorders: [],
     fieldWider: true,
     transcriptBorders: [],
+    composerBorders: [],
+    composerRounded: false,
   });
 });
