@@ -446,7 +446,7 @@ export function SessionsPanel({
       {sessionOpen ? null : sessionCatalog(null)}
 
       {activeSession !== null ? (
-        <div className="flex min-h-0 flex-1 flex-col gap-4 border-b border-border py-5">
+        <div className="flex min-h-0 flex-1 flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h2
