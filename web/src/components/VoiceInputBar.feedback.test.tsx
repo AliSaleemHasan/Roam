@@ -289,7 +289,7 @@ function release(element: HTMLElement): void {
 }
 
 function typePrompt(value: string): HTMLElement {
-  const composer = screen.getByRole("textbox", { name: "Prompt" });
+  const composer = screen.getByRole("textbox", { name: "Message" });
   fireEvent.change(composer, { target: { value } });
   return composer;
 }
@@ -358,12 +358,12 @@ describe("VoiceInputBar feedback", () => {
 
     press(speak);
     expect(await screen.findByText("Listening…")).toBeVisible();
-    expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("");
     expect(fetchMock).not.toHaveBeenCalled();
 
     release(speak);
     await waitFor(() => {
-      expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveValue(
+      expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue(
         TRANSCRIPT,
       );
     });
@@ -374,7 +374,7 @@ describe("VoiceInputBar feedback", () => {
     removeSpeechRecognition();
 
     render(<VoiceInputBar sessionId={SESSION_ID} model={TEXT_MODEL} />);
-    const composer = screen.getByRole("textbox", { name: "Prompt" });
+    const composer = screen.getByRole("textbox", { name: "Message" });
     press(screen.getByRole("button", { name: "Press to speak" }));
 
     const notice = await screen.findByText(SPEECH_UNAVAILABLE);

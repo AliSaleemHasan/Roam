@@ -452,7 +452,7 @@ describe("VoiceInputBar", () => {
     release(speak);
 
     await waitFor(() => {
-      expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveValue(
+      expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue(
         TRANSCRIPT,
       );
     });
@@ -473,7 +473,7 @@ describe("VoiceInputBar", () => {
     fetchMock.mockClear();
 
     render(<VoiceInputBar sessionId={SESSION_ID} model={TEXT_MODEL} />);
-    const composer = screen.getByRole("textbox", { name: "Prompt" });
+    const composer = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(composer, { target: { value: TYPED_WITHOUT_SPEECH } });
     expect(composer).toHaveValue(TYPED_WITHOUT_SPEECH);
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
@@ -504,7 +504,7 @@ describe("VoiceInputBar", () => {
     expect(message).toBeVisible();
     expect(fetchMock).not.toHaveBeenCalled();
 
-    const composer = screen.getByRole("textbox", { name: "Prompt" });
+    const composer = screen.getByRole("textbox", { name: "Message" });
     expect(composer).toBeEnabled();
     fireEvent.change(composer, { target: { value: TYPED_AFTER_DENIAL } });
     expect(composer).toHaveValue(TYPED_AFTER_DENIAL);
@@ -520,6 +520,6 @@ describe("VoiceInputBar", () => {
     expect(headers.get("Content-Type")).toBe("application/json");
     expect(readJsonObject(init?.body)).toEqual({ text: TYPED_AFTER_DENIAL });
     expect(screen.getByText(DENIAL_MESSAGE)).toBeVisible();
-    expect(screen.getByRole("textbox", { name: "Prompt" })).toBeEnabled();
+    expect(screen.getByRole("textbox", { name: "Message" })).toBeEnabled();
   });
 });

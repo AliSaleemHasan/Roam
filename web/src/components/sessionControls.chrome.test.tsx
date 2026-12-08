@@ -305,22 +305,22 @@ describe("session control chrome", () => {
     });
   });
 
-  it("restyles voice send to an ink button and keeps the listen label", () => {
+  it("restyles voice send to an ink button and keeps press-to-speak as the voice name", () => {
     const { container } = render(
       <VoiceInputBar sessionId={SESSION_ID} model={TEXT_MODEL} />,
     );
 
     const observed = {
-      prompt: visibleText(screen.getByText("Prompt")),
+      prompt: visibleText(screen.getByText("Message")),
       speak: quietFacts("Press to speak"),
       send: buttonFacts("Send"),
       markup: tokenFlags(screenRoot(container), WASH),
     };
 
     expect(observed).toEqual({
-      prompt: "Prompt",
+      prompt: "Message",
       speak: {
-        name: "Press to speak",
+        name: "",
         classes: QUIET_BUTTON,
       },
       send: {

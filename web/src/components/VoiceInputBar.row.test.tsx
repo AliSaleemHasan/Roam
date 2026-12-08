@@ -97,7 +97,7 @@ function rowFacts(
     send.parentElement === parent;
   const names = new Map<Element, string>([
     [speak, "Press to speak"],
-    [prompt, "Prompt"],
+    [prompt, "Message"],
     [send, "Send"],
   ]);
   const order =
@@ -155,9 +155,9 @@ function installBrowserEnter(): () => void {
 }
 
 function composer(): HTMLTextAreaElement {
-  const field = screen.getByRole("textbox", { name: "Prompt" });
+  const field = screen.getByRole("textbox", { name: "Message" });
   if (!(field instanceof HTMLTextAreaElement)) {
-    throw new Error("Prompt is not a textarea");
+    throw new Error("Message is not a textarea");
   }
   return field;
 }
@@ -175,11 +175,11 @@ describe("VoiceInputBar row", () => {
     vi.restoreAllMocks();
   });
 
-  it("places Press to speak, Prompt, and Send on one row", () => {
+  it("places Press to speak, Message, and Send on one row", () => {
     render(<VoiceInputBar sessionId={SESSION_ID} model={TEXT_MODEL} />);
 
     const speak = screen.getByRole("button", { name: "Press to speak" });
-    const prompt = screen.getByRole("textbox", { name: "Prompt" });
+    const prompt = screen.getByRole("textbox", { name: "Message" });
     const send = screen.getByRole("button", { name: "Send" });
     const form = prompt.closest("form");
 
@@ -207,7 +207,7 @@ describe("VoiceInputBar row", () => {
       inOneForm: true,
       sharedParent: true,
       flexRow: true,
-      order: ["Press to speak", "Prompt", "Send"],
+      order: ["Press to speak", "Message", "Send"],
     });
   });
 
