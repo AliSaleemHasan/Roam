@@ -332,15 +332,28 @@ func (e *SessionEngine) SendInput(ctx context.Context, sessionID string, input a
 	ms, ok := e.sessions[sessionID]
 	e.mu.Unlock()
 	if !ok {
-		return ErrSessionNotFound
+		return e.sendStoredInput(ctx, sessionID, input)
 	}
+	return e.sendLiveInput(ctx, ms, sessionID, input)
+}
 
+func (e *SessionEngine) sendLiveInput(ctx context.Context, ms *managedSession, sessionID string, input agent.Input) error {
 	state := ms.getState()
-	if isTerminal(state) || state == agent.StatePausedResumable {
+	if state != agent.StateRunning && state != agent.StateWaitingPermission {
 		return ErrInvalidTransition
 	}
-
 	return ms.getProvider().SendInput(ctx, sessionID, input)
+}
+
+func (e *SessionEngine) sendStoredInput(ctx context.Context, sessionID string, input agent.Input) error {
+	if input.Audio != nil {
+		if _, err := e.Resume(ctx, sessionID, ""); err != nil {
+			return err
+		}
+		return e.SendInput(ctx, sessionID, input)
+	}
+	_, err := e.Resume(ctx, sessionID, input.Text)
+	return err
 }
 
 func (e *SessionEngine) Resize(ctx context.Context, sessionID string, rows, cols uint16) error {
