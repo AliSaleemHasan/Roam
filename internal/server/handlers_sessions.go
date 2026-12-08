@@ -265,13 +265,8 @@ func (h *apiHandlers) postSessionAudioInput(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	id := chi.URLParam(r, "id")
-	sess, err := h.deps.Store.GetSession(r.Context(), id)
-	if err != nil {
+	if _, err := h.deps.Store.GetSession(r.Context(), id); err != nil {
 		writeAPIError(w, r, err)
-		return
-	}
-	if !sessionAcceptsInput(sess.Status) {
-		writeAPIError(w, r, session.ErrInvalidTransition)
 		return
 	}
 	if err := r.ParseMultipartForm(DefaultMaxMultipartBodyBytes); err != nil {
@@ -605,15 +600,6 @@ func checkpointToJSON(cp store.Checkpoint) checkpointJSON {
 		GitHeadSHA:      cp.GitHeadSHA,
 		FailureReason:   cp.FailureReason,
 		CreatedAt:       cp.CreatedAt,
-	}
-}
-
-func sessionAcceptsInput(status string) bool {
-	switch agent.SessionState(status) {
-	case agent.StateRunning, agent.StateWaitingPermission:
-		return true
-	default:
-		return false
 	}
 }
 

@@ -345,7 +345,10 @@ func (e *SessionEngine) SendInput(ctx context.Context, sessionID string, input a
 
 func (e *SessionEngine) sendStoredInput(ctx context.Context, sessionID string, input agent.Input) error {
 	if input.Audio != nil {
-		return ErrSessionNotFound
+		if _, err := e.Resume(ctx, sessionID, ""); err != nil {
+			return err
+		}
+		return e.SendInput(ctx, sessionID, input)
 	}
 	_, err := e.Resume(ctx, sessionID, input.Text)
 	return err
