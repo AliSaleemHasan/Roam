@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomePage } from "../pages/HomePage";
 import type { PairResponse } from "../types/device";
 import type { CapabilitiesResponse, ProjectRecord } from "../types/workspace";
@@ -125,9 +125,52 @@ function stubWorkspaceApi(options: StubOptions): {
   };
 }
 
+// jsdom has no HTMLDialogElement.showModal. Opening the menu calls it.
+function installModalDialog(): () => void {
+  const proto = HTMLDialogElement.prototype;
+  const previousShowModal = proto.showModal;
+  const previousClose = proto.close;
+
+  proto.showModal = function showModal(this: HTMLDialogElement): void {
+    this.open = true;
+  };
+
+  proto.close = function close(this: HTMLDialogElement): void {
+    this.open = false;
+  };
+
+  return () => {
+    if (typeof previousShowModal === "function") {
+      proto.showModal = previousShowModal;
+    } else {
+      Reflect.deleteProperty(proto, "showModal");
+    }
+    if (typeof previousClose === "function") {
+      proto.close = previousClose;
+    } else {
+      Reflect.deleteProperty(proto, "close");
+    }
+  };
+}
+
+async function openConnectMenu(): Promise<void> {
+  fireEvent.click(await screen.findByRole("button", { name: "Menu" }));
+  expect(
+    await screen.findByRole("dialog", { name: "Sessions" }),
+  ).toBeVisible();
+}
+
 describe("ConnectProviderCard in SessionsPanel", () => {
+  let restoreModalDialog: (() => void) | null = null;
+
+  beforeEach(() => {
+    restoreModalDialog = installModalDialog();
+  });
+
   afterEach(() => {
     cleanup();
+    restoreModalDialog?.();
+    restoreModalDialog = null;
     vi.restoreAllMocks();
   });
 
@@ -157,6 +200,7 @@ describe("ConnectProviderCard in SessionsPanel", () => {
     });
 
     render(<HomePage section="sessions" device={DEVICE} />);
+    await openConnectMenu();
 
     const scanButton = await screen.findByRole("button", {
       name: /scan again/i,
@@ -231,6 +275,7 @@ describe("ConnectProviderCard in SessionsPanel", () => {
     });
 
     render(<HomePage section="sessions" device={DEVICE} />);
+    await openConnectMenu();
 
     fireEvent.click(await screen.findByRole("button", { name: /ollama/i }));
     const urlInput = screen.getByLabelText<HTMLInputElement>(/url/i);
@@ -303,6 +348,7 @@ describe("ConnectProviderCard in SessionsPanel", () => {
     });
 
     render(<HomePage section="sessions" device={DEVICE} />);
+    await openConnectMenu();
 
     fireEvent.click(await screen.findByRole("button", { name: /custom/i }));
 
@@ -351,6 +397,7 @@ describe("ConnectProviderCard in SessionsPanel", () => {
     });
 
     render(<HomePage section="sessions" device={DEVICE} />);
+    await openConnectMenu();
 
     const toggle = await screen.findByRole("button", {
       name: /connect\s*\/\s*scan/i,
