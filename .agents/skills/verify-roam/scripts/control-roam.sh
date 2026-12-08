@@ -477,16 +477,20 @@ cmd_ui() {
 
   if [ "$target" = "web" ] || [ "$target" = "all" ]; then
     ensure_go_path
-    if [ ! -x "$BIN_PATH" ]; then
+    local pwa_stale=0
+    if [ ! -x "$BIN_PATH" ] || [ ! -f "$REPO_ROOT/web/dist/index.html" ]; then
+      pwa_stale=1
+    elif [ "$REPO_ROOT/web/dist/index.html" -nt "$BIN_PATH" ]; then
+      pwa_stale=1
+    elif find "$REPO_ROOT/web/src" -type f -newer "$REPO_ROOT/web/dist/index.html" -print -quit | grep -q .; then
+      pwa_stale=1
+    fi
+    if [ "$pwa_stale" -eq 1 ]; then
       echo "[ui] building bin/roam with -tags embedweb"
-      if [ ! -f "$REPO_ROOT/web/dist/index.html" ]; then
-        (cd "$REPO_ROOT" && npm --prefix web run build && node web/scripts/precompress.mjs web/dist/assets)
-      fi
-      if [ ! -f "$REPO_ROOT/internal/webui/dist/index.html" ]; then
-        rm -rf "$REPO_ROOT/internal/webui/dist"
-        mkdir -p "$REPO_ROOT/internal/webui/dist"
-        cp -a "$REPO_ROOT/web/dist/." "$REPO_ROOT/internal/webui/dist/"
-      fi
+      (cd "$REPO_ROOT" && npm --prefix web run build && node web/scripts/precompress.mjs web/dist/assets)
+      rm -rf "$REPO_ROOT/internal/webui/dist"
+      mkdir -p "$REPO_ROOT/internal/webui/dist"
+      cp -a "$REPO_ROOT/web/dist/." "$REPO_ROOT/internal/webui/dist/"
       (cd "$REPO_ROOT" && CGO_ENABLED=0 go build -tags embedweb -o bin/roam ./cmd/roam)
     fi
   fi

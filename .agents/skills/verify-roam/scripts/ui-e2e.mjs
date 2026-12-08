@@ -1066,14 +1066,31 @@ async function clickNamedButton(browser, label) {
 
 async function clickNav(browser, label) {
   const clicked = await browser.evalJS(`(() => {
-    const button = Array.from(document.querySelectorAll("nav button")).find(
+    const navButton = Array.from(document.querySelectorAll("nav button")).find(
       (node) => node.textContent?.trim() === ${JSON.stringify(label)},
     );
-    if (!button) return false;
-    button.click();
-    return true;
+    if (navButton) {
+      navButton.click();
+      return "nav";
+    }
+    const menu = Array.from(document.querySelectorAll("button")).find(
+      (node) => node.getAttribute("aria-label") === "Menu" && !node.closest("nav"),
+    );
+    if (!menu) return "missing";
+    if (${JSON.stringify(label)} === "Sessions") return "already-sessions";
+    menu.click();
+    const dialog = document.querySelector('dialog[open][aria-label="Sessions"]');
+    const choice = dialog && Array.from(dialog.querySelectorAll("button")).find(
+      (node) => node.textContent?.trim() === ${JSON.stringify(label)},
+    );
+    if (!choice) return "missing-choice";
+    choice.click();
+    return "menu";
   })()`);
-  assert(clicked, `expected nav button "${label}"`);
+  assert(
+    clicked === "nav" || clicked === "menu" || clicked === "already-sessions",
+    `expected nav button "${label}"`,
+  );
 }
 
 async function readTerminal(browser) {
