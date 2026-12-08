@@ -167,8 +167,10 @@ func (e *SessionEngine) Handoff(ctx context.Context, sessionID, targetAgentID, t
 	}
 	ms, live := e.sessions[sessionID]
 	e.mu.Unlock()
-	if live && ms.getState() != agent.StatePausedResumable {
-		return store.Session{}, ErrInvalidTransition
+	if live {
+		if err := requirePausedHandoff(ms); err != nil {
+			return store.Session{}, err
+		}
 	}
 
 	sess, err := e.Get(ctx, sessionID)
@@ -202,8 +204,8 @@ func (e *SessionEngine) Handoff(ctx context.Context, sessionID, targetAgentID, t
 		if existing, ok := e.sessions[sessionID]; ok {
 			ms = existing
 			e.mu.Unlock()
-			if ms.getState() != agent.StatePausedResumable {
-				return store.Session{}, ErrInvalidTransition
+			if err := requirePausedHandoff(ms); err != nil {
+				return store.Session{}, err
 			}
 		} else {
 			e.sessions[sessionID] = ms
@@ -217,8 +219,8 @@ func (e *SessionEngine) Handoff(ctx context.Context, sessionID, targetAgentID, t
 	if err := e.finishLiveRun(ctx, ms); err != nil {
 		return store.Session{}, err
 	}
-	if ms.getState() != agent.StatePausedResumable {
-		return store.Session{}, ErrInvalidTransition
+	if err := requirePausedHandoff(ms); err != nil {
+		return store.Session{}, err
 	}
 
 	cp, cpErr := e.cfg.Store.LatestCheckpoint(ctx, sessionID)
@@ -295,6 +297,13 @@ func (e *SessionEngine) Handoff(ctx context.Context, sessionID, targetAgentID, t
 		return store.Session{}, resumeErr
 	}
 	return switched, nil
+}
+
+func requirePausedHandoff(ms *managedSession) error {
+	if ms.getState() != agent.StatePausedResumable {
+		return ErrInvalidTransition
+	}
+	return nil
 }
 
 func completedSteps(ctx context.Context, st store.Store, sessionID string) ([]string, error) {
