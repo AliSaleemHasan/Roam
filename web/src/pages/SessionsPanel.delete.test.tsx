@@ -303,7 +303,7 @@ describe("SessionsPanel delete session", () => {
     render(<HomePage section="sessions" device={DEVICE} />);
     expect(await screen.findByRole("combobox", { name: "Project" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: OPEN_SESSION }));
-    fireEvent.click(screen.getByRole("button", { name: "Sessions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     return screen.getByRole("dialog", { name: "Sessions" });
   }
 
@@ -330,7 +330,7 @@ describe("SessionsPanel delete session", () => {
     const view = render(<HomePage section="sessions" device={DEVICE} />);
     expect(await screen.findByRole("combobox", { name: "Project" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: OPEN_SESSION }));
-    fireEvent.click(screen.getByRole("button", { name: "Sessions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     const menu = screen.getByRole("dialog", { name: "Sessions" });
     const confirm = openDeleteConfirm(menu);
 
@@ -413,7 +413,7 @@ describe("SessionsPanel delete session", () => {
     expect(screen.queryByRole("heading", { level: 1, name: "Sessions" })).not.toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Session stream" })).toBeVisible();
 
-    const sessionsButton = screen.getByRole("button", { name: "Sessions" });
+    const sessionsButton = screen.getByRole("button", { name: "Menu" });
     if (sessionsButton.getAttribute("aria-expanded") !== "true") {
       fireEvent.click(sessionsButton);
     }

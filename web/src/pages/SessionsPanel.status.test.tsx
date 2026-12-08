@@ -175,7 +175,7 @@ describe("SessionsPanel live status", () => {
 
     fireEvent.click(sessionButton());
 
-    const sessionsButton = screen.getByRole("button", { name: "Sessions" });
+    const sessionsButton = screen.getByRole("button", { name: "Menu" });
     expect(sessionsButton).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(sessionsButton);
     const row = within(screen.getByRole("dialog", { name: "Sessions" })).getByRole("button", {

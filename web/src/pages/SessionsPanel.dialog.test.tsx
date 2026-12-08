@@ -224,7 +224,7 @@ describe("SessionsPanel open session menu", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /claude-code · claude-sonnet/ }));
 
-    const sessionsButton = screen.getByRole("button", { name: "Sessions" });
+    const sessionsButton = screen.getByRole("button", { name: "Menu" });
     expect(sessionsButton).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("heading", { level: 1, name: "Sessions" })).not.toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Sessions" })).not.toBeInTheDocument();
