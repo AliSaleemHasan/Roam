@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "../App";
 import type { ProjectRecord, SessionRecord } from "../types/workspace";
@@ -313,8 +313,12 @@ afterEach(() => {
 it("pins a borderless Message field and a microphone under the transcript", async () => {
   render(<App />);
 
+  fireEvent.click(await screen.findByRole("button", { name: "Menu" }));
+  const dialog = await screen.findByRole("dialog", { name: "Sessions" });
   fireEvent.click(
-    await screen.findByRole("button", { name: /claude-code · claude-sonnet/ }),
+    await within(dialog).findByRole("button", {
+      name: /claude-code · claude-sonnet/,
+    }),
   );
   expect(await screen.findByRole("textbox", { name: "Message" })).toBeVisible();
   expect(

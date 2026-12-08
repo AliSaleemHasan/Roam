@@ -185,8 +185,12 @@ afterEach(() => {
 it("hides the Primary nav behind a borderless Menu while a session is open", async () => {
   render(<App />);
 
+  fireEvent.click(await screen.findByRole("button", { name: "Menu" }));
+  const listed = await screen.findByRole("dialog", { name: "Sessions" });
   fireEvent.click(
-    await screen.findByRole("button", { name: /claude-code · claude-sonnet/ }),
+    await within(listed).findByRole("button", {
+      name: /claude-code · claude-sonnet/,
+    }),
   );
   expect(await screen.findByRole("textbox", { name: "Message" })).toBeVisible();
   expect(

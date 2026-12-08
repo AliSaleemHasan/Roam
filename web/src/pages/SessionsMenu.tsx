@@ -20,6 +20,7 @@ const DESTINATION_CLASS =
   "inline-flex min-h-11 w-full items-center justify-start rounded border border-border bg-canvas px-4 py-2 text-left text-sm font-medium text-fg motion-safe:active:scale-[0.97] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg";
 
 const SECTIONS = [
+  { id: "sessions", label: "Sessions" },
   { id: "projects", label: "Projects" },
   { id: "device", label: "Device" },
 ] as const;

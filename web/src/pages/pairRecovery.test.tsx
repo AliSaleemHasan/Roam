@@ -4,8 +4,9 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getMe, type ProblemDetails } from "../api/client";
 import { App } from "../App";
 import { PairPage } from "./PairPage";
@@ -39,9 +40,52 @@ function requestUrl(input: RequestInfo | URL): string {
   return input.url;
 }
 
+// jsdom has no HTMLDialogElement.showModal. Opening the menu calls it.
+function installModalDialog(): () => void {
+  const proto = HTMLDialogElement.prototype;
+  const previousShowModal = proto.showModal;
+  const previousClose = proto.close;
+  proto.showModal = function showModal(this: HTMLDialogElement): void {
+    this.open = true;
+  };
+  proto.close = function close(this: HTMLDialogElement): void {
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  };
+  return () => {
+    if (typeof previousShowModal === "function") {
+      proto.showModal = previousShowModal;
+    } else {
+      Reflect.deleteProperty(proto, "showModal");
+    }
+    if (typeof previousClose === "function") {
+      proto.close = previousClose;
+    } else {
+      Reflect.deleteProperty(proto, "close");
+    }
+  };
+}
+
+function chooseDevice(): void {
+  fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Sessions" })).getByRole("button", {
+      name: "Device",
+    }),
+  );
+}
+
 describe("pair recovery", () => {
+  let restoreModalDialog: (() => void) | null = null;
+
+  beforeEach(() => {
+    restoreModalDialog = installModalDialog();
+  });
+
   afterEach(() => {
     cleanup();
+    restoreModalDialog?.();
+    restoreModalDialog = null;
     vi.restoreAllMocks();
     window.history.pushState({}, "", "/");
   });
@@ -111,7 +155,7 @@ describe("pair recovery", () => {
     expect(screen.getByText("alice@example.com")).toBeInTheDocument();
     expect(screen.queryByText("Missing pairing code")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Device" }));
+    chooseDevice();
 
     expect(
       await screen.findByRole("heading", { name: "Device" }),
@@ -158,7 +202,7 @@ describe("pair recovery", () => {
       await screen.findByRole("heading", { name: "Sessions" }),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Device" }));
+    chooseDevice();
 
     await waitFor(() => {
       const meCalls = fetchMock.mock.calls.filter(

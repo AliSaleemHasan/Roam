@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   CapabilitiesResponse,
@@ -190,8 +190,40 @@ class FakeWebSocket extends EventTarget {
   }
 }
 
+// jsdom has no HTMLDialogElement.showModal. Opening the menu calls it.
+function installModalDialog(): () => void {
+  const proto = HTMLDialogElement.prototype;
+  const previousShowModal = proto.showModal;
+  const previousClose = proto.close;
+  proto.showModal = function showModal(this: HTMLDialogElement): void {
+    this.open = true;
+  };
+  proto.close = function close(this: HTMLDialogElement): void {
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  };
+  return () => {
+    if (typeof previousShowModal === "function") {
+      proto.showModal = previousShowModal;
+    } else {
+      Reflect.deleteProperty(proto, "showModal");
+    }
+    if (typeof previousClose === "function") {
+      proto.close = previousClose;
+    } else {
+      Reflect.deleteProperty(proto, "close");
+    }
+  };
+}
+
 function sessionButton(name: RegExp): HTMLElement {
-  return screen.getByRole("button", { name });
+  const menu = screen.getByRole("button", { name: "Menu" });
+  if (menu.getAttribute("aria-expanded") !== "true") {
+    fireEvent.click(menu);
+  }
+  return within(screen.getByRole("dialog", { name: "Sessions" })).getByRole("button", {
+    name,
+  });
 }
 
 function socketFor(sessionId: string): FakeWebSocket {
@@ -218,15 +250,19 @@ function emitTerminalChunk(session: SessionRecord, text: string): void {
 
 describe("SessionsPanel terminal session switch", () => {
   let restoreViewport: (() => void) | null = null;
+  let restoreModalDialog: (() => void) | null = null;
 
   beforeEach(() => {
     FakeWebSocket.sockets = [];
     vi.stubGlobal("WebSocket", FakeWebSocket);
     restoreViewport = installViewport();
+    restoreModalDialog = installModalDialog();
   });
 
   afterEach(() => {
     cleanup();
+    restoreModalDialog?.();
+    restoreModalDialog = null;
     if (restoreViewport !== null) {
       restoreViewport();
       restoreViewport = null;

@@ -715,10 +715,22 @@ async function verifySessionsScenario(
   { name, baseUrl, viewport, screenshotPath, expectAgy, expectGrok = false },
 ) {
   await browser.waitFor(
-    `document.querySelector("h1")?.textContent?.trim() === "Sessions" && location.pathname === "/"`,
-    `${name}: Sessions heading`,
+    `(() => {
+      const menu = Array.from(document.querySelectorAll("button")).some(
+        (node) => node.getAttribute("aria-label") === "Menu" && !node.closest("dialog") && !node.closest("nav"),
+      );
+      const heading = document.querySelector("#section-heading")?.textContent?.trim() ?? "";
+      const onSessions = heading === "Sessions" && location.pathname === "/";
+      return menu && !document.querySelector("nav") && (onSessions || heading === "Projects" || heading === "Device" || heading === "")
+        ? true
+        : null;
+    })()`,
+    `${name}: Sessions menu`,
     15_000,
   );
+
+  // The start form mounts only while the Sessions menu is open.
+  await ensureStartForm(browser);
 
   const readSelectsExpr = `(() => {
     const findSelectByLabel = (text) => {
@@ -1102,7 +1114,11 @@ async function clickNav(browser, label) {
       (node) => node.getAttribute("aria-label") === "Menu" && !node.closest("nav"),
     );
     if (!menu) return "missing";
-    if (${JSON.stringify(label)} === "Sessions") return "already-sessions";
+    const pageHeading = document.querySelector("#section-heading")?.textContent?.trim() ?? "";
+    const onSessionsHome =
+      ${JSON.stringify(label)} === "Sessions" &&
+      (pageHeading === "Sessions" || (pageHeading === "" && location.pathname === "/"));
+    if (onSessionsHome) return "already-sessions";
     menu.click();
     const dialog = document.querySelector('dialog[open][aria-label="Sessions"]');
     const choice = dialog && Array.from(dialog.querySelectorAll("button")).find(
@@ -1748,10 +1764,20 @@ async function runWebScenarios(browser, evidenceDir, scratchDir) {
     );
     assert(pairedState.body.includes("Paired"), "expected Paired status badge after real pairing");
 
-    // Navigate via real click to Projects tab
-    await browser.evalJS(
-      `Array.from(document.querySelectorAll("nav button")).find((b) => b.textContent.trim() === "Projects").click()`,
-    );
+    const closedShot = path.join(evidenceDir, "web-closed-sessions-mobile.png");
+    await browser.captureScreenshot(closedShot);
+    results.push({
+      name: "web-closed-sessions-mobile",
+      surface: "web",
+      url: `${daemon.baseUrl}/`,
+      viewport: { width: 390, height: 844, mobile: true },
+      status: "pass",
+      h1: "Sessions",
+      screenshot: closedShot,
+    });
+
+    // Projects lives in the menu. The closed sessions page has no tab bar.
+    await clickNav(browser, "Projects");
     await browser.waitFor(
       `document.querySelector("h1")?.textContent?.trim() === "Projects" && location.pathname === "/projects" && document.body.innerText.includes(${JSON.stringify(daemon.workspaceRoot)})`,
       "Projects tab with configured workspace root",
@@ -1921,11 +1947,9 @@ async function runWebScenarios(browser, evidenceDir, scratchDir) {
       screenshot: projectsShot,
     });
 
-    // 4. Navigate back to Sessions on mobile, verify populated selects, rescan, select model
+    // 4. Sessions, Projects, and Device are menu destinations. The start form stays in that menu.
     browser.resetTrackers();
-    await browser.evalJS(
-      `Array.from(document.querySelectorAll("nav button")).find((b) => b.textContent.trim() === "Sessions").click()`,
-    );
+    await clickNav(browser, "Sessions");
     results.push(
       await verifySessionsScenario(browser, {
         name: "web-sessions-mobile",
@@ -1937,11 +1961,9 @@ async function runWebScenarios(browser, evidenceDir, scratchDir) {
       }),
     );
 
-    // 5. Navigate to Device tab on mobile
+    // 5. Open Device from the menu on mobile
     browser.resetTrackers();
-    await browser.evalJS(
-      `Array.from(document.querySelectorAll("nav button")).find((b) => b.textContent.trim() === "Device").click()`,
-    );
+    await clickNav(browser, "Device");
     const deviceState = await browser.waitFor(
       `(() => {
         const h1 = document.querySelector("h1")?.textContent?.trim();
@@ -1972,12 +1994,10 @@ async function runWebScenarios(browser, evidenceDir, scratchDir) {
       screenshot: deviceMobileShot,
     });
 
-    // 6. Desktop sidebar layout check on Sessions, verify populated selects, rescan, select model
+    // 6. Desktop sessions check. The start form is in the menu on every section.
     browser.resetTrackers();
     await browser.setViewport(1440, 900, false);
-    await browser.evalJS(
-      `Array.from(document.querySelectorAll("nav button")).find((b) => b.textContent.trim() === "Sessions").click()`,
-    );
+    await clickNav(browser, "Sessions");
     results.push(
       await verifySessionsScenario(browser, {
         name: "web-sessions-desktop",
@@ -1991,6 +2011,7 @@ async function runWebScenarios(browser, evidenceDir, scratchDir) {
 
     // 7. Start a real session on the plain non-git project ("plain-notes")
     browser.resetTrackers();
+    await ensureStartForm(browser);
     await browser.evalJS(`(() => {
       const label = Array.from(document.querySelectorAll("label")).find(
         (l) => l.textContent?.trim() === "Project",

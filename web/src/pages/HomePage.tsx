@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import type { PairResponse } from "../types/device";
 import { ProjectsPanel } from "./ProjectsPanel";
+import type { SessionsMenuSection } from "./SessionsMenu";
 import { SessionsPanel } from "./SessionsPanel";
 import { useWorkspaceData } from "./useWorkspaceData";
 
-export type ShellSection = "sessions" | "projects" | "device";
+export type ShellSection = SessionsMenuSection;
 
 export interface HomePageProps {
   readonly section: ShellSection;
@@ -104,6 +105,25 @@ export function HomePage({
         </header>
       )}
 
+      <SessionsPanel
+        capabilities={workspace.capabilities}
+        projects={workspace.projects}
+        sessions={workspace.sessions}
+        loading={workspace.loading}
+        error={workspace.error}
+        onStartSession={workspace.startSession}
+        onEndSession={workspace.endSession}
+        onDeleteSession={workspace.deleteSession}
+        onSessionsChanged={workspace.replaceSessions}
+        onRescan={workspace.rescan}
+        onConnectProvider={workspace.connectProvider}
+        onConversationChange={reportConversation}
+        onSelectSection={onSelectSection}
+        onOpenSessions={() => {
+          onSelectSection?.("sessions");
+        }}
+        surface={section === "sessions" ? "page" : "menu"}
+      />
       {section === "device" ? (
         <dl className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
           <div>
@@ -135,23 +155,7 @@ export function HomePage({
           error={workspace.error}
           onAddProject={workspace.addProject}
         />
-      ) : (
-        <SessionsPanel
-          capabilities={workspace.capabilities}
-          projects={workspace.projects}
-          sessions={workspace.sessions}
-          loading={workspace.loading}
-          error={workspace.error}
-          onStartSession={workspace.startSession}
-          onEndSession={workspace.endSession}
-          onDeleteSession={workspace.deleteSession}
-          onSessionsChanged={workspace.replaceSessions}
-          onRescan={workspace.rescan}
-          onConnectProvider={workspace.connectProvider}
-          onConversationChange={reportConversation}
-          onSelectSection={onSelectSection}
-        />
-      )}
+      ) : null}
     </section>
   );
 }
