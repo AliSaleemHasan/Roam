@@ -1,0 +1,94 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { SessionsMenu } from "./SessionsMenu";
+
+const menuStylesheet = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "sessions-menu.css",
+);
+
+// jsdom has no HTMLDialogElement.showModal. Opening the menu calls it.
+function installModalDialog(): () => void {
+  const proto = HTMLDialogElement.prototype;
+  const previousShowModal = proto.showModal;
+  const previousClose = proto.close;
+
+  proto.showModal = function showModal(this: HTMLDialogElement): void {
+    this.open = true;
+  };
+
+  proto.close = function close(this: HTMLDialogElement): void {
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  };
+
+  return () => {
+    if (typeof previousShowModal === "function") {
+      proto.showModal = previousShowModal;
+    } else {
+      Reflect.deleteProperty(proto, "showModal");
+    }
+    if (typeof previousClose === "function") {
+      proto.close = previousClose;
+    } else {
+      Reflect.deleteProperty(proto, "close");
+    }
+  };
+}
+
+let restoreModalDialog: (() => void) | null = null;
+
+beforeEach(() => {
+  restoreModalDialog = installModalDialog();
+});
+
+afterEach(() => {
+  cleanup();
+  restoreModalDialog?.();
+  restoreModalDialog = null;
+});
+
+it("sizes the Sessions dialog stylesheet to the viewport", () => {
+  const css = readFileSync(menuStylesheet, "utf8");
+
+  expect({
+    width: css.includes("width: 100dvw"),
+    height: css.includes("height: 100dvh"),
+    drawerWidth: css.includes("min(20rem"),
+    borderRight: css.includes("border-right"),
+  }).toEqual({
+    width: true,
+    height: true,
+    drawerWidth: false,
+    borderRight: false,
+  });
+});
+
+it("stays open when the menu surface is clicked and closes from Close", () => {
+  render(<SessionsMenu>{() => null}</SessionsMenu>);
+
+  fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+  const dialog = screen.getByRole("dialog", { name: "Sessions" });
+
+  fireEvent.click(dialog);
+  expect({
+    open: dialog.open,
+    stillTheSessionsDialog:
+      screen.queryByRole("dialog", { name: "Sessions" }) === dialog,
+  }).toEqual({
+    open: true,
+    stillTheSessionsDialog: true,
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  expect({
+    open: dialog.open,
+    sessionsDialog: screen.queryByRole("dialog", { name: "Sessions" }),
+  }).toEqual({
+    open: false,
+    sessionsDialog: null,
+  });
+});

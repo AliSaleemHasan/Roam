@@ -1,10 +1,8 @@
 import {
   useCallback,
-  useEffect,
   useId,
   useRef,
   useState,
-  type MouseEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -38,16 +36,6 @@ export interface SessionsMenuProps {
   readonly onExpandedChange?: (expanded: boolean) => void;
 }
 
-function pointerOutside(dialog: HTMLDialogElement, event: PointerEvent): boolean {
-  const rect = dialog.getBoundingClientRect();
-  return (
-    event.clientX < rect.left ||
-    event.clientX > rect.right ||
-    event.clientY < rect.top ||
-    event.clientY > rect.bottom
-  );
-}
-
 export function SessionsMenu({
   children,
   closedTargets,
@@ -57,7 +45,6 @@ export function SessionsMenu({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const menuId = useId();
   const [expanded, setExpanded] = useState(false);
-  const dismissRef = useRef<() => void>(() => {});
 
   function dismiss(): void {
     const dialog = dialogRef.current;
@@ -67,29 +54,6 @@ export function SessionsMenu({
     setExpanded(false);
     onExpandedChange?.(false);
   }
-  dismissRef.current = dismiss;
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog === null || "closedBy" in HTMLDialogElement.prototype) {
-      return;
-    }
-    let pressedOutside = false;
-    const onPointerDown = (event: PointerEvent): void => {
-      pressedOutside = pointerOutside(dialog, event);
-    };
-    const onPointerUp = (event: PointerEvent): void => {
-      if (pressedOutside && pointerOutside(dialog, event) && dialog.open) {
-        dismissRef.current();
-      }
-    };
-    dialog.addEventListener("pointerdown", onPointerDown);
-    dialog.addEventListener("pointerup", onPointerUp);
-    return () => {
-      dialog.removeEventListener("pointerdown", onPointerDown);
-      dialog.removeEventListener("pointerup", onPointerUp);
-    };
-  }, []);
 
   function openMenu(): void {
     const dialog = dialogRef.current;
@@ -101,13 +65,6 @@ export function SessionsMenu({
     }
     setExpanded(true);
     onExpandedChange?.(true);
-  }
-
-  function onDialogClick(event: MouseEvent<HTMLDialogElement>): void {
-    if (event.target !== event.currentTarget) {
-      return;
-    }
-    dismiss();
   }
 
   function chooseSection(section: SessionsMenuSection): void {
@@ -154,12 +111,11 @@ export function SessionsMenu({
         ref={dialogRef}
         aria-label="Sessions"
         className="sessions-menu"
-        closedby="any"
+        closedby="closerequest"
         onClose={() => {
           setExpanded(false);
           onExpandedChange?.(false);
         }}
-        onClick={onDialogClick}
       >
         <div className="flex flex-col gap-4 p-4">
           <div className="flex items-center justify-between gap-3">
