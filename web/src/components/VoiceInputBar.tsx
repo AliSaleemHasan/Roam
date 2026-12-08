@@ -30,6 +30,7 @@ import {
   type DictationStart,
   type RecordingStop,
 } from "../voice/recorder";
+import { useKeyboardOverlap } from "./keyboardInset";
 
 export interface VoiceModel {
   readonly id: string;
@@ -216,6 +217,7 @@ export function VoiceInputBar({
   const [microphoneDenied, setMicrophoneDenied] = useState(false);
   const [listening, setListening] = useState(false);
   const [dictationNotice, setDictationNotice] = useState<string | null>(null);
+  const overlap = useKeyboardOverlap();
 
   sessionIdRef.current = sessionId;
 
@@ -505,7 +507,10 @@ export function VoiceInputBar({
   return (
     <form
       onSubmit={onSubmit}
-      className="flex min-w-0 flex-col gap-2 px-3 pt-3 pb-[env(safe-area-inset-bottom)] text-fg"
+      className="flex min-w-0 flex-col gap-2 px-3 pt-3 text-fg"
+      style={{
+        paddingBottom: `calc(env(safe-area-inset-bottom) + ${overlap}px)`,
+      }}
     >
       <label htmlFor={promptId} className="sr-only">
         Message
