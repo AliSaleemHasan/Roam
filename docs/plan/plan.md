@@ -1,121 +1,181 @@
-# Roam — full-page menu and a visible composer
+# Roam — keep the last session working
 
 ## 1. Executive summary and problem statement
 
-A paired person opens the phone app to continue the last coding session. The menu is a narrow left drawer, so the session list and the other destinations do not use the screen. A new visit starts on a sentence instead of that session. The message field is the same color as the page, so it does not read as a place to type. When the software keyboard opens, a bottom field can sit underneath it.
+A paired person opens the phone and the newest session is already on screen. Resume answers "an unexpected internal error occurred". A message to that same session answers "session: not found". The row is still in `roam.db`. The running `roam up` process no longer holds it, because the engine map starts empty and nothing puts a stored row back.
 
-This slice makes the menu a full-page, full-width surface. The first Sessions page opens the newest session and its project. With no sessions, the page is the session list and a New session button. The message field gets a surface and a hairline. The system keyboard stays down until the field is tapped, and the field stays visible once the keyboard is open.
+This slice attaches that row when the person resumes it, sends to it, or switches its model. The roam session id stays. When the agent protocol can reopen its own session, that is what runs. When it cannot, a new agent process starts and receives the conversation Roam already stored. A permission whose agent process is gone expires instead of claiming the session is missing.
 
 Non-goals:
 
-- No new route, API, event, or palette. Site tokens stay. No sparkle, chips, avatar, gradient, or floating pill.
-- No custom on-screen keyboard. The textarea stays. Enter-to-send already ignores a composing key.
-- No tab bar. Projects, Device, Connect / Scan, Diff, Stop, Resume, Switch Model, and delete stay where the quiet screen put them.
-- The transcript stays unframed. Permission cards stay in the transcript. Delete still asks first.
+- No phone layout change. The menu, the composer, and the newest-session open stay as they are.
+- No new route, table, or palette. Do not start every stored agent when `roam up` boots.
+- No resume code per binary. `agy`, `grok`, Claude, and the rest stay on the ACP, PTY, or HTTP adapter they already use.
+- Do not restore a dead PTY scrollback.
+- A deleted session id stays not found.
 - Do not merge to `main`. Land on `merge/progress-till-now`.
 
 ## 2. MVP scope vs later
 
 | Capability | MVP | Later | Reason |
 |---|---|---|---|
-| Menu dialog fills the viewport width and height | Yes | — | The drawer is `min(20rem, 100dvw - 1.5rem)`. |
-| Close and Escape dismiss the menu; a tap on its surface does not | Yes | — | A full-page surface has no outside to tap. |
-| First Sessions visit opens the newest session and its project | Yes | — | `GET /api/v1/sessions` is already `updated_at` descending. |
-| Empty list shows the session list and a New session button | Yes | — | There is nothing to resume. |
-| Choosing Sessions shows the list and does not reopen the newest session | Yes | — | The person asked for the list. |
-| Message field uses the surface fill and a hairline | Yes | — | The field must separate from the canvas. |
-| Composer stays above the software keyboard | Yes | — | The field is the place they type. |
-| URL for the open session | No | Yes | The app has no session route. |
-| Remember a browser-only "last opened" id | No | If two devices disagree | The daemon order is the source of truth for this owner. |
+| Reopen the agent's own session when its protocol allows it | Yes | — | One ACP adapter already has `Resume`. No per-binary code |
+| Start a new agent with Roam's stored conversation when the protocol cannot reopen | Yes | — | PTY and an agent that advertises neither resume nor load |
+| Send text or audio to that row, once | Yes | — | The composer is on screen for every open session |
+| Switch Model on that row | Yes | — | Handoff uses the same map and currently refuses |
+| Expire a permission whose process is gone | Yes | — | Resolve currently says the session is missing |
+| Reattach every row at boot | No | If boot latency is acceptable | One session at a time matches the click |
+| Restore PTY scrollback | No | — | The PTY adapter cannot resume |
+| Edit the phone layout | No | — | The API success is enough for the existing buttons |
 
 ## 3. System architecture
 
-The phone PWA in `web/` talks to the paired daemon. `SessionsMenu` is a native `<dialog>` opened with `showModal()`. `SessionsPanel` decides whether a conversation is open. `VoiceInputBar` is the composer. `useAppSession` maps `/`, `/projects`, and `/device`. Pairing is a separate page.
+The phone talks to the daemon over the existing paired HTTP API. `GET /api/v1/sessions` reads SQLite. `POST /api/v1/sessions/{id}/resume`, `POST /api/v1/sessions/{id}/input`, `POST /api/v1/sessions/{id}/handoff`, and the permission resolve call `SessionEngine`. The engine's `sessions` map holds `*managedSession` values for this process only. `NewSessionEngine` starts that map empty. `roam up` opens `roam.db` from the config directory and constructs the engine after the store is open. On shutdown, `Close` clears the map. The next process has the file and a new map.
 
-The menu stays that dialog. Its box becomes the viewport. The page behind it stays inert, which the browser already does for a modal. The first paint of `/` reads the session list the page already loads and, when the list has a row and the person has not chosen a section, opens the first row. That row's `project_id` is the project. An empty list renders the list and a New session button on the page. The start form stays the form that already posts `POST /api/v1/sessions`.
+Continue is lazy. The first Resume, send, or handoff for an id that is in the store and absent from the map builds one managed session: provider from `agent_id`, project path from the project row, work directory from `worktree_path` or the project path, in-memory state `paused_resumable`. It does not start the provider until the operation that needs it. A second concurrent operation on the same id still hits `beginSessionOp` and returns `session: invalid state transition`.
+
+Trust boundary: the phone is untrusted until the existing pairing cookie passes. The engine and the SQLite file are on the machine that runs `roam up`. The agent subprocess is started with the stored work directory.
 
 ```mermaid
 flowchart LR
-  phone[Phone PWA]
-  menu[Full-page Sessions dialog]
-  list[Session list]
-  composer[Composer]
-  api["GET /api/v1/sessions"]
-  phone --> menu
-  phone --> composer
-  phone --> list
-  list --> api
-  api --> phone
+  phone[Phone composer and menu]
+  api[Paired HTTP API]
+  engine[SessionEngine map]
+  db[(roam.db)]
+  agent[Agent or PTY process]
+  phone --> api
+  api --> engine
+  api --> db
+  engine --> db
+  engine --> agent
 ```
-
-Trust boundary: the browser holds the pairing cookie. The daemon authorizes the list and the session. This slice does not add a store in the browser.
 
 ## 4. Tech stack and trade-offs
 
 | Layer | Choice | Alternatives considered | Why this one |
 |---|---|---|---|
-| Menu | The existing native dialog, sized to the viewport | A second page route, or a non-modal side drawer | The dialog already holds the destinations, the list, and the actions. A route is a later slice. |
-| Last session | First row of the existing list | `localStorage` of the last opened id | The list is already ordered by `updated_at`. Another browser sees the same row. |
-| Field | Existing `bg-surface` and `border-border` | A new color, or a fully rounded pill | The site tokens already have a surface and a hairline. |
-| Keyboard | `interactive-widget=resizes-content` plus a visual-viewport inset | A custom keyboard, or focusing the field on open | The system keyboard is the one people can type on. It stays down until they tap. |
+| Session record | Existing SQLite `sessions` row | A second store of live ids | The phone already lists this table |
+| Live process | Existing in-memory `managedSession` | Rehydrate every row at boot | Boot would spawn agents nobody asked for |
+| Which agent session to reopen | The adapter's advertised capability | A branch on `agy`, `grok`, or any other id | Those binaries already share an adapter |
+| ACP continue | `session/resume` when advertised, else `session/load` when `loadSession` is true | A fresh process whenever the process had exited | The agent keeps its own context. Roam already shows the stored transcript |
+| No advertised resume or load, including PTY | `StartSession` with the stored checkpoint brief | A `--resume` flag per binary | The protocol cannot hand back a native session |
+| Native session gone after a successful initialize | One `StartSession` with that same brief, new native id | Surfacing the load error and stopping | The roam session still has its stored conversation |
+| Load replay | Do not append replayed `session/update` events as new roam events | Persisting the replay | The phone transcript would show the old conversation twice |
+| Spawn failure | Return the provider error | Fall back again | A missing binary must stay visible |
+| Permission | Set `permission_prompts.status` to `expired` | A new table | The status column is unconstrained text |
 
 ## 5. Data models
 
-No new entity and no migration. A session row already has `id`, `project_id`, and `updated_at`. The hot read is the existing list, ordered `updated_at DESC, id DESC`, cursor paginated. The first page's first row is the newest session. This slice does not page further to find an older row. Nothing is cached beyond the list the page already holds.
+The session row stays the one in `sessions`: `id`, `project_id`, `agent_id`, `model_id`, `worktree_path`, `branch`, `status`, `native_session_id`, `last_event_id`, `updated_at`. The project row supplies `path`. No new column and no migration.
+
+Continue writes the existing status transition to `running` and, when a fresh agent session starts, the new `native_session_id`. A `completed` or `failed` row is treated as `paused_resumable` in memory first, so `canTransition` to `running` applies. The store jumps to `running` on that write.
+
+`permission_prompts.status` gains the value `expired` for a prompt whose process is gone. `pending`, `allow`, and `deny` stay. No index change. The hot read is still one session by primary key, not a list scan.
 
 ```mermaid
 erDiagram
-  PROJECT ||--o{ SESSION : contains
-  PROJECT {
-    string id
-    string name
-    number updated_at
+  PROJECTS ||--o{ SESSIONS : has
+  SESSIONS ||--o{ PERMISSION_PROMPTS : has
+  PROJECTS {
+    text id
+    text path
   }
-  SESSION {
-    string id
-    string project_id
-    number updated_at
+  SESSIONS {
+    text id
+    text project_id
+    text agent_id
+    text status
+    text worktree_path
+    text native_session_id
+  }
+  PERMISSION_PROMPTS {
+    text id
+    text session_id
+    text status
   }
 ```
 
 ## 6. API and event contracts
 
-No new operation.
+Auth on every route stays the existing pairing cookie. No new path. No idempotency key. A second overlapping call for the same session returns 409 `CONFLICT` with detail `session: invalid state transition`.
 
-`GET /api/v1/sessions` stays the list. Auth is the existing pairing cookie. The response `items` stay in `updated_at` descending order. The client opens `items[0]` on the first Sessions paint when the person has not chosen a section. A failed list does not invent a session.
+`POST /api/v1/sessions/{id}/resume`
 
-`POST /api/v1/sessions` stays the create call behind the existing start form. New session reveals that form. It does not add a second create request.
+- Body: existing `{ "override_prompt": string }`.
+- The engine does not branch on agent id. A stored `native_session_id` calls `provider.Resume`. The ACP adapter chooses `session/resume` or `session/load` from that process's `initialize` result. `session/resume` wins when both are advertised. Replayed load updates are not stored as new events. Neither capability, and every PTY resume, returns a typed unsupported error. The engine then calls `StartSession` once. The initial prompt is the stored checkpoint brief, bounded by the existing handoff brief limit. A load or resume RPC error after initialize returns a typed gone error, and the engine makes that same one fresh start and saves the new native id. Spawn or initialize failure is returned and does not start a second process.
+- Success: 202, existing body, `session.status` `running`. The native id is unchanged when the agent session was reopened.
+- Unknown id: 404 `NOT_FOUND`, detail `session: not found`.
+- Agent id not in the catalog: 400 `BAD_REQUEST`, detail `The agent "<id>" is not connected. Connect it, or switch model.`
+- Work directory missing: 409 `CONFLICT`, detail `The session folder is missing. Start a new session.`
+- Agent binary fails to start: 500 `INTERNAL_ERROR`, detail is the provider error plus ` Check that the agent is installed.`
+
+`POST /api/v1/sessions/{id}/input`
+
+- JSON text, or the existing multipart audio file.
+- Success: 202 and one accepted user event, as today.
+- The text or the audio is submitted once. Reopening a native session sends the new text into that session and does not also paste the checkpoint brief. A fresh start includes the brief and the new text in that one prompt.
+- Audio does not check the stored status before the engine. An empty file stays 400.
+- Unknown id: 404, same detail as resume.
+- A live `running` or `waiting_permission` session keeps today's `SendInput` and does not resume first.
+
+`POST /api/v1/sessions/{id}/handoff`
+
+- Body stays target agent, target model, and note.
+- A stored row that is not in the map is attached as paused, then the existing handoff brief runs. The target agent starts new. The previous native id is not loaded into the new agent.
+- A live `running` session is still refused with 409 `session: invalid state transition`.
+- Unknown id: 404. Unknown target agent: 400 with the connect-or-switch sentence for that target id.
+
+Permission resolve stays its current path and body.
+
+- A live waiting session still delivers the decision to the provider.
+- A row that exists while the process is gone: 409 `CONFLICT`, detail `This permission expired. Send a message to continue.` The prompt status becomes `expired`. The provider is not called.
+
+Websocket replay of stored events is unchanged. Live frames start after the session is running again.
 
 ## 7. Errors and resilience
 
-A failed session list shows the error the page already shows and does not open a conversation. A failed detail for the newest session shows the error the conversation already shows and leaves the person able to open the list. Create, stop, delete, diff, and handoff keep their current sentences. There is no retry loop and no new timeout. The keyboard inset treats a missing `visualViewport` as zero.
+The recoverer stays for unexpected panics. Resume must not panic on a nil map entry. Timeouts stay the request context. No retry loop and no circuit breaker. `beginSessionOp` is the overlap guard.
+
+The user sees `problem.detail`. Success shows no alert. A deleted id still shows `session: not found`. The three new sentences name the failure and the next action. A provider error keeps its text and gains the install sentence.
+
+A poison agent event stays the existing failed-session path. Continue may be used again afterwards. Shutdown still has a one-second `Close`. A row left `running` is continuable, so that timeout does not need a new watch.
 
 ## 8. Testing
 
-Pyramid: Vitest for the dialog size contract, the first-page choice, the field tokens, and the keyboard inset. One phone UI run after the last issue, through `.agents/skills/verify-roam` `control-roam.sh ui`, on 390×844 and 1280×800. Headless Chrome does not open a physical software keyboard. The inset test uses fake viewport numbers. A real phone is the human check for the overlay keyboard.
+Pyramid: fake-provider tests in `internal/session`, and handler tests in `internal/server` for the four calls. No browser pass. The phone files do not change. Not tested here: a real ACP binary, a real PTY, and a physical phone tap.
 
-Shipped behaviors:
+New tests only. Do not edit existing test files. Do not edit `cmd/roam/up_lan_test.go` or `cmd/roam/startup_ux_test.go`. If an existing test asserts the old panic or the old 404 for a row that exists, stop. The lead records a frozen-test reason that names the new behavior. Reasons such as "to pass" are banned.
 
-- Full-page menu. Surface: the Sessions dialog in `web/`. Command: `npm test -- src/pages/SessionsPanel.menu.test.tsx` in `web/`. Evidence: the dialog's stylesheet sizes it to `100dvw` and `100dvh`, Close still dismisses it, and a click on the menu surface does not. Connected: `App.shell.test.tsx` still reaches Projects, Device, and Sessions through that dialog. `SessionsPanel.actions.test.tsx` still finds Diff and Stop inside it. `App.closed.test.tsx` still finds no Menu on the pair page.
-- Newest session or the list. Surface: `/` after pairing. Command: `npm test -- src/App.closed.test.tsx src/App.shell.test.tsx src/pages/SessionsPanel.dialog.test.tsx` in `web/`. Evidence: a fixture with two sessions shows the Message field for the newer `updated_at`. An empty list shows a button named New session and no Message field until that button is used. Choosing Sessions after a session is open shows the list and does not show Message until a row is chosen. Connected: `/projects` still renders the projects panel and does not open a session (`HomePageWorkspace.test.tsx`). `/pair` still has no Menu.
-- Visible field. Surface: the open-session composer. Command: `npm test -- src/pages/SessionsPanel.composer.test.tsx src/components/VoiceInputBar.row.test.tsx` in `web/`. Evidence: the Message field has the surface fill and a hairline, the transcript has no frame, Press to speak is still the microphone with no visible text, and Send is still ink. The quiet-screen assertion that the field has no border is replaced by this contract.
-- Keyboard inset. Surface: the composer and `web/index.html`. Command: `npm test -- src/components/VoiceInputBar.keyboard.test.tsx` in `web/`. Evidence: a shorter visual viewport produces a bottom inset, an equal viewport produces zero, and the field is not focused when a session opens. Connected: the voice row test still sends on Enter and ignores a composing Enter.
+Each check uses a store row and a new `SessionEngine` so the map does not already hold the id.
 
-The phone proof after the last issue is `control-roam.sh ui -- all`. Evidence is the PNG set: the menu edge to edge, the resumed conversation with the field at the bottom, and the composer still on screen at 390×844. The harness must stop treating a closed sentence page as the first Sessions page.
+| Behavior | Surface | Command | Evidence | Connected feature | Connected check |
+|---|---|---|---|---|---|
+| Resume a stored row | `POST /api/v1/sessions/{id}/resume` | `go test ./internal/session/ ./internal/server/ -count=1` | Two ACP agent ids share one adapter. An advertised resume reopens the stored native id. A PTY, and an ACP agent with neither capability, starts once with the checkpoint brief. No panic | Menu Resume button in `HandoffModal` | Existing button test still posts resume. It is not edited |
+| Send text once | `POST /api/v1/sessions/{id}/input` | same `go test` | 202, the text appears once in start, resume, or `SendInput` | `VoiceInputBar` send | Existing composer tests stay. They mock the route |
+| Send audio once | multipart `POST /api/v1/sessions/{id}/input` | same `go test` | 202 for a paused stored row, one audio `SendInput`, no empty text prompt | Microphone on the same bar | Existing audio forwarding test for a live session still passes and is not edited |
+| Live send | `SendInput` on a running map entry | same `go test` | `Resume` is not called | Stop, then the composer | Existing stop test still pauses a live session and is not edited |
+| Switch Model | `POST /api/v1/sessions/{id}/handoff` | same `go test` | 202 for a stored row, handoff brief used, live running still 409 | Switch Model button | Existing handoff test for a live paused session still passes and is not edited |
+| Expired permission | permission resolve | same `go test` | 409, detail `This permission expired. Send a message to continue.`, status `expired`, provider not called | `PermissionCard` | A live waiting permission still reaches the provider. That existing test is not edited |
+| List and history | `GET /api/v1/sessions` and websocket replay | same `go test` | Order stays `updated_at` DESC. Replay still returns stored events when the map is empty | Newest-session open | No assertion in the session list tests is changed |
+| Missing id, agent, and folder | the three posts | same `go test` | 404 `session: not found`; 400 with the connect sentence; 409 with the folder sentence | Session load error on the page | `formatApiError` already shows `detail`. No client change |
 
 ## 9. Task breakdown
 
 | id | title | deps | notes |
 |---|---|---|---|
-| task-001 | Make the menu a full page | — | Viewport-sized dialog. Close and Escape only. |
-| task-002 | Open the newest session or the list | task-001 | Empty list gets New session. Sessions does not snap back. |
-| task-003 | Separate the message field from the page | task-002 | Surface and hairline. Microphone and Send stay. |
-| task-004 | Keep the composer above the keyboard | task-003 | System keyboard. Inset when the visual viewport shrinks. |
+| task-001 | Resume a stored session | — | Attach the row. Reopen through the protocol capability, or start once with the stored brief |
+| task-002 | Send to that session | task-001 | Text and audio, once. Live send stays |
+| task-003 | Switch model on that session | task-002 | Handoff attaches. A live running session stays refused |
+| task-004 | Expire a detached permission | task-003 | Do not say the session is missing |
 
 ## 10. Security and compliance
 
-The pairing cookie still authorizes every list and session call. This slice stores no new secret and no last-session id in the browser. The menu is a modal, so the page behind it is inert. Out of scope: a second device racing the same owner, and any change to who may delete a session.
+The pairing cookie still gates every route. Continue does not widen who can call the daemon. The work directory must already exist. Continue does not create it and does not accept a path outside the stored project path. If `worktree_path` is set, it must sit inside the project path. Otherwise the project path is the directory.
+
+Secrets stay out of the new sentences. The agent id is the configured id, not a key. The database directory is already created mode `0700`. Tampering with `roam.db` on that machine is out of scope. No new personal data is stored.
 
 ## 11. Rollout and operations
 
-No migration, flag, or new environment. Land on `merge/progress-till-now`. The phone shows the slice after the embedded PWA is rebuilt. Rollback is reverting that branch. The signal that it works is the Vitest files in §8 and the phone UI report. Do not merge to `main`.
+No migration, flag, or new process. Replace the `roam up` binary and start it again. Rows written by older builds stay valid. Rollback is the previous binary. A session started by the new binary remains a normal row for the old binary, which will again refuse it after the next restart.
+
+No new metric. Failed continues keep the existing request id on the problem response. The one-second shutdown timeout stays.

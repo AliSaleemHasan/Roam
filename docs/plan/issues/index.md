@@ -1,16 +1,16 @@
 # Issue index
 
 Project: Roam
-Issues: 113  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095, issue-098, issue-100, issue-101, issue-105
+Issues: 117  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095, issue-098, issue-100, issue-101, issue-105, issue-114
 
 ## Layers
 
 | layer | issues |
 |---|---|
-| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095, issue-098, issue-100, issue-101, issue-105 |
-| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-063, issue-064, issue-066, issue-076, issue-081, issue-085, issue-088, issue-091, issue-099, issue-102, issue-103, issue-106 |
-| 2 | issue-003, issue-006, issue-008, issue-011, issue-029, issue-036, issue-053, issue-059, issue-067, issue-077, issue-089, issue-092, issue-093, issue-104, issue-107 |
-| 3 | issue-004, issue-007, issue-009, issue-012, issue-030, issue-037, issue-068, issue-094, issue-108 |
+| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095, issue-098, issue-100, issue-101, issue-105, issue-114 |
+| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-063, issue-064, issue-066, issue-076, issue-081, issue-085, issue-088, issue-091, issue-099, issue-102, issue-103, issue-106, issue-115 |
+| 2 | issue-003, issue-006, issue-008, issue-011, issue-029, issue-036, issue-053, issue-059, issue-067, issue-077, issue-089, issue-092, issue-093, issue-104, issue-107, issue-116 |
+| 3 | issue-004, issue-007, issue-009, issue-012, issue-030, issue-037, issue-068, issue-094, issue-108, issue-117 |
 | 4 | issue-005, issue-010, issue-013, issue-031, issue-070, issue-096, issue-109 |
 | 5 | issue-014, issue-015, issue-032, issue-072, issue-097, issue-110 |
 | 6 | issue-016, issue-017, issue-033, issue-073, issue-111 |
@@ -138,6 +138,9 @@ flowchart TB
   issue-110 --> issue-111
   issue-111 --> issue-112
   issue-112 --> issue-113
+  issue-114 --> issue-115
+  issue-115 --> issue-116
+  issue-116 --> issue-117
 ```
 
 ## Issues
@@ -257,3 +260,7 @@ flowchart TB
 | issue-111 | issue-110 | issue/issue-110 | Open the newest session or the list | ui | issue-110 | [issue-111.md](./issue-111.md) |
 | issue-112 | issue-110 | issue/issue-110 | Separate the message field from the page | ui | issue-111 | [issue-112.md](./issue-112.md) |
 | issue-113 | issue-110 | issue/issue-110 | Keep the composer above the keyboard | ui | issue-112 | [issue-113.md](./issue-113.md) |
+| issue-114 | — | issue/issue-114 | Resume a session the process is not holding | api | — | [issue-114.md](./issue-114.md) |
+| issue-115 | issue-114 | issue/issue-114 | Send to a session the process is not holding | api | issue-114 | [issue-115.md](./issue-115.md) |
+| issue-116 | issue-114 | issue/issue-114 | Switch model on a stored session | api | issue-115 | [issue-116.md](./issue-116.md) |
+| issue-117 | issue-114 | issue/issue-114 | Expire a permission when the process is gone | api | issue-116 | [issue-117.md](./issue-117.md) |

@@ -123,3 +123,12 @@
 - The message field uses the existing surface and a hairline so it separates from the page. The microphone stays a small icon named Press to speak. Send stays ink. The transcript stays unframed.
 - The system keyboard stays down until the person taps the field. When it is open, the field stays above it. There is no custom keyboard.
 - No API change. Do not merge to `main`. Land on `merge/progress-till-now`.
+
+## A stored session keeps working
+
+- The full-page menu plan is kept at `docs/plan/plan-full-page-menu.md`.
+- The phone lists sessions from `roam.db`. Resume and send only work for a session the running process still holds. After `roam up` exits, that hold is gone and the row remains.
+- Resume of a stored row must continue that same roam session. It must not panic. Send must deliver the message once. Switch Model must use the same attach. A permission whose process is gone expires instead of saying the session is missing.
+- A deleted row stays not found. A missing agent or a missing folder is a named error with a next action. Do not start every stored agent at boot.
+- A terminal ended by the agent is continuable. Continue does not branch on agent id. The ACP adapter reopens the stored native session with `session/resume` when advertised, otherwise `session/load` when `loadSession` is true. Replayed load updates are not stored again. A PTY, or an agent that advertises neither, starts once with the stored checkpoint brief. A native session that is gone starts once the same way. A failure to spawn the agent is returned. No resume flag per binary.
+- No schema change. No phone layout change. Do not merge to `main`. Land on `merge/progress-till-now`.
