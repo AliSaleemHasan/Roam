@@ -1013,7 +1013,8 @@ async function pageAlerts(browser) {
 function sessionsSurfaceReady() {
   return `(() => {
     const sessionMenu = Array.from(document.querySelectorAll("button")).some((node) => {
-      return node.textContent?.trim() === "Sessions" && node.hasAttribute("aria-expanded") && !node.closest("nav");
+      const namedMenu = node.getAttribute("aria-label") === "Menu" || node.textContent?.trim() === "Sessions";
+      return namedMenu && node.hasAttribute("aria-expanded") && !node.closest("nav");
     });
     if (sessionMenu) return true;
     return document.querySelector("h1")?.textContent?.trim() === "Sessions";
@@ -1162,7 +1163,10 @@ async function ensureStartForm(browser) {
     if (pageProject) return "page";
     if (document.querySelector('dialog[open][aria-label="Sessions"]')) return "dialog";
     const button = Array.from(document.querySelectorAll("button")).find(
-      (node) => node.textContent?.trim() === "Sessions" && node.hasAttribute("aria-expanded") && !node.closest("nav"),
+      (node) => {
+        const namedMenu = node.getAttribute("aria-label") === "Menu" || node.textContent?.trim() === "Sessions";
+        return namedMenu && node.hasAttribute("aria-expanded") && !node.closest("nav");
+      },
     );
     if (!button) return "missing";
     button.click();
