@@ -15,12 +15,18 @@ export interface SessionThread {
   readonly status: SessionStatus;
 }
 
+export interface SessionProjectSelection {
+  readonly id: string | null;
+  readonly onSelect: (projectId: string) => void;
+}
+
 export interface SessionListProps {
   readonly projects: readonly ProjectOption[];
   readonly sessions: readonly SessionThread[];
   readonly activeSessionId?: string | null;
   readonly onSelectSession?: (sessionId: string) => void;
   readonly onDeleteSession?: (sessionId: string) => void;
+  readonly projectSelection?: SessionProjectSelection;
 }
 
 export function statusLabel(status: SessionStatus): string {
@@ -48,13 +54,23 @@ export function SessionList({
   activeSessionId,
   onSelectSession,
   onDeleteSession,
+  projectSelection,
 }: SessionListProps): ReactElement {
-  const [activeProjectId, setActiveProjectId] = useState<string | null>(
+  const [storedProjectId, setStoredProjectId] = useState<string | null>(
     () => projects[0]?.id ?? null,
   );
   const [selectedByProject, setSelectedByProject] = useState<
     Readonly<Record<string, string>>
   >({});
+  const activeProjectId =
+    projectSelection !== undefined ? projectSelection.id : storedProjectId;
+  function selectProject(projectId: string): void {
+    if (projectSelection !== undefined) {
+      projectSelection.onSelect(projectId);
+      return;
+    }
+    setStoredProjectId(projectId);
+  }
 
   const effectiveProjectId =
     activeProjectId !== null &&
@@ -94,7 +110,7 @@ export function SessionList({
       <ProjectSwitcher
         projects={projects}
         activeProjectId={effectiveProjectId}
-        onSelectProject={setActiveProjectId}
+        onSelectProject={selectProject}
       />
       <ul aria-label="Sessions" className="flex list-none flex-col p-0">
         {visibleSessions.map((session) => {
