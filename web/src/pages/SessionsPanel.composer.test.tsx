@@ -313,6 +313,7 @@ afterEach(() => {
 it("pins a borderless Message field and a microphone under the transcript", async () => {
   render(<App />);
 
+  await screen.findByRole("textbox", { name: "Message" });
   fireEvent.click(await screen.findByRole("button", { name: "Menu" }));
   const dialog = await screen.findByRole("dialog", { name: "Sessions" });
   fireEvent.click(

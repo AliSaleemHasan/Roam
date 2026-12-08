@@ -216,11 +216,10 @@ afterEach(() => {
 
 it("renders paired site chrome from the menu", async () => {
   const { container } = render(<App />);
-  await screen.findByRole("heading", { name: "Sessions" });
   await screen.findByRole("button", { name: "Menu" });
+  expect(await screen.findByRole("textbox", { name: "Message" })).toBeVisible();
 
   const skip = screen.getByRole("link", { name: "Skip to main content" });
-  const sentence = screen.getByText(SENTENCE);
 
   expect({
     nav: screen.queryByRole("navigation", { name: "Primary" }) !== null,
@@ -230,7 +229,7 @@ it("renders paired site chrome from the menu", async () => {
     sessions: controlOutsideDialog("Sessions"),
     projects: controlOutsideDialog("Projects"),
     device: controlOutsideDialog("Device"),
-    sentenceOutsideDialog: sentence.closest("dialog") === null,
+    sentence: screen.queryByText(SENTENCE) !== null,
     skip: {
       text: visibleText(skip),
       ...classFlags(skip, SKIP_CHROME),
@@ -243,7 +242,7 @@ it("renders paired site chrome from the menu", async () => {
     sessions: false,
     projects: false,
     device: false,
-    sentenceOutsideDialog: true,
+    sentence: false,
     skip: {
       text: "Skip to main content",
       "focus:bg-accent": false,
@@ -273,7 +272,9 @@ it("renders paired site chrome from the menu", async () => {
   expect(
     await screen.findByRole("heading", { level: 1, name: "Sessions" }),
   ).toBeVisible();
-  expect(screen.getByText(SENTENCE)).toBeVisible();
+  expect(screen.queryByText(SENTENCE)).not.toBeInTheDocument();
+  expect(screen.queryByRole("textbox", { name: "Message" })).not.toBeInTheDocument();
+  expect(screen.getByRole("list", { name: "Sessions" }).closest("dialog")).toBeNull();
 
   const home = await openMenu();
   fireEvent.click(

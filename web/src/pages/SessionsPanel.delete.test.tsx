@@ -300,6 +300,7 @@ describe("SessionsPanel delete session", () => {
   });
 
   async function openCatalog(): Promise<HTMLElement> {
+    await screen.findByRole("textbox", { name: "Message" });
     fireEvent.click(await screen.findByRole("button", { name: "Menu" }));
     const dialog = await screen.findByRole("dialog", { name: "Sessions" });
     expect(await within(dialog).findByRole("combobox", { name: "Project" })).toBeVisible();
