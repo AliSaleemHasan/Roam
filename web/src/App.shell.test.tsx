@@ -269,8 +269,15 @@ it("renders paired site chrome from the menu", async () => {
   expect(screen.getByText("dev_shell_1")).toBeVisible();
 
   const fromDevice = await openMenu();
+  fireEvent.click(within(fromDevice).getByRole("button", { name: "Sessions" }));
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Sessions" }),
+  ).toBeVisible();
+  expect(screen.getByText(SENTENCE)).toBeVisible();
+
+  const home = await openMenu();
   fireEvent.click(
-    await within(fromDevice).findByRole("button", {
+    await within(home).findByRole("button", {
       name: /claude-code · claude-sonnet/,
     }),
   );
