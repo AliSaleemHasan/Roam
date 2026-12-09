@@ -105,6 +105,27 @@ const ACTIVITY_LABEL = {
 
 type ActivityKind = keyof typeof ACTIVITY_LABEL;
 
+const ACTIVITY_TONE: Record<
+  ActivityKind,
+  { readonly text: string; readonly dot: string; readonly accent: string }
+> = {
+  working: {
+    text: "text-status-working",
+    dot: "bg-status-working",
+    accent: "accent-status-working",
+  },
+  thinking: {
+    text: "text-status-thinking",
+    dot: "bg-status-thinking",
+    accent: "accent-status-thinking",
+  },
+  responding: {
+    text: "text-status-working",
+    dot: "bg-status-working",
+    accent: "accent-status-working",
+  },
+};
+
 function visibleActivity(
   pendingSend: boolean,
   status: SessionStatus | undefined,
@@ -213,9 +234,10 @@ function StreamRowBody({
 }
 
 function ResponseMark(): ReactElement {
+  const tone = ACTIVITY_TONE.responding;
   const wordClass = allowsMotion()
-    ? "response-pulse mt-1 block text-sm text-fg"
-    : "mt-1 block text-sm text-fg";
+    ? `response-pulse mt-1 block text-sm ${tone.text}`
+    : `mt-1 block text-sm ${tone.text}`;
   return (
     <div
       role="status"
@@ -225,13 +247,13 @@ function ResponseMark(): ReactElement {
     >
       <span
         aria-hidden="true"
-        className="response-pulse mb-1 inline-block h-2 w-2 rounded-full bg-fg"
+        className={`response-pulse mb-1 inline-block h-2 w-2 rounded-full ${tone.dot}`}
       />
       <progress
         aria-label="Responding"
         max={1}
         value={1}
-        className="block h-px w-full appearance-none border-0 bg-transparent text-fg accent-fg [&::-moz-progress-bar]:bg-current [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-current"
+        className={`block h-px w-full appearance-none border-0 bg-transparent ${tone.text} ${tone.accent} [&::-moz-progress-bar]:bg-current [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-current`}
       />
       <span className={wordClass}>Responding</span>
     </div>
@@ -243,16 +265,17 @@ function PresenceMark({
 }: {
   readonly kind: Exclude<ActivityKind, "responding">;
 }): ReactElement {
+  const tone = ACTIVITY_TONE[kind];
   return (
     <div
       role="status"
       aria-live="polite"
       aria-label={ACTIVITY_LABEL[kind]}
-      className="flex items-center gap-2 px-3 py-2 text-sm text-fg"
+      className={`flex items-center gap-2 px-3 py-2 text-sm ${tone.text}`}
     >
       <span
         aria-hidden="true"
-        className="response-pulse inline-block h-2 w-2 shrink-0 rounded-full bg-fg"
+        className={`response-pulse inline-block h-2 w-2 shrink-0 rounded-full ${tone.dot}`}
       />
       {ACTIVITY_LABEL[kind]}
     </div>

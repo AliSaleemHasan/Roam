@@ -58,6 +58,13 @@
   --hl-type-light: #0f766e;
   --hl-type-dark: #5eead4;
 
+  --accent-code-light: #0e7490;
+  --accent-code-dark: #7ec8e3;
+  --status-working-light: #0f7a4a;
+  --status-working-dark: #5dcea0;
+  --status-thinking-light: #94580c;
+  --status-thinking-dark: #e8b86d;
+
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
@@ -90,6 +97,10 @@
   --hl-function: var(--hl-function-light);
   --hl-type: var(--hl-type-light);
 
+  --accent-code: var(--accent-code-light);
+  --status-working: var(--status-working-light);
+  --status-thinking: var(--status-thinking-light);
+
   --color-bg: var(--ground);
   --color-surface: var(--surface);
   --color-surface-subtle: var(--stage);
@@ -101,6 +112,9 @@
   --color-accent: var(--ink);
   --color-accent-hover: var(--press);
   --color-accent-fg: var(--ground);
+  --color-accent-code: var(--accent-code);
+  --color-status-working: var(--status-working);
+  --color-status-thinking: var(--status-thinking);
   --color-danger: var(--danger);
   --color-danger-bg: var(--danger-bg);
   --color-danger-border: var(--danger-border);
@@ -143,6 +157,10 @@
     --hl-number: var(--hl-number-dark);
     --hl-function: var(--hl-function-dark);
     --hl-type: var(--hl-type-dark);
+
+    --accent-code: var(--accent-code-dark);
+    --status-working: var(--status-working-dark);
+    --status-thinking: var(--status-thinking-dark);
   }
 }
 
@@ -176,6 +194,10 @@
     --hl-number: light-dark(var(--hl-number-light), var(--hl-number-dark));
     --hl-function: light-dark(var(--hl-function-light), var(--hl-function-dark));
     --hl-type: light-dark(var(--hl-type-light), var(--hl-type-dark));
+
+    --accent-code: light-dark(var(--accent-code-light), var(--accent-code-dark));
+    --status-working: light-dark(var(--status-working-light), var(--status-working-dark));
+    --status-thinking: light-dark(var(--status-thinking-light), var(--status-thinking-dark));
   }
 }
 
@@ -191,6 +213,9 @@
   --color-accent: var(--color-accent);
   --color-accent-hover: var(--color-accent-hover);
   --color-accent-fg: var(--color-accent-fg);
+  --color-accent-code: var(--color-accent-code);
+  --color-status-working: var(--color-status-working);
+  --color-status-thinking: var(--color-status-thinking);
   --color-danger: var(--color-danger);
   --color-danger-bg: var(--color-danger-bg);
   --color-danger-border: var(--color-danger-border);

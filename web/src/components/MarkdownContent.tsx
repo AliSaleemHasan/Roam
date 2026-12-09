@@ -46,7 +46,7 @@ const ALLOWED_LINK_PROTOCOLS: ReadonlySet<string> = new Set([
 ]);
 
 const FILE_CHIP_CLASS =
-  "rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[0.875em] text-fg";
+  "rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[0.875em] text-accent-code";
 
 type SanitizedHref =
   | { readonly kind: "anchor"; readonly href: string }
@@ -315,7 +315,7 @@ function renderMarkedToken(
       return (
         <code
           key={key}
-          className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[0.875em] text-fg"
+          className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[0.875em] text-accent-code"
         >
           {token.text}
         </code>
@@ -324,7 +324,7 @@ function renderMarkedToken(
       return (
         <blockquote
           key={key}
-          className="space-y-2 border-l-2 border-border pl-3 text-fg-muted"
+          className="space-y-2 border-l-2 border-accent-code pl-3 text-fg-muted"
         >
           {renderTokens(token.tokens, `${key}-bq`, isStreamingTail)}
         </blockquote>
