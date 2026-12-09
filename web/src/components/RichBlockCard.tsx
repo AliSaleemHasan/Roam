@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactElement } from "react";
+import { useHighlightedCode } from "./CodeBlock";
+import { MarkdownContent } from "./MarkdownContent";
 
 export type BlockKind = "markdown" | "code_blob" | "diff_hunk" | "terminal";
 
@@ -91,11 +93,91 @@ function CopyButton({ content }: { readonly content: string }): ReactElement {
   );
 }
 
+type DiffLineKind = "add" | "del" | "hunk" | "context";
+
+function classifyDiffLine(line: string): DiffLineKind {
+  if (line.startsWith("@@")) {
+    return "hunk";
+  }
+  if (line.startsWith("+") && !line.startsWith("+++")) {
+    return "add";
+  }
+  if (line.startsWith("-") && !line.startsWith("---")) {
+    return "del";
+  }
+  return "context";
+}
+
+function diffLineClassName(kind: DiffLineKind): string {
+  switch (kind) {
+    case "add":
+      return "block px-3 bg-diff-add-bg text-diff-add";
+    case "del":
+      return "block px-3 bg-diff-del-bg text-diff-del";
+    case "hunk":
+      return "block px-3 bg-surface-subtle text-fg-muted";
+    case "context":
+      return "block px-3 text-fg";
+    default: {
+      const _exhaustive: never = kind;
+      return _exhaustive;
+    }
+  }
+}
+
 function MarkdownBody({ content }: { readonly content: string }): ReactElement {
   return (
-    <p className="px-3 py-2 text-sm break-words whitespace-pre-wrap text-fg">
-      {content}
-    </p>
+    <div className="px-3 py-2 text-sm text-fg">
+      <MarkdownContent text={content} />
+    </div>
+  );
+}
+
+function CodeBlobBody({
+  content,
+  language,
+}: {
+  readonly content: string;
+  readonly language?: string;
+}): ReactElement {
+  const { normalizedLanguage, nodes } = useHighlightedCode(content, language);
+  const displayLanguage = normalizedLanguage ?? (language?.trim() || undefined);
+
+  return (
+    <pre className="max-w-full overflow-x-auto bg-[var(--surface-code)]">
+      <code
+        className="block w-max min-w-full px-3 py-2 font-mono text-sm leading-relaxed whitespace-pre text-fg"
+        data-language={displayLanguage}
+      >
+        {nodes ?? content}
+      </code>
+    </pre>
+  );
+}
+
+function DiffHunkBody({
+  content,
+}: {
+  readonly content: string;
+}): ReactElement {
+  const lines = content.split("\n");
+  return (
+    <pre className="max-w-full overflow-x-auto">
+      <code className="block w-max min-w-full py-2 font-mono text-sm whitespace-pre text-fg">
+        {lines.map((line, index) => {
+          const lineKind = classifyDiffLine(line);
+          return (
+            <span
+              key={index}
+              data-diff-line={lineKind}
+              className={diffLineClassName(lineKind)}
+            >
+              {line.length > 0 ? line : " "}
+            </span>
+          );
+        })}
+      </code>
+    </pre>
   );
 }
 
@@ -116,17 +198,19 @@ function PreformattedBody({
 function BlockBody({
   kind,
   content,
+  language,
 }: {
   readonly kind: BlockKind;
   readonly content: string;
+  readonly language?: string;
 }): ReactElement {
   switch (kind) {
     case "markdown":
       return <MarkdownBody content={content} />;
     case "code_blob":
-      return <PreformattedBody content={content} />;
+      return <CodeBlobBody content={content} language={language} />;
     case "diff_hunk":
-      return <PreformattedBody content={content} />;
+      return <DiffHunkBody content={content} />;
     case "terminal":
       return <PreformattedBody content={content} />;
     default: {
@@ -154,7 +238,11 @@ export function RichBlockCard({ block }: RichBlockCardProps): ReactElement {
         </div>
         <CopyButton content={block.content} />
       </div>
-      <BlockBody kind={block.kind} content={preview.text} />
+      <BlockBody
+        kind={block.kind}
+        content={preview.text}
+        language={block.language}
+      />
       {preview.truncated ? (
         <p className="px-3 py-2 text-sm text-fg-muted">Truncated</p>
       ) : null}
