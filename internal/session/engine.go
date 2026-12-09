@@ -170,8 +170,8 @@ func (e *SessionEngine) PublishPersisted(ev store.Event) {
 	e.dispatchPersisted([]store.Event{ev})
 }
 
-// WithFlushLock runs fn while a flush cannot commit or publish.
-// fn must not enqueue, flush, close the batcher, or call WithFlushLock.
+// WithFlushLock commits events already buffered, then runs fn before a later
+// flush can commit. fn must not enqueue, flush, close the batcher, or call WithFlushLock.
 func (e *SessionEngine) WithFlushLock(fn func() error) error {
 	return e.batcher.withFlushLock(fn)
 }
@@ -327,6 +327,49 @@ func (e *SessionEngine) Create(ctx context.Context, req CreateRequest) (store.Se
 	return sess, nil
 }
 
+func (e *SessionEngine) ReadyForInput(ctx context.Context, sessionID string) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	e.mu.Lock()
+	ms, live := e.sessions[sessionID]
+	closed := e.closed
+	_, busy := e.opBusy[sessionID]
+	e.mu.Unlock()
+	if live {
+		return requireLiveInput(ms)
+	}
+	if e.cfg.Store == nil {
+		return errors.New("session: store is required")
+	}
+	if busy {
+		return ErrInvalidTransition
+	}
+	if closed {
+		return errEngineClosed
+	}
+	sess, err := e.Get(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	attached, err := e.attachStoredSession(ctx, sess)
+	if err != nil {
+		return err
+	}
+	if attached.useWorktree || e.cfg.Leases == nil {
+		return nil
+	}
+	return e.cfg.Leases.Conflicts(attached.projectPath, attached.id)
+}
+
+func requireLiveInput(ms *managedSession) error {
+	state := ms.getState()
+	if state != agent.StateRunning && state != agent.StateWaitingPermission {
+		return ErrInvalidTransition
+	}
+	return nil
+}
+
 func (e *SessionEngine) SendInput(ctx context.Context, sessionID string, input agent.Input) error {
 	e.mu.Lock()
 	ms, ok := e.sessions[sessionID]
@@ -338,9 +381,8 @@ func (e *SessionEngine) SendInput(ctx context.Context, sessionID string, input a
 }
 
 func (e *SessionEngine) sendLiveInput(ctx context.Context, ms *managedSession, sessionID string, input agent.Input) error {
-	state := ms.getState()
-	if state != agent.StateRunning && state != agent.StateWaitingPermission {
-		return ErrInvalidTransition
+	if err := requireLiveInput(ms); err != nil {
+		return err
 	}
 	return ms.getProvider().SendInput(ctx, sessionID, input)
 }

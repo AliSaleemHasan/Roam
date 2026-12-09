@@ -222,12 +222,16 @@ func (h *apiHandlers) postSessionInput(w http.ResponseWriter, r *http.Request) {
 		writeBadRequest(w, r, "request body must be JSON")
 		return
 	}
-	if err := h.deps.Engine.SendInput(r.Context(), id, agent.Input{Text: req.Text}); err != nil {
+	if err := h.deps.Engine.ReadyForInput(r.Context(), id); err != nil {
 		writeAPIError(w, r, err)
 		return
 	}
 	ev, err := h.appendInputEvent(r.Context(), id, acceptedInput{Text: req.Text})
 	if err != nil {
+		writeAPIError(w, r, err)
+		return
+	}
+	if err := h.deps.Engine.SendInput(r.Context(), id, agent.Input{Text: req.Text}); err != nil {
 		writeAPIError(w, r, err)
 		return
 	}
@@ -293,14 +297,7 @@ func (h *apiHandlers) postSessionAudioInput(w http.ResponseWriter, r *http.Reque
 		writeBadRequest(w, r, "audio file must have an audio content type")
 		return
 	}
-	if err := h.deps.Engine.SendInput(r.Context(), id, agent.Input{
-		Audio: &agent.AudioInput{Data: data, Format: mimeType},
-	}); err != nil {
-		var agentErr *agent.AgentError
-		if errors.As(err, &agentErr) && agentErr != nil && agentErr.Kind == agent.ErrorProtocol && strings.Contains(strings.ToLower(agentErr.Message), "audio") {
-			writeBadRequest(w, r, agentErr.Message)
-			return
-		}
+	if err := h.deps.Engine.ReadyForInput(r.Context(), id); err != nil {
 		writeAPIError(w, r, err)
 		return
 	}
@@ -314,6 +311,17 @@ func (h *apiHandlers) postSessionAudioInput(w http.ResponseWriter, r *http.Reque
 		Size:     len(data),
 	})
 	if err != nil {
+		writeAPIError(w, r, err)
+		return
+	}
+	if err := h.deps.Engine.SendInput(r.Context(), id, agent.Input{
+		Audio: &agent.AudioInput{Data: data, Format: mimeType},
+	}); err != nil {
+		var agentErr *agent.AgentError
+		if errors.As(err, &agentErr) && agentErr != nil && agentErr.Kind == agent.ErrorProtocol && strings.Contains(strings.ToLower(agentErr.Message), "audio") {
+			writeBadRequest(w, r, agentErr.Message)
+			return
+		}
 		writeAPIError(w, r, err)
 		return
 	}

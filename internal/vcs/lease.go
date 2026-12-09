@@ -23,10 +23,7 @@ func NewWriterLease() *WriterLease {
 }
 
 func (l *WriterLease) Acquire(path, ownerID string) error {
-	if strings.TrimSpace(ownerID) == "" {
-		return fmt.Errorf("%w: ownerID must not be empty", ErrInvalidArgument)
-	}
-	canonical, err := canonicalizePath(path)
+	canonical, err := l.canonicalOwner(path, ownerID)
 	if err != nil {
 		return err
 	}
@@ -34,10 +31,35 @@ func (l *WriterLease) Acquire(path, ownerID string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	if existing, busy := l.owners[canonical]; busy && existing != ownerID {
-		return fmt.Errorf("%w: %s held by %s", ErrWorkingTreeBusy, canonical, existing)
+	if err := heldByOther(l.owners, canonical, ownerID); err != nil {
+		return err
 	}
 	l.owners[canonical] = ownerID
+	return nil
+}
+
+func (l *WriterLease) Conflicts(path, ownerID string) error {
+	canonical, err := l.canonicalOwner(path, ownerID)
+	if err != nil {
+		return err
+	}
+
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return heldByOther(l.owners, canonical, ownerID)
+}
+
+func (l *WriterLease) canonicalOwner(path, ownerID string) (string, error) {
+	if strings.TrimSpace(ownerID) == "" {
+		return "", fmt.Errorf("%w: ownerID must not be empty", ErrInvalidArgument)
+	}
+	return canonicalizePath(path)
+}
+
+func heldByOther(owners map[string]string, canonical, ownerID string) error {
+	if existing, busy := owners[canonical]; busy && existing != ownerID {
+		return fmt.Errorf("%w: %s held by %s", ErrWorkingTreeBusy, canonical, existing)
+	}
 	return nil
 }
 
