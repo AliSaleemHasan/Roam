@@ -141,3 +141,13 @@
 - Use `highlight.js/lib/core` with dynamic `import()` for ~12 common languages; render plain monospace while a code fence is streaming and highlight asynchronously once settled.
 - Replace pure `#000000` dark ground and `#8a8a8a` harsh borders in `web/src/theme/tokens.css` with a calm 3-step charcoal elevation hierarchy (`#111113` canvas, `#18181b` surface, `#202024` subtle surface, `#141417` code well, `#2c2c32` soft hairline) and restrained WCAG-AA semantic link/danger/success/diff tokens, keeping full light-mode parity.
 - No Go daemon, SQLite schema, REST API, or WebSocket changes. Do not merge to `main`. Land on `merge/progress-till-now`.
+
+## ACP Markdown rendering, turn ordering, working presence, and refined accent tokens
+
+- The markdown-dark-ui plan is kept at `docs/plan/plan-markdown-dark-ui.md`.
+- Persist and broadcast `event.input` after session validation/attachment and immediately before `provider.SendInput` runs, so user messages always have a lower SQLite ID and arrive on `/ws` before agent reply chunks (fixes agent message appearing above user message).
+- Extend `wsClient.ts` `ChunkStream` to preserve ACP `"agent"` and `"thought"` streams so both existing stored SQLite sessions and new ACP sessions render Markdown cleanly via `MarkdownContent` without DB migration, while keeping raw `"thought"` chunks out of the prose transcript.
+- Render coding-agent `file://` and relative-path Markdown links as clean inert monospace file chips (never `<a href="file://...">`), keeping `javascript:`/`data:` blocked as plain text.
+- Wire immediate `pendingSend` state from `VoiceInputBar`/`SessionsPanel` into `SessionStream` alongside `stream: "thought"` and active turn detection so users see an unmistakable, calm `Working…` / `Thinking…` indicator from the moment they submit until the turn settles or errors.
+- Add clean, approachable terminal-inspired semantic accent tokens (`--color-accent-code`, `--color-status-working`, `--color-status-thinking`) solely in `web/src/theme/tokens.css` with WCAG-AA light/dark parity and zero hardcoded hex literals in components.
+- Always rebuild the embedded PWA via `make build-pwa` (not bare `make build`). Do not merge to `main`. Land on `merge/progress-till-now`.
