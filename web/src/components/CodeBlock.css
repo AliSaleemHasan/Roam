@@ -1,0 +1,64 @@
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-operator,
+.hljs-meta-keyword,
+.hljs-doctag {
+  color: var(--hl-keyword);
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-template-tag,
+.hljs-template-variable,
+.hljs-attr,
+.hljs-attribute {
+  color: var(--hl-string);
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: var(--hl-comment);
+  font-style: italic;
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-variable,
+.hljs-meta {
+  color: var(--hl-number);
+}
+
+.hljs-title,
+.hljs-function,
+.hljs-section,
+.hljs-name {
+  color: var(--hl-function);
+}
+
+.hljs-type,
+.hljs-built_in,
+.hljs-class,
+.hljs-params,
+.hljs-property {
+  color: var(--hl-type);
+}
+
+.hljs-addition {
+  color: var(--diff-add);
+  background-color: var(--diff-add-bg);
+}
+
+.hljs-deletion {
+  color: var(--diff-del);
+  background-color: var(--diff-del-bg);
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: 600;
+}
