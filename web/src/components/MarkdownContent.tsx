@@ -45,16 +45,54 @@ const ALLOWED_LINK_PROTOCOLS: ReadonlySet<string> = new Set([
   "mailto:",
 ]);
 
+const FILE_CHIP_CLASS =
+  "rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[0.875em] text-fg";
+
+type SanitizedHref =
+  | { readonly kind: "anchor"; readonly href: string }
+  | { readonly kind: "file"; readonly path: string }
+  | { readonly kind: "plain" };
+
 function isMarkedToken(token: Token): token is MarkedToken {
   return MARKED_TOKEN_TYPES.has(token.type);
 }
 
-function sanitizeHref(href: string): string | null {
+function isRelativeRepoPath(href: string): boolean {
+  if (
+    href.length === 0 ||
+    href.startsWith("#") ||
+    href.startsWith("?") ||
+    href.startsWith("//") ||
+    href.startsWith("/")
+  ) {
+    return false;
+  }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href)) {
+    return false;
+  }
+  const pathEnd = href.search(/[?#]/);
+  const path = pathEnd === -1 ? href : href.slice(0, pathEnd);
+  if (path.length === 0) {
+    return false;
+  }
+  return path.includes("/") || /\.[A-Za-z0-9]+$/.test(path);
+}
+
+function sanitizeHref(href: string): SanitizedHref {
   try {
     const parsed = new URL(href);
-    return ALLOWED_LINK_PROTOCOLS.has(parsed.protocol) ? parsed.href : null;
+    if (parsed.protocol === "file:") {
+      return { kind: "file", path: href };
+    }
+    if (ALLOWED_LINK_PROTOCOLS.has(parsed.protocol)) {
+      return { kind: "anchor", href: parsed.href };
+    }
+    return { kind: "plain" };
   } catch {
-    return null;
+    if (isRelativeRepoPath(href)) {
+      return { kind: "file", path: href };
+    }
+    return { kind: "plain" };
   }
 }
 
@@ -344,21 +382,33 @@ function renderMarkedToken(
         token.tokens.length > 0
           ? renderTokens(token.tokens, `${key}-link`)
           : token.text;
-      if (safeHref === null) {
-        return <Fragment key={key}>{children}</Fragment>;
+      switch (safeHref.kind) {
+        case "anchor":
+          return (
+            <a
+              key={key}
+              href={safeHref.href}
+              title={token.title ?? undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-accent underline underline-offset-2 hover:text-accent-hover"
+            >
+              {children}
+            </a>
+          );
+        case "file":
+          return (
+            <code key={key} title={safeHref.path} className={FILE_CHIP_CLASS}>
+              {children}
+            </code>
+          );
+        case "plain":
+          return <Fragment key={key}>{children}</Fragment>;
+        default: {
+          const _exhaustive: never = safeHref;
+          return _exhaustive;
+        }
       }
-      return (
-        <a
-          key={key}
-          href={safeHref}
-          title={token.title ?? undefined}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-accent underline underline-offset-2 hover:text-accent-hover"
-        >
-          {children}
-        </a>
-      );
     }
     case "image":
       return <Fragment key={key}>{token.text || token.raw}</Fragment>;
