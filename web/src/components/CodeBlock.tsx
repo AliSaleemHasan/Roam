@@ -17,7 +17,7 @@ export interface CodeBlockProps {
   readonly collapsible?: boolean;
 }
 
-type SupportedLanguage =
+export type SupportedLanguage =
   | "typescript"
   | "javascript"
   | "go"
@@ -30,6 +30,11 @@ type SupportedLanguage =
   | "sql"
   | "rust"
   | "diff";
+
+export interface HighlightedCodeResult {
+  readonly normalizedLanguage: SupportedLanguage | null;
+  readonly nodes: readonly ReactNode[] | null;
+}
 
 type CopyStatus = "idle" | "copied" | "failed";
 
@@ -251,27 +256,13 @@ function copyStatusLabel(status: CopyStatus): string {
   }
 }
 
-export function CodeBlock({
-  code,
-  language,
-  title,
+export function useHighlightedCode(
+  code: string,
+  language?: string,
   streaming = false,
-  collapsible = true,
-}: CodeBlockProps): ReactElement {
-  const [expanded, setExpanded] = useState(false);
-  const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
+): HighlightedCodeResult {
   const [highlightState, setHighlightState] = useState<HighlightState | null>(
     null,
-  );
-
-  const lines = useMemo(() => code.split("\n"), [code]);
-  const isCollapsible = collapsible && lines.length > COLLAPSE_LINE_LIMIT;
-  const isCollapsed = isCollapsible && !expanded;
-
-  const displayedCode = useMemo(
-    () =>
-      isCollapsed ? lines.slice(0, COLLAPSE_LINE_LIMIT).join("\n") : code,
-    [code, isCollapsed, lines],
   );
 
   const normalizedLanguage = useMemo(
@@ -280,21 +271,7 @@ export function CodeBlock({
   );
 
   const highlightKey =
-    normalizedLanguage !== null
-      ? `${normalizedLanguage}\0${displayedCode}`
-      : null;
-
-  useEffect(() => {
-    if (copyStatus === "idle") {
-      return;
-    }
-    const timeoutId = window.setTimeout(() => {
-      setCopyStatus("idle");
-    }, COPY_FEEDBACK_MS);
-    return () => {
-      window.clearTimeout(timeoutId);
-    };
-  }, [copyStatus]);
+    normalizedLanguage !== null ? `${normalizedLanguage}\0${code}` : null;
 
   useEffect(() => {
     if (streaming || normalizedLanguage === null || highlightKey === null) {
@@ -308,7 +285,7 @@ export function CodeBlock({
         return;
       }
       try {
-        const result = hljs.highlight(displayedCode, {
+        const result = hljs.highlight(code, {
           language: normalizedLanguage,
           ignoreIllegals: true,
         });
@@ -317,14 +294,63 @@ export function CodeBlock({
           setHighlightState({ key: highlightKey, nodes });
         }
       } catch {
-        // Fall back cleanly to plain monospace on highlight failure.
+        return;
       }
     });
 
     return () => {
       cancelled = true;
     };
-  }, [displayedCode, highlightKey, normalizedLanguage, streaming]);
+  }, [code, highlightKey, normalizedLanguage, streaming]);
+
+  const nodes =
+    !streaming &&
+    highlightKey !== null &&
+    highlightState !== null &&
+    highlightState.key === highlightKey
+      ? highlightState.nodes
+      : null;
+
+  return { normalizedLanguage, nodes };
+}
+
+export function CodeBlock({
+  code,
+  language,
+  title,
+  streaming = false,
+  collapsible = true,
+}: CodeBlockProps): ReactElement {
+  const [expanded, setExpanded] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
+
+  const lines = useMemo(() => code.split("\n"), [code]);
+  const isCollapsible = collapsible && lines.length > COLLAPSE_LINE_LIMIT;
+  const isCollapsed = isCollapsible && !expanded;
+
+  const displayedCode = useMemo(
+    () =>
+      isCollapsed ? lines.slice(0, COLLAPSE_LINE_LIMIT).join("\n") : code,
+    [code, isCollapsed, lines],
+  );
+
+  const { normalizedLanguage, nodes: highlightedNodes } = useHighlightedCode(
+    displayedCode,
+    language,
+    streaming,
+  );
+
+  useEffect(() => {
+    if (copyStatus === "idle") {
+      return;
+    }
+    const timeoutId = window.setTimeout(() => {
+      setCopyStatus("idle");
+    }, COPY_FEEDBACK_MS);
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [copyStatus]);
 
   async function handleCopy(): Promise<void> {
     const clipboard = navigator.clipboard;
@@ -339,14 +365,6 @@ export function CodeBlock({
       setCopyStatus("failed");
     }
   }
-
-  const highlightedNodes =
-    !streaming &&
-    highlightKey !== null &&
-    highlightState !== null &&
-    highlightState.key === highlightKey
-      ? highlightState.nodes
-      : null;
 
   const displayLanguage = normalizedLanguage ?? (language?.trim() || undefined);
   const headerPrimary = title?.trim() || displayLanguage || "text";
