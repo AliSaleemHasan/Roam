@@ -170,8 +170,8 @@ func (e *SessionEngine) PublishPersisted(ev store.Event) {
 	e.dispatchPersisted([]store.Event{ev})
 }
 
-// WithFlushLock runs fn while a flush cannot commit or publish.
-// fn must not enqueue, flush, close the batcher, or call WithFlushLock.
+// WithFlushLock commits events already buffered, then runs fn before a later
+// flush can commit. fn must not enqueue, flush, close the batcher, or call WithFlushLock.
 func (e *SessionEngine) WithFlushLock(fn func() error) error {
 	return e.batcher.withFlushLock(fn)
 }
