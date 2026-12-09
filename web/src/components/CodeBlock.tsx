@@ -45,38 +45,41 @@ interface HighlightState {
 const COLLAPSE_LINE_LIMIT = 16;
 const COPY_FEEDBACK_MS = 2000;
 
-const LANGUAGE_ALIASES: Readonly<Record<string, SupportedLanguage>> = {
-  typescript: "typescript",
-  ts: "typescript",
-  tsx: "typescript",
-  javascript: "javascript",
-  js: "javascript",
-  jsx: "javascript",
-  mjs: "javascript",
-  cjs: "javascript",
-  go: "go",
-  golang: "go",
-  python: "python",
-  py: "python",
-  bash: "bash",
-  sh: "bash",
-  shell: "bash",
-  zsh: "bash",
-  json: "json",
-  jsonc: "json",
-  yaml: "yaml",
-  yml: "yaml",
-  css: "css",
-  xml: "xml",
-  html: "xml",
-  htm: "xml",
-  svg: "xml",
-  sql: "sql",
-  rust: "rust",
-  rs: "rust",
-  diff: "diff",
-  patch: "diff",
-};
+const LANGUAGE_ALIASES: ReadonlyMap<string, SupportedLanguage> = new Map<
+  string,
+  SupportedLanguage
+>([
+  ["typescript", "typescript"],
+  ["ts", "typescript"],
+  ["tsx", "typescript"],
+  ["javascript", "javascript"],
+  ["js", "javascript"],
+  ["jsx", "javascript"],
+  ["mjs", "javascript"],
+  ["cjs", "javascript"],
+  ["go", "go"],
+  ["golang", "go"],
+  ["python", "python"],
+  ["py", "python"],
+  ["bash", "bash"],
+  ["sh", "bash"],
+  ["shell", "bash"],
+  ["zsh", "bash"],
+  ["json", "json"],
+  ["jsonc", "json"],
+  ["yaml", "yaml"],
+  ["yml", "yaml"],
+  ["css", "css"],
+  ["xml", "xml"],
+  ["html", "xml"],
+  ["htm", "xml"],
+  ["svg", "xml"],
+  ["sql", "sql"],
+  ["rust", "rust"],
+  ["rs", "rust"],
+  ["diff", "diff"],
+  ["patch", "diff"],
+]);
 
 const LANGUAGE_LOADERS: Readonly<
   Record<SupportedLanguage, () => Promise<LanguageModule>>
@@ -105,7 +108,7 @@ function normalizeLanguage(language?: string): SupportedLanguage | null {
   if (token.length === 0) {
     return null;
   }
-  return LANGUAGE_ALIASES[token] ?? null;
+  return LANGUAGE_ALIASES.get(token) ?? null;
 }
 
 function ensureLanguageLoaded(language: SupportedLanguage): Promise<boolean> {
