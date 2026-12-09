@@ -11,6 +11,7 @@ export interface MarkdownContentProps {
   readonly text: string;
   readonly streaming?: boolean;
   readonly className?: string;
+  readonly onBlockRender?: (index: number) => void;
 }
 
 const MARKED_TOKEN_TYPES: ReadonlySet<string> = new Set([
@@ -113,10 +114,34 @@ function renderHeading(token: Tokens.Heading, key: string): ReactElement {
   }
 }
 
+function hasLeadingCheckboxToken(tokens: readonly Token[]): boolean {
+  const first = tokens[0];
+  if (!first) {
+    return false;
+  }
+  if (first.type === "checkbox") {
+    return true;
+  }
+  if (first.type === "paragraph" && Array.isArray(first.tokens)) {
+    return first.tokens.some((child) => child.type === "checkbox");
+  }
+  return false;
+}
+
 function renderListItem(item: Tokens.ListItem, key: string): ReactElement {
+  const needsFallbackCheckbox =
+    Boolean(item.task) && !hasLeadingCheckboxToken(item.tokens);
+
   return (
-    <li key={key} className="leading-relaxed text-fg">
-      {item.task ? (
+    <li
+      key={key}
+      className={
+        item.task
+          ? "list-none leading-relaxed text-fg"
+          : "leading-relaxed text-fg"
+      }
+    >
+      {needsFallbackCheckbox ? (
         <input
           type="checkbox"
           checked={Boolean(item.checked)}
@@ -170,7 +195,10 @@ function tableCellAlignClass(
 
 function renderTable(token: Tokens.Table, key: string): ReactElement {
   return (
-    <div key={key} className="max-w-full overflow-x-auto">
+    <div
+      key={key}
+      className="max-w-full overflow-x-auto rounded-lg border border-border"
+    >
       <table className="w-full border-collapse text-sm text-fg">
         <thead>
           <tr className="border-b border-border bg-surface-subtle">
@@ -326,7 +354,7 @@ function renderMarkedToken(token: MarkedToken, key: string): ReactNode {
           title={token.title ?? undefined}
           target="_blank"
           rel="noopener noreferrer"
-          className="underline underline-offset-2 text-fg hover:text-accent-hover"
+          className="text-accent underline underline-offset-2 hover:text-accent-hover"
         >
           {children}
         </a>
@@ -382,17 +410,26 @@ function tokenizeMarkdown(text: string): readonly Token[] {
 }
 
 interface MarkdownBlockProps {
+  readonly index: number;
   readonly token: Token;
   readonly raw: string;
   readonly blockKey: string;
   readonly isStreamingTail: boolean;
+  readonly onBlockRender?: (index: number) => void;
 }
 
 const MarkdownBlock = memo(
-  function MarkdownBlock({ token, blockKey }: MarkdownBlockProps): ReactNode {
+  function MarkdownBlock({
+    index,
+    token,
+    blockKey,
+    onBlockRender,
+  }: MarkdownBlockProps): ReactNode {
+    onBlockRender?.(index);
     return renderToken(token, blockKey);
   },
   (prev, next) =>
+    prev.index === next.index &&
     prev.raw === next.raw &&
     prev.blockKey === next.blockKey &&
     prev.isStreamingTail === next.isStreamingTail,
@@ -402,6 +439,7 @@ export function MarkdownContent({
   text,
   streaming = false,
   className,
+  onBlockRender,
 }: MarkdownContentProps): ReactElement {
   const tokens = useMemo(() => tokenizeMarkdown(text), [text]);
   const rootClassName = className ? `space-y-3 ${className}` : "space-y-3";
@@ -411,10 +449,12 @@ export function MarkdownContent({
       {tokens.map((token, index) => (
         <MarkdownBlock
           key={index}
+          index={index}
           token={token}
           raw={token.raw}
           blockKey={`block-${index}`}
           isStreamingTail={streaming && index === tokens.length - 1}
+          onBlockRender={onBlockRender}
         />
       ))}
     </div>
