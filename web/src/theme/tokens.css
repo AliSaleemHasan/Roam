@@ -4,67 +4,178 @@
   color-scheme: light dark;
 
   --ground-light: #ffffff;
-  --ground-dark: #000000;
+  --ground-dark: #111113;
+  --surface-light: #f7f7f8;
+  --surface-dark: #18181b;
+  --stage-light: #efeff1;
+  --stage-dark: #202024;
+  --code-light: #f4f4f5;
+  --code-dark: #141417;
   --ink-light: #1a1a1a;
-  --ink-dark: #f2f2f2;
-  --quiet-light: #4d4d4d;
-  --quiet-dark: #b5b5b5;
-  --rule-light: #767676;
-  --rule-dark: #8a8a8a;
+  --ink-dark: #ededef;
+  --quiet-light: #52525b;
+  --quiet-dark: #a1a1aa;
+  --rule-light: #e4e4e7;
+  --rule-dark: #2c2c32;
+  --rule-strong-light: #d4d4d8;
+  --rule-strong-dark: #3f3f46;
   --press-light: #000000;
-  --press-dark: #ffffff;
-  --stage-light: #f3f3f3;
-  --stage-dark: #141414;
+  --press-dark: #f2f2f2;
+
+  --link-light: #2563eb;
+  --link-dark: #60a5fa;
+  --danger-light: #be123c;
+  --danger-dark: #f87171;
+  --danger-bg-light: #fff1f2;
+  --danger-bg-dark: #2a1417;
+  --danger-border-light: #fecdd3;
+  --danger-border-dark: #5c242b;
+  --success-light: #15803d;
+  --success-dark: #4ade80;
+  --success-bg-light: #f0fdf4;
+  --success-bg-dark: #13261b;
+  --success-border-light: #bbf7d0;
+  --success-border-dark: #234932;
+  --diff-add-light: #166534;
+  --diff-add-dark: #86efac;
+  --diff-add-bg-light: #dcfce7;
+  --diff-add-bg-dark: #142b1d;
+  --diff-del-light: #9f1239;
+  --diff-del-dark: #fda4af;
+  --diff-del-bg-light: #ffe4e6;
+  --diff-del-bg-dark: #2d161b;
+
+  --hl-keyword-light: #7c3aed;
+  --hl-keyword-dark: #c084fc;
+  --hl-string-light: #15803d;
+  --hl-string-dark: #86efac;
+  --hl-comment-light: #6b7280;
+  --hl-comment-dark: #71717a;
+  --hl-number-light: #b45309;
+  --hl-number-dark: #fbbf24;
+  --hl-function-light: #1d4ed8;
+  --hl-function-dark: #93c5fd;
+  --hl-type-light: #0f766e;
+  --hl-type-dark: #5eead4;
 
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --ground: var(--ground-light);
+  --surface: var(--surface-light);
+  --stage: var(--stage-light);
+  --surface-code: var(--code-light);
   --ink: var(--ink-light);
   --quiet: var(--quiet-light);
   --rule: var(--rule-light);
+  --rule-strong: var(--rule-strong-light);
   --press: var(--press-light);
-  --stage: var(--stage-light);
-  --surface-code: #1c1c1c;
+
+  --link: var(--link-light);
+  --danger: var(--danger-light);
+  --danger-bg: var(--danger-bg-light);
+  --danger-border: var(--danger-border-light);
+  --success: var(--success-light);
+  --success-bg: var(--success-bg-light);
+  --success-border: var(--success-border-light);
+  --diff-add: var(--diff-add-light);
+  --diff-add-bg: var(--diff-add-bg-light);
+  --diff-del: var(--diff-del-light);
+  --diff-del-bg: var(--diff-del-bg-light);
+
+  --hl-keyword: var(--hl-keyword-light);
+  --hl-string: var(--hl-string-light);
+  --hl-comment: var(--hl-comment-light);
+  --hl-number: var(--hl-number-light);
+  --hl-function: var(--hl-function-light);
+  --hl-type: var(--hl-type-light);
 
   --color-bg: var(--ground);
-  --color-surface: var(--ground);
+  --color-surface: var(--surface);
   --color-surface-subtle: var(--stage);
   --color-border: var(--rule);
+  --color-border-strong: var(--rule-strong);
   --color-fg: var(--ink);
   --color-fg-muted: var(--quiet);
+  --color-link: var(--link);
   --color-accent: var(--ink);
   --color-accent-hover: var(--press);
   --color-accent-fg: var(--ground);
-  --color-danger: var(--ink);
-  --color-danger-bg: var(--ground);
-  --color-danger-border: var(--rule);
-  --color-success: var(--ink);
-  --color-success-bg: var(--ground);
-  --color-success-border: var(--rule);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-border: var(--danger-border);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-success-border: var(--success-border);
+  --color-diff-add: var(--diff-add);
+  --color-diff-add-bg: var(--diff-add-bg);
+  --color-diff-del: var(--diff-del);
+  --color-diff-del-bg: var(--diff-del-bg);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --ground: var(--ground-dark);
+    --surface: var(--surface-dark);
+    --stage: var(--stage-dark);
+    --surface-code: var(--code-dark);
     --ink: var(--ink-dark);
     --quiet: var(--quiet-dark);
     --rule: var(--rule-dark);
+    --rule-strong: var(--rule-strong-dark);
     --press: var(--press-dark);
-    --stage: var(--stage-dark);
-    --surface-code: #141414;
+
+    --link: var(--link-dark);
+    --danger: var(--danger-dark);
+    --danger-bg: var(--danger-bg-dark);
+    --danger-border: var(--danger-border-dark);
+    --success: var(--success-dark);
+    --success-bg: var(--success-bg-dark);
+    --success-border: var(--success-border-dark);
+    --diff-add: var(--diff-add-dark);
+    --diff-add-bg: var(--diff-add-bg-dark);
+    --diff-del: var(--diff-del-dark);
+    --diff-del-bg: var(--diff-del-bg-dark);
+
+    --hl-keyword: var(--hl-keyword-dark);
+    --hl-string: var(--hl-string-dark);
+    --hl-comment: var(--hl-comment-dark);
+    --hl-number: var(--hl-number-dark);
+    --hl-function: var(--hl-function-dark);
+    --hl-type: var(--hl-type-dark);
   }
 }
 
 @supports (color: light-dark(white, black)) {
   :root {
     --ground: light-dark(var(--ground-light), var(--ground-dark));
+    --surface: light-dark(var(--surface-light), var(--surface-dark));
+    --stage: light-dark(var(--stage-light), var(--stage-dark));
+    --surface-code: light-dark(var(--code-light), var(--code-dark));
     --ink: light-dark(var(--ink-light), var(--ink-dark));
     --quiet: light-dark(var(--quiet-light), var(--quiet-dark));
     --rule: light-dark(var(--rule-light), var(--rule-dark));
+    --rule-strong: light-dark(var(--rule-strong-light), var(--rule-strong-dark));
     --press: light-dark(var(--press-light), var(--press-dark));
-    --stage: light-dark(var(--stage-light), var(--stage-dark));
-    --surface-code: light-dark(#1c1c1c, #141414);
+
+    --link: light-dark(var(--link-light), var(--link-dark));
+    --danger: light-dark(var(--danger-light), var(--danger-dark));
+    --danger-bg: light-dark(var(--danger-bg-light), var(--danger-bg-dark));
+    --danger-border: light-dark(var(--danger-border-light), var(--danger-border-dark));
+    --success: light-dark(var(--success-light), var(--success-dark));
+    --success-bg: light-dark(var(--success-bg-light), var(--success-bg-dark));
+    --success-border: light-dark(var(--success-border-light), var(--success-border-dark));
+    --diff-add: light-dark(var(--diff-add-light), var(--diff-add-dark));
+    --diff-add-bg: light-dark(var(--diff-add-bg-light), var(--diff-add-bg-dark));
+    --diff-del: light-dark(var(--diff-del-light), var(--diff-del-dark));
+    --diff-del-bg: light-dark(var(--diff-del-bg-light), var(--diff-del-bg-dark));
+
+    --hl-keyword: light-dark(var(--hl-keyword-light), var(--hl-keyword-dark));
+    --hl-string: light-dark(var(--hl-string-light), var(--hl-string-dark));
+    --hl-comment: light-dark(var(--hl-comment-light), var(--hl-comment-dark));
+    --hl-number: light-dark(var(--hl-number-light), var(--hl-number-dark));
+    --hl-function: light-dark(var(--hl-function-light), var(--hl-function-dark));
+    --hl-type: light-dark(var(--hl-type-light), var(--hl-type-dark));
   }
 }
 
@@ -73,8 +184,10 @@
   --color-surface: var(--color-surface);
   --color-surface-subtle: var(--color-surface-subtle);
   --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
   --color-fg: var(--color-fg);
   --color-fg-muted: var(--color-fg-muted);
+  --color-link: var(--color-link);
   --color-accent: var(--color-accent);
   --color-accent-hover: var(--color-accent-hover);
   --color-accent-fg: var(--color-accent-fg);
@@ -84,6 +197,10 @@
   --color-success: var(--color-success);
   --color-success-bg: var(--color-success-bg);
   --color-success-border: var(--color-success-border);
+  --color-diff-add: var(--color-diff-add);
+  --color-diff-add-bg: var(--color-diff-add-bg);
+  --color-diff-del: var(--color-diff-del);
+  --color-diff-del-bg: var(--color-diff-del-bg);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
 }
