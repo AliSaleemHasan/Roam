@@ -32,15 +32,22 @@ type SessionDisplayRow =
     };
 
 function isAssistantChunk(event: AppliedServerEvent): boolean {
-  return event.type === "event.chunk" && event.stream === "assistant";
+  return (
+    event.type === "event.chunk" &&
+    (event.stream === "assistant" || event.stream === "agent")
+  );
 }
 
 function isTerminalChunk(event: AppliedServerEvent): boolean {
   return event.stream === "terminal";
 }
 
+function isThoughtChunk(event: AppliedServerEvent): boolean {
+  return event.type === "event.chunk" && event.stream === "thought";
+}
+
 function isSettleChunk(event: AppliedServerEvent): boolean {
-  return isAssistantChunk(event) || isTerminalChunk(event);
+  return isAssistantChunk(event) || isTerminalChunk(event) || isThoughtChunk(event);
 }
 
 interface ResponseTurn {
@@ -99,6 +106,10 @@ function sessionDisplayRows(
       } else {
         assistantText += event.text;
       }
+      continue;
+    }
+    if (isThoughtChunk(event)) {
+      flushAssistant();
       continue;
     }
     flushAssistant();
