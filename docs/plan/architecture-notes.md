@@ -132,3 +132,12 @@
 - A deleted row stays not found. A missing agent or a missing folder is a named error with a next action. Do not start every stored agent at boot.
 - A terminal ended by the agent is continuable. Continue does not branch on agent id. The ACP adapter reopens the stored native session with `session/resume` when advertised, otherwise `session/load` when `loadSession` is true. Replayed load updates are not stored again. A PTY, or an agent that advertises neither, starts once with the stored checkpoint brief. A native session that is gone starts once the same way. A failure to spawn the agent is returned. No resume flag per binary.
 - No schema change. No phone layout change. Do not merge to `main`. Land on `merge/progress-till-now`.
+
+## Rich streaming Markdown and refined dark UI
+
+- The stored-session resume plan is kept at `docs/plan/plan-stored-session-resume.md`.
+- Do not use A2UI for rendering agent chat output: external CLI agents stream standard Markdown, not A2UI JSON.
+- Use `marked` (`marked.lexer` only, ~12 KB gzipped) mapped to pure React elements (no `dangerouslySetInnerHTML`, raw HTML escaped as literal text, link protocol allowlist `http:`/`https:`/`mailto:`) with block-level `React.memo` so streaming updates only re-render the trailing open block.
+- Use `highlight.js/lib/core` with dynamic `import()` for ~12 common languages; render plain monospace while a code fence is streaming and highlight asynchronously once settled.
+- Replace pure `#000000` dark ground and `#8a8a8a` harsh borders in `web/src/theme/tokens.css` with a calm 3-step charcoal elevation hierarchy (`#111113` canvas, `#18181b` surface, `#202024` subtle surface, `#141417` code well, `#2c2c32` soft hairline) and restrained WCAG-AA semantic link/danger/success/diff tokens, keeping full light-mode parity.
+- No Go daemon, SQLite schema, REST API, or WebSocket changes. Do not merge to `main`. Land on `merge/progress-till-now`.
