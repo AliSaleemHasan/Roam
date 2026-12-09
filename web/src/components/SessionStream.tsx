@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { AppliedServerEvent, RoamWSClient } from "../realtime/wsClient";
+import { MarkdownContent } from "./MarkdownContent";
 import { RichBlockCard } from "./RichBlockCard";
 import type { SessionStatus } from "./SessionList";
 import { TerminalView } from "./TerminalView";
@@ -121,12 +122,18 @@ function displayItemKey(
   return String(row.event.id);
 }
 
-function displayEvent(row: SessionDisplayRow): AppliedServerEvent {
+function StreamRowBody({
+  row,
+  isTailStreaming,
+}: {
+  readonly row: SessionDisplayRow;
+  readonly isTailStreaming: boolean;
+}): ReactElement {
   switch (row.kind) {
     case "assistant":
-      return { ...row.event, text: row.text };
+      return <MarkdownContent text={row.text} streaming={isTailStreaming} />;
     case "event":
-      return row.event;
+      return <StreamEventBody event={row.event} />;
     default: {
       const _exhaustive: never = row;
       return _exhaustive;
@@ -177,7 +184,7 @@ function StreamEventBody({
         <div
           role="group"
           aria-label="User prompt"
-          className="ml-auto w-fit max-w-full rounded-xl border border-border bg-surface-subtle px-3 py-2 text-sm text-fg"
+          className="ml-auto w-fit max-w-full rounded-2xl border border-border/80 bg-surface-subtle px-3.5 py-2.5 text-sm text-fg shadow-xs"
         >
           {event.text}
         </div>
@@ -207,10 +214,12 @@ function StructuredSessionStream({
   events,
   className,
   responding,
+  status,
 }: {
   readonly events: readonly AppliedServerEvent[];
   readonly className: string;
   readonly responding: ReactElement | null;
+  readonly status?: SessionStatus;
 }): ReactElement {
   const parentRef = useRef<HTMLDivElement>(null);
   const overlap = useKeyboardOverlap();
@@ -243,6 +252,8 @@ function StructuredSessionStream({
             if (row === undefined) {
               return null;
             }
+            const isTailStreaming =
+              status === "running" && item.index === rows.length - 1;
             return (
               <li
                 key={row.event.id}
@@ -251,7 +262,7 @@ function StructuredSessionStream({
                 className="absolute top-0 left-0 w-full px-3 py-2 text-sm text-fg"
                 style={{ transform: `translateY(${item.start}px)` }}
               >
-                <StreamEventBody event={displayEvent(row)} />
+                <StreamRowBody row={row} isTailStreaming={isTailStreaming} />
               </li>
             );
           })}
@@ -311,6 +322,7 @@ export function SessionStream({
       events={events}
       className={className}
       responding={responding}
+      status={status}
     />
   );
 }

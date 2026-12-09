@@ -507,7 +507,7 @@ export function VoiceInputBar({
   return (
     <form
       onSubmit={onSubmit}
-      className="flex min-w-0 flex-col gap-2 px-3 pt-3 text-fg"
+      className="flex min-w-0 flex-col gap-2 bg-canvas px-3 pt-3 text-fg"
       style={{
         paddingBottom: `calc(env(safe-area-inset-bottom) + ${overlap}px)`,
       }}
@@ -516,14 +516,14 @@ export function VoiceInputBar({
         Message
       </label>
       <div className="flex min-w-0 items-end gap-2">
-        <div className="flex min-w-0 flex-1 items-end gap-2 rounded border border-border bg-surface">
+        <div className="flex min-w-0 flex-1 items-end gap-2 rounded border border-border bg-surface shadow-xs focus-within:border-border-strong">
           <button
             type="button"
             aria-label="Press to speak"
             onPointerDown={onPointerDown}
             onPointerUp={onPointerUp}
             onPointerCancel={cancelPress}
-            className={`${controlClass} shrink-0 touch-none text-fg`}
+            className={`${controlClass} shrink-0 touch-none text-fg hover:bg-surface-subtle`}
           >
             <svg
               aria-hidden="true"
@@ -577,7 +577,7 @@ export function VoiceInputBar({
           <button
             type="button"
             onClick={cancelUpload}
-            className={`${controlClass} shrink-0 border border-border bg-canvas text-fg`}
+            className={`${controlClass} shrink-0 border border-border bg-surface text-fg hover:bg-surface-subtle`}
           >
             Cancel
           </button>

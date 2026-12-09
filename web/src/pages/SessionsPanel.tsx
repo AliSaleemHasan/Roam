@@ -438,7 +438,7 @@ export function SessionsPanel({
             {listed.reloadError !== null ? (
               <p
                 role="alert"
-                className="mb-3 border border-border px-3 py-2 text-sm text-fg"
+                className="mb-3 rounded border border-border bg-surface px-3 py-2 text-sm text-fg"
               >
                 {listed.reloadError}
               </p>
@@ -478,7 +478,7 @@ export function SessionsPanel({
                     onClick={() => {
                       setDiffOpen((open) => !open);
                     }}
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-surface px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
                   >
                     Diff
                   </button>
@@ -490,7 +490,7 @@ export function SessionsPanel({
                     onClick={() => {
                       void handleStopSession(activeSession.id);
                     }}
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-surface px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
                   >
                     {stopping ? "Stopping…" : "Stop"}
                   </button>
@@ -528,7 +528,7 @@ export function SessionsPanel({
               onClick={() => {
                 setSetupOpen((current) => !current);
               }}
-              className="inline-flex min-h-11 items-center justify-center rounded border border-border bg-canvas px-3.5 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+              className="inline-flex min-h-11 items-center justify-center rounded border border-border bg-surface px-3.5 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
             >
               Connect / Scan
             </button>
@@ -580,7 +580,7 @@ export function SessionsPanel({
       {error !== null && surface !== "menu" ? (
         <div
           role="alert"
-          className="border border-border px-3 py-2 text-sm text-fg"
+          className="rounded border border-border bg-surface px-3 py-2 text-sm text-fg"
         >
           {error}
         </div>
@@ -605,7 +605,7 @@ export function SessionsPanel({
               onClick={() => {
                 setStartOpen(true);
               }}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-surface px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
             >
               New session
             </button>
@@ -650,7 +650,7 @@ export function SessionsPanel({
           {stopError !== null ? (
             <p
               role="alert"
-              className="border border-border px-3 py-2 text-sm text-fg"
+              className="rounded border border-border bg-surface px-3 py-2 text-sm text-fg"
             >
               {stopError}
             </p>
@@ -659,7 +659,7 @@ export function SessionsPanel({
           {deleteError !== null ? (
             <p
               role="alert"
-              className="border border-border px-3 py-2 text-sm text-fg"
+              className="rounded border border-border bg-surface px-3 py-2 text-sm text-fg"
             >
               {deleteError}
             </p>
@@ -668,13 +668,13 @@ export function SessionsPanel({
           {loadError !== null ? (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 border border-border px-3 py-2 text-sm text-fg"
+              className="flex flex-wrap items-center justify-between gap-3 rounded border border-border bg-surface px-3 py-2 text-sm text-fg"
             >
               <p>{loadError}</p>
               <button
                 type="button"
                 onClick={retry}
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-canvas px-3 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-surface-subtle px-3 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
               >
                 Try again
               </button>
