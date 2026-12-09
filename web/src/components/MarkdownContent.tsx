@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { marked, type MarkedToken, type Token, type Tokens } from "marked";
+import { CodeBlock } from "./CodeBlock";
 
 export interface MarkdownContentProps {
   readonly text: string;
@@ -237,7 +238,11 @@ function renderTable(token: Tokens.Table, key: string): ReactElement {
   );
 }
 
-function renderMarkedToken(token: MarkedToken, key: string): ReactNode {
+function renderMarkedToken(
+  token: MarkedToken,
+  key: string,
+  isStreamingTail: boolean,
+): ReactNode {
   switch (token.type) {
     case "space":
     case "def":
@@ -283,24 +288,19 @@ function renderMarkedToken(token: MarkedToken, key: string): ReactNode {
           key={key}
           className="space-y-2 border-l-2 border-border pl-3 text-fg-muted"
         >
-          {renderTokens(token.tokens, `${key}-bq`)}
+          {renderTokens(token.tokens, `${key}-bq`, isStreamingTail)}
         </blockquote>
       );
     case "hr":
       return <hr key={key} className="my-3 border-t border-border" />;
     case "code":
       return (
-        <pre
+        <CodeBlock
           key={key}
-          className="max-w-full overflow-x-auto rounded-lg border border-border bg-surface-subtle p-3"
-        >
-          <code
-            className="block w-max min-w-full font-mono text-sm whitespace-pre text-fg"
-            data-language={token.lang || undefined}
-          >
-            {token.text}
-          </code>
-        </pre>
+          code={token.text}
+          language={token.lang || undefined}
+          streaming={isStreamingTail}
+        />
       );
     case "html":
       return token.block ? (
@@ -371,14 +371,18 @@ function renderMarkedToken(token: MarkedToken, key: string): ReactNode {
   }
 }
 
-function renderToken(token: Token, key: string): ReactNode {
+function renderToken(
+  token: Token,
+  key: string,
+  isStreamingTail = false,
+): ReactNode {
   if (isMarkedToken(token)) {
-    return renderMarkedToken(token, key);
+    return renderMarkedToken(token, key, isStreamingTail);
   }
   if (token.tokens && token.tokens.length > 0) {
     return (
       <Fragment key={key}>
-        {renderTokens(token.tokens, `${key}-generic`)}
+        {renderTokens(token.tokens, `${key}-generic`, isStreamingTail)}
       </Fragment>
     );
   }
@@ -388,9 +392,10 @@ function renderToken(token: Token, key: string): ReactNode {
 function renderTokens(
   tokens: readonly Token[],
   keyPrefix: string,
+  isStreamingTail = false,
 ): ReactNode[] {
   return tokens.map((token, index) =>
-    renderToken(token, `${keyPrefix}-${index}`),
+    renderToken(token, `${keyPrefix}-${index}`, isStreamingTail),
   );
 }
 
@@ -423,10 +428,11 @@ const MarkdownBlock = memo(
     index,
     token,
     blockKey,
+    isStreamingTail,
     onBlockRender,
   }: MarkdownBlockProps): ReactNode {
     onBlockRender?.(index);
-    return renderToken(token, blockKey);
+    return renderToken(token, blockKey, isStreamingTail);
   },
   (prev, next) =>
     prev.index === next.index &&
