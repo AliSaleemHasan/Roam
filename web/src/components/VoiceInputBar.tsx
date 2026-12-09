@@ -40,6 +40,7 @@ export interface VoiceModel {
 export interface VoiceInputBarProps {
   readonly sessionId: string;
   readonly model: VoiceModel;
+  readonly onSendingChange?: (sending: boolean) => void;
 }
 
 interface AudioCapture {
@@ -199,12 +200,15 @@ const SPEECH_FAILED = "Speech recognition failed.";
 export function VoiceInputBar({
   sessionId,
   model,
+  onSendingChange,
 }: VoiceInputBarProps): ReactElement {
   const promptId = useId();
   const denialId = useId();
   const noticeId = useId();
   const promptRef = useRef<HTMLTextAreaElement | null>(null);
   const sendingRef = useRef(false);
+  const inflightRef = useRef(0);
+  const onSendingChangeRef = useRef(onSendingChange);
   const sessionIdRef = useRef(sessionId);
   const holdRef = useRef<Hold>({ holding: false, capture: null, epoch: 0 });
   const abortRef = useRef<AbortController | null>(null);
@@ -220,6 +224,13 @@ export function VoiceInputBar({
   const overlap = useKeyboardOverlap();
 
   sessionIdRef.current = sessionId;
+  onSendingChangeRef.current = onSendingChange;
+
+  function setSendInflight(active: boolean): void {
+    const next = inflightRef.current + (active ? 1 : -1);
+    inflightRef.current = next < 0 ? 0 : next;
+    onSendingChangeRef.current?.(inflightRef.current > 0);
+  }
 
   useLayoutEffect(() => {
     const element = promptRef.current;
@@ -261,6 +272,7 @@ export function VoiceInputBar({
     }
     sendingRef.current = true;
     setSending(true);
+    setSendInflight(true);
     setFailure(null);
     try {
       await apiPost(sessionInputPath(sessionId), { text: sent }, parseAcceptedInput);
@@ -270,6 +282,7 @@ export function VoiceInputBar({
     } finally {
       sendingRef.current = false;
       setSending(false);
+      setSendInflight(false);
     }
   }
 
@@ -297,6 +310,7 @@ export function VoiceInputBar({
     abortRef.current = controller;
     flushSync(() => {
       setUploading(true);
+      setSendInflight(true);
     });
     setFailure(null);
     try {
@@ -311,11 +325,17 @@ export function VoiceInputBar({
         setFailure(formatApiError(error, "Could not send the prompt."));
       }
     } finally {
-      if (abortRef.current === controller) {
-        abortRef.current = null;
-        setUploading(false);
-      }
+      finishUpload(controller);
     }
+  }
+
+  function finishUpload(controller: AbortController): void {
+    if (abortRef.current !== controller) {
+      return;
+    }
+    abortRef.current = null;
+    setUploading(false);
+    setSendInflight(false);
   }
 
   function cancelUpload(): void {
@@ -324,8 +344,7 @@ export function VoiceInputBar({
       return;
     }
     controller.abort();
-    abortRef.current = null;
-    setUploading(false);
+    finishUpload(controller);
   }
 
   async function takeRecording(

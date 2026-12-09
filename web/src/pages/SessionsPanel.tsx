@@ -162,6 +162,7 @@ export function SessionsPanel({
   const [menuExpanded, setMenuExpanded] = useState(false);
   const [catalogProjectId, setCatalogProjectId] = useState<string | null>(null);
   const [resumedVisit, setResumedVisit] = useState(false);
+  const [pendingSend, setPendingSend] = useState(false);
   const [stayOnList, setStayOnList] = useState(false);
   const [startOpen, setStartOpen] = useState(false);
   const [diffOpen, setDiffOpen] = useState(false);
@@ -217,6 +218,7 @@ export function SessionsPanel({
 
   useEffect(() => {
     setDiffOpen(false);
+    setPendingSend(false);
   }, [activeSessionId]);
 
   useEffect(() => {
@@ -710,6 +712,7 @@ export function SessionsPanel({
               sendFrame={sendFrame}
               pty={activeProtocol === "pty"}
               status={displayedStatus(activeSession)}
+              pendingSend={pendingSend}
               className="h-full min-h-0"
             />
           </div>
@@ -717,6 +720,7 @@ export function SessionsPanel({
           <VoiceInputBar
             sessionId={activeSession.id}
             model={resolveVoiceModel(activeSession, capabilities)}
+            onSendingChange={setPendingSend}
           />
           <DeleteSessionDialog
             apiRef={deleteDialogRef}
