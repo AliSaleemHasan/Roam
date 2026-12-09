@@ -9,7 +9,7 @@ export type ServerEventType =
   | "event.input"
   | "event.error";
 
-export type ChunkStream = "terminal" | "assistant";
+export type ChunkStream = "terminal" | "assistant" | "agent" | "thought";
 
 export interface AppliedEventPermission {
   readonly id: string;
@@ -75,6 +75,8 @@ function readChunkStream(value: string): ChunkStream | null {
   switch (value) {
     case "terminal":
     case "assistant":
+    case "agent":
+    case "thought":
       return value;
     default:
       return null;
