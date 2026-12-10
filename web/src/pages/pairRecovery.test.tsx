@@ -4,7 +4,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getMe, type ProblemDetails } from "../api/client";
@@ -66,13 +65,9 @@ function installModalDialog(): () => void {
   };
 }
 
-function chooseDevice(): void {
-  fireEvent.click(screen.getByRole("button", { name: "Menu" }));
-  fireEvent.click(
-    within(screen.getByRole("dialog", { name: "Sessions" })).getByRole("button", {
-      name: "Device",
-    }),
-  );
+function showDevice(): void {
+  window.history.pushState({}, "", "/device");
+  window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
 describe("pair recovery", () => {
@@ -155,7 +150,7 @@ describe("pair recovery", () => {
     expect(screen.getByText("alice@example.com")).toBeInTheDocument();
     expect(screen.queryByText("Missing pairing code")).not.toBeInTheDocument();
 
-    chooseDevice();
+    showDevice();
 
     expect(
       await screen.findByRole("heading", { name: "Device" }),
@@ -202,7 +197,7 @@ describe("pair recovery", () => {
       await screen.findByRole("heading", { name: "Sessions" }),
     ).toBeInTheDocument();
 
-    chooseDevice();
+    showDevice();
 
     await waitFor(() => {
       const meCalls = fetchMock.mock.calls.filter(

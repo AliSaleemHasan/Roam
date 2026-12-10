@@ -57,9 +57,6 @@ const ONLY_SESSION: SessionRecord = {
   updated_at: 1_800_000_000,
 };
 
-const OLDER_ROW = /codex-cli · gpt-5/;
-const NEWER_ROW = /claude-code · claude-sonnet/;
-
 interface WorkspaceFixture {
   readonly projects: readonly ProjectRecord[];
   readonly sessions: readonly SessionRecord[];
@@ -281,18 +278,23 @@ it("opens the newer session on its project without focusing Message", async () =
 
   const dialog = await openSessionsMenu();
   expect(
-    within(dialog).getByRole("tab", { name: NEWER_PROJECT.name }),
-  ).toHaveAttribute("aria-selected", "true");
-  expect(
-    within(dialog).getByRole("tab", { name: OLDER_PROJECT.name }),
-  ).toHaveAttribute("aria-selected", "false");
-  expect(within(dialog).getByRole("button", { name: NEWER_ROW })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
-  for (const older of within(dialog).queryAllByRole("button", { name: OLDER_ROW })) {
-    expect(older).not.toHaveAttribute("aria-current", "true");
+    within(dialog).queryByRole("tablist", { name: "Projects" }),
+  ).not.toBeInTheDocument();
+  const rows = within(dialog).getAllByRole("button", {
+    name: /codex-cli · gpt-5|claude-code · claude-sonnet/,
+  });
+  expect(rows.map((row) => (row.textContent ?? "").replace(/\s+/g, " ").trim())).toEqual([
+    expect.stringContaining("codex-cli · gpt-5"),
+    expect.stringContaining("claude-code · claude-sonnet"),
+  ]);
+  const older = rows[0];
+  const newer = rows[1];
+  if (older === undefined || newer === undefined) {
+    throw new Error("expected both loaded sessions");
   }
+  expect(older).toHaveTextContent(OLDER_PROJECT.name);
+  expect(newer).toHaveTextContent(NEWER_PROJECT.name);
+  expect(newer).toHaveAttribute("aria-current", "true");
   expect(screen.queryByText(SENTENCE)).not.toBeInTheDocument();
 });
 
@@ -317,6 +319,12 @@ it("shows the session list and New session when there are no sessions", async ()
     });
   });
 
+  const dialog = await openSessionsMenu();
+  expect(within(dialog).getByText("No open sessions")).toBeVisible();
+  expect(within(dialog).queryAllByRole("textbox")).toHaveLength(0);
+  expect(within(dialog).queryAllByRole("combobox")).toHaveLength(0);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+
   const newSession = screen
     .getAllByRole("button", { name: "New session" })
     .find((element) => element.closest("dialog") === null);
@@ -327,7 +335,7 @@ it("shows the session list and New session when there are no sessions", async ()
   expect(await screen.findByRole("combobox", { name: "Project" })).toBeVisible();
 });
 
-it("stays on the session list after Sessions is chosen", async () => {
+it("keeps the open conversation when the menu closes", async () => {
   installWorkspaceFetch({
     projects: [ONLY_PROJECT],
     sessions: [ONLY_SESSION],
@@ -335,16 +343,12 @@ it("stays on the session list after Sessions is chosen", async () => {
   await renderPairedSessions();
 
   const dialog = await openSessionsMenu();
-  fireEvent.click(await within(dialog).findByRole("button", { name: NEWER_ROW }));
-  expect(await screen.findByRole("textbox", { name: "Message" })).toBeVisible();
+  expect(within(dialog).getByRole("heading", { level: 1, name: "Welcome" })).toBeVisible();
+  expect(within(dialog).queryByRole("button", { name: "Sessions" })).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole("button", { name: "Projects" })).not.toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
 
-  const again = await openSessionsMenu();
-  fireEvent.click(within(again).getByRole("button", { name: "Sessions" }));
-
-  await waitFor(() => {
-    expect(screen.queryByText(SENTENCE)).not.toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: "Message" })).not.toBeInTheDocument();
-    expect(outsideDialog("list", "Sessions")).toBe(true);
-  });
-  expect(screen.queryByRole("textbox", { name: "Message" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog", { name: "Sessions" })).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Message" })).toBeVisible();
+  expect(screen.queryByText(SENTENCE)).not.toBeInTheDocument();
 });

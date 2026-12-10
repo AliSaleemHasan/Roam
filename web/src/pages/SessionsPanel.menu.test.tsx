@@ -217,6 +217,23 @@ it("hides the Primary nav behind a borderless Menu while a session is open", asy
 
   fireEvent.click(menu);
   const dialog = screen.getByRole("dialog", { name: "Sessions" });
-  expect(within(dialog).getByRole("button", { name: "Projects" })).toBeVisible();
-  expect(within(dialog).getByRole("button", { name: "Device" })).toBeVisible();
+  expect({
+    heading: within(dialog).getByRole("heading", { level: 1 }).textContent,
+    create:
+      within(dialog).queryByRole("button", { name: "Create or update session" }) !==
+      null,
+    project: within(dialog).queryByRole("button", { name: "Create project" }) !== null,
+    device: within(dialog).queryByRole("button", { name: "Device" }) !== null,
+    settings: within(dialog).queryByRole("button", { name: "Settings" }) !== null,
+    sessions: within(dialog).queryByRole("button", { name: "Sessions" }) !== null,
+    projects: within(dialog).queryByRole("button", { name: "Projects" }) !== null,
+  }).toEqual({
+    heading: "Welcome",
+    create: true,
+    project: true,
+    device: true,
+    settings: false,
+    sessions: false,
+    projects: false,
+  });
 });

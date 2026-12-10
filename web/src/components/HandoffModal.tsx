@@ -28,6 +28,7 @@ export type HandoffModalProps =
   | (SessionControls & {
       readonly status: "paused_resumable";
       readonly checkpointSummary: string;
+      readonly modelSwitch?: boolean;
     });
 
 type SessionAction = "resume" | "stop";
@@ -424,6 +425,7 @@ function PausedControls({
   activeModel,
   onHandedOff,
   onSessionUpdated,
+  modelSwitch,
 }: {
   readonly sessionId: string;
   readonly checkpointSummary: string;
@@ -432,6 +434,7 @@ function PausedControls({
   readonly activeModel: ModelOption;
   readonly onHandedOff: (selection: ActiveSelection) => void;
   readonly onSessionUpdated?: () => void;
+  readonly modelSwitch: boolean;
 }): ReactElement {
   const resume = useEmptyPost(
     sessionId,
@@ -456,14 +459,16 @@ function PausedControls({
         >
           Resume
         </button>
-        <HandoffDialog
-          sessionId={sessionId}
-          agents={agents}
-          activeAgent={activeAgent}
-          activeModel={activeModel}
-          onHandedOff={onHandedOff}
-          onSessionUpdated={onSessionUpdated}
-        />
+        {modelSwitch ? (
+          <HandoffDialog
+            sessionId={sessionId}
+            agents={agents}
+            activeAgent={activeAgent}
+            activeModel={activeModel}
+            onHandedOff={onHandedOff}
+            onSessionUpdated={onSessionUpdated}
+          />
+        ) : null}
       </div>
     </div>
   );
@@ -489,6 +494,7 @@ function SessionActions({
           activeModel={session.activeModel}
           onHandedOff={onHandedOff}
           onSessionUpdated={session.onSessionUpdated}
+          modelSwitch={session.modelSwitch !== false}
         />
       );
     default: {

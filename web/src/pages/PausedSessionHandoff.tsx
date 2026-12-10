@@ -7,6 +7,7 @@ interface PausedSessionHandoffProps {
   readonly capabilities: CapabilitiesResponse | null;
   readonly checkpointSummary: string;
   readonly onSessionUpdated: () => void;
+  readonly modelSwitch?: boolean;
 }
 
 function modelOption(id: string): ModelOption {
@@ -69,6 +70,7 @@ export function PausedSessionHandoff({
   capabilities,
   checkpointSummary,
   onSessionUpdated,
+  modelSwitch,
 }: PausedSessionHandoffProps): ReactElement {
   const agents = handoffAgents(capabilities);
   const target = activeHandoffTarget(agents, session);
@@ -81,6 +83,7 @@ export function PausedSessionHandoff({
       activeAgent={target.agent}
       activeModel={target.model}
       onSessionUpdated={onSessionUpdated}
+      modelSwitch={modelSwitch}
     />
   );
 }

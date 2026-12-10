@@ -276,38 +276,30 @@ it("opens the paired session and keeps the menu chrome", async () => {
   });
 });
 
-it("opens Projects, Device, and a session from the menu", async () => {
+it("opens a listed session from the menu without a form or project switcher", async () => {
   await renderPairedSessions();
 
   const dialog = await openSessionsMenu();
-  expect(within(dialog).getByRole("button", { name: "Projects" })).toBeVisible();
-  expect(within(dialog).getByRole("button", { name: "Device" })).toBeVisible();
-  expect(
-    within(dialog).getByRole("button", { name: SESSION_ROW }),
-  ).toBeVisible();
-  expect(within(dialog).getByRole("textbox", { name: "Prompt" })).toBeVisible();
+  expect({
+    prompt: within(dialog).queryAllByRole("textbox", { name: "Prompt" }).length > 0,
+    combobox: within(dialog).queryAllByRole("combobox").length > 0,
+    projectSwitcher:
+      within(dialog).queryByRole("tablist", { name: "Projects" }) !== null,
+    connect:
+      within(dialog).queryByRole("button", { name: "Connect / Scan" }) !== null,
+    start: within(dialog).queryByRole("button", { name: "Start session" }) !== null,
+    session: within(dialog).queryByRole("button", { name: SESSION_ROW }) !== null,
+  }).toEqual({
+    prompt: false,
+    combobox: false,
+    projectSwitcher: false,
+    connect: false,
+    start: false,
+    session: true,
+  });
 
-  fireEvent.click(within(dialog).getByRole("button", { name: "Projects" }));
-  expect(
-    await screen.findByRole("heading", { name: "Configured projects" }),
-  ).toBeVisible();
-  expect(screen.getByRole("list", { name: "Projects" })).toHaveTextContent(
-    "roam",
-  );
-  expect(pageChrome()).toEqual(MENU_PAGE);
-
-  const fromProjects = await openSessionsMenu();
-  fireEvent.click(within(fromProjects).getByRole("button", { name: "Device" }));
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Device" }),
-  ).toBeVisible();
-  expect(screen.getByText("dev_1")).toBeVisible();
-  expect(pageChrome()).toEqual(MENU_PAGE);
-
-  const fromDevice = await openSessionsMenu();
-  fireEvent.click(
-    within(fromDevice).getByRole("button", { name: SESSION_ROW }),
-  );
+  fireEvent.click(within(dialog).getByRole("button", { name: SESSION_ROW }));
+  expect(screen.queryByRole("dialog", { name: "Sessions" })).not.toBeInTheDocument();
   expect(await screen.findByRole("textbox", { name: "Message" })).toBeVisible();
   expect(pageChrome()).toEqual(MENU_PAGE);
 });

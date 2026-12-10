@@ -3,7 +3,6 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -217,59 +216,19 @@ afterEach(() => {
   window.history.pushState({}, "", "/");
 });
 
-it("keeps Connect / Scan inside the Sessions menu and rescans from there", async () => {
+it("keeps Connect / Scan out of the Welcome menu", async () => {
   render(<App />);
 
   await screen.findByRole("textbox", { name: "Message" });
   fireEvent.click(screen.getByRole("button", { name: "Menu" }));
-  const preload = await screen.findByRole("dialog", { name: "Sessions" });
-  await within(preload).findByRole("button", { name: /claude-code/ });
-  fireEvent.click(within(preload).getByRole("button", { name: "Close" }));
+  const dialog = await screen.findByRole("dialog", { name: "Sessions" });
+  await within(dialog).findByRole("button", { name: /claude-code/ });
 
-  expect(screen.queryByRole("button", { name: "Connect / Scan" })).toBeNull();
-  expect(connectScanOutsideSessionsDialog()).toBeNull();
-
-  fireEvent.click(screen.getByRole("button", { name: "Menu" }));
-  const dialog = screen.getByRole("dialog", { name: "Sessions" });
-  const connectButtons = screen.queryAllByRole("button", { name: "Connect / Scan" });
-  expect(connectButtons.map((button) => dialog.contains(button))).toEqual([true]);
   expect(
-    within(dialog).getByRole("button", { name: "Connect / Scan" }),
-  ).toBeVisible();
-
-  if (within(dialog).queryByRole("button", { name: "Scan again" }) === null) {
-    fireEvent.click(within(dialog).getByRole("button", { name: "Connect / Scan" }));
-  }
-  fireEvent.click(within(dialog).getByRole("button", { name: "Scan again" }));
-
-  await waitFor(() => {
-    expect(
-      fetchCalls.some(
-        (call) =>
-          call.method === "POST" && call.path === "/api/v1/capabilities/rescan",
-      ),
-    ).toBe(true);
-  });
-
-  const sessionButtons = screen.getAllByRole("button", { name: /claude-code/ });
-  const sessionButton =
-    sessionButtons.find((button) => button.closest("dialog") === null) ??
-    sessionButtons[0];
-  if (sessionButton === undefined) {
-    throw new Error("expected a claude-code session button");
-  }
-  fireEvent.click(sessionButton);
-
-  expect(await screen.findByRole("textbox", { name: "Message" })).toBeVisible();
-  expect(
-    screen.queryByRole("heading", { level: 2, name: /claude-code/ }),
+    within(dialog).queryByRole("button", { name: "Connect / Scan" }),
   ).not.toBeInTheDocument();
   expect(connectScanOutsideSessionsDialog()).toBeNull();
-
-  fireEvent.click(screen.getByRole("button", { name: "Menu" }));
-  const menuAgain = screen.getByRole("dialog", { name: "Sessions" });
   expect(
-    within(menuAgain).getByRole("button", { name: "Connect / Scan" }),
-  ).toBeVisible();
-  expect(connectScanOutsideSessionsDialog()).toBeNull();
+    within(dialog).queryByRole("button", { name: "Scan again" }),
+  ).not.toBeInTheDocument();
 });

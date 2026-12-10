@@ -218,27 +218,56 @@ function stubWorkspaceApi(options: WorkspaceApiStubOptions = {}): RecordedCalls 
   return recorded;
 }
 
+function outsideDialog(
+  role: "button" | "combobox" | "textbox",
+  name: string | RegExp,
+): HTMLElement {
+  const found = screen
+    .getAllByRole(role, { name })
+    .find((element) => element.closest("dialog") === null);
+  if (found === undefined) {
+    throw new Error(`${String(name)} is not outside the Sessions dialog`);
+  }
+  return found;
+}
+
 async function startSessionViaForm(): Promise<void> {
-  fireEvent.click(await screen.findByRole("button", { name: "Menu" }));
+  const newSession = await screen.findByRole("button", { name: "New session" });
+  expect(newSession.closest("dialog")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Menu" }));
   const dialog = await screen.findByRole("dialog", { name: "Sessions" });
-  const projectControl = await within(dialog).findByLabelText(/project/i);
+  expect({
+    prompt: within(dialog).queryByRole("textbox", { name: /prompt/i }) !== null,
+    project: within(dialog).queryByRole("combobox", { name: /project/i }) !== null,
+    agent: within(dialog).queryByRole("combobox", { name: /agent|provider/i }) !== null,
+    model: within(dialog).queryByRole("combobox", { name: /model/i }) !== null,
+    heading: within(dialog).getByRole("heading", { level: 1 }).textContent,
+  }).toEqual({
+    prompt: false,
+    project: false,
+    agent: false,
+    model: false,
+    heading: "Welcome",
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+
+  fireEvent.click(outsideDialog("button", "New session"));
+
+  const projectControl = await screen.findByRole("combobox", { name: "Project" });
+  expect(projectControl.closest("dialog")).toBeNull();
   fireEvent.change(projectControl, { target: { value: "proj_1" } });
 
-  const agentControl = within(dialog).getByLabelText(/agent|provider/i);
-  fireEvent.change(agentControl, { target: { value: "claude-code" } });
-
-  const modelControl = within(dialog).getByLabelText(/model/i);
-  fireEvent.change(modelControl, { target: { value: "claude-sonnet-4-5" } });
-
-  const promptControl = within(dialog).getByLabelText(/prompt/i);
-  fireEvent.change(promptControl, {
+  fireEvent.change(outsideDialog("combobox", /agent|provider/i), {
+    target: { value: "claude-code" },
+  });
+  fireEvent.change(outsideDialog("combobox", /model/i), {
+    target: { value: "claude-sonnet-4-5" },
+  });
+  fireEvent.change(outsideDialog("textbox", /prompt/i), {
     target: { value: "Summarize the repo" },
   });
-
-  const startButton = within(dialog).getByRole("button", {
-    name: /start|create|launch|new session/i,
-  });
-  fireEvent.click(startButton);
+  fireEvent.click(outsideDialog("button", /^Start session$/i));
 }
 
 // jsdom has no HTMLDialogElement.showModal. Opening sets the open attribute.

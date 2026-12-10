@@ -6,10 +6,14 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomePage } from "../pages/HomePage";
+import { NewSessionForm } from "../pages/NewSessionForm";
+import { useWorkspaceData } from "../pages/useWorkspaceData";
 import type { PairResponse } from "../types/device";
 import type { CapabilitiesResponse, ProjectRecord } from "../types/workspace";
+import { ConnectProviderCard } from "./ConnectProviderCard";
 
 const DEVICE: PairResponse = {
   device_id: "dev_1",
@@ -153,11 +157,24 @@ function installModalDialog(): () => void {
   };
 }
 
-async function openConnectMenu(): Promise<void> {
-  fireEvent.click(await screen.findByRole("button", { name: "Menu" }));
-  expect(
-    await screen.findByRole("dialog", { name: "Sessions" }),
-  ).toBeVisible();
+function WorkspaceSetup(): ReactElement {
+  const workspace = useWorkspaceData();
+  if (workspace.loading || workspace.capabilities === null) {
+    return <p>Loading workspace…</p>;
+  }
+  return (
+    <>
+      <ConnectProviderCard
+        onRescan={workspace.rescan}
+        onConnectProvider={workspace.connectProvider}
+      />
+      <NewSessionForm
+        projects={workspace.projects}
+        capabilities={workspace.capabilities}
+        onStartSession={workspace.startSession}
+      />
+    </>
+  );
 }
 
 describe("ConnectProviderCard in SessionsPanel", () => {
@@ -199,8 +216,7 @@ describe("ConnectProviderCard in SessionsPanel", () => {
       onRescan: () => jsonResponse(discovered),
     });
 
-    render(<HomePage section="sessions" device={DEVICE} />);
-    await openConnectMenu();
+    render(<WorkspaceSetup />);
 
     const scanButton = await screen.findByRole("button", {
       name: /scan again/i,
@@ -274,8 +290,7 @@ describe("ConnectProviderCard in SessionsPanel", () => {
       },
     });
 
-    render(<HomePage section="sessions" device={DEVICE} />);
-    await openConnectMenu();
+    render(<WorkspaceSetup />);
 
     fireEvent.click(await screen.findByRole("button", { name: /ollama/i }));
     const urlInput = screen.getByLabelText<HTMLInputElement>(/url/i);
@@ -347,8 +362,7 @@ describe("ConnectProviderCard in SessionsPanel", () => {
         }),
     });
 
-    render(<HomePage section="sessions" device={DEVICE} />);
-    await openConnectMenu();
+    render(<WorkspaceSetup />);
 
     fireEvent.click(await screen.findByRole("button", { name: /custom/i }));
 
@@ -380,7 +394,7 @@ describe("ConnectProviderCard in SessionsPanel", () => {
     expect(optionTexts(modelSelect)).toEqual(["deepseek-r1:14b"]);
   });
 
-  it("hides the guided card behind a compact Connect / Scan toggle when agents or providers already exist", async () => {
+  it("keeps Connect / Scan out of the Welcome menu", async () => {
     stubWorkspaceApi({
       initialCapabilities: {
         agents: [
@@ -397,28 +411,14 @@ describe("ConnectProviderCard in SessionsPanel", () => {
     });
 
     render(<HomePage section="sessions" device={DEVICE} />);
-    await openConnectMenu();
+    fireEvent.click(await screen.findByRole("button", { name: "Menu" }));
+    const dialog = await screen.findByRole("dialog", { name: "Sessions" });
 
-    const toggle = await screen.findByRole("button", {
-      name: /connect\s*\/\s*scan/i,
-    });
     expect(
-      screen.queryByRole("button", { name: /scan again/i }),
+      within(dialog).queryByRole("button", { name: /connect\s*\/\s*scan/i }),
     ).not.toBeInTheDocument();
-
-    fireEvent.click(toggle);
-
     expect(
-      screen.getByRole("button", { name: /scan again/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /ollama/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /lm studio/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /custom/i }),
-    ).toBeInTheDocument();
+      within(dialog).queryByRole("button", { name: /scan again/i }),
+    ).not.toBeInTheDocument();
   });
 });
