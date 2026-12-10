@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type {
   CapabilitiesResponse,
   ConnectProviderRequest,
@@ -142,7 +142,10 @@ function installFetch(): void {
 function renderPanel(
   projects: readonly ProjectRecord[],
   sessions: readonly SessionRecord[],
-): void {
+): {
+  readonly onEndSession: Mock<(sessionId: string) => Promise<StopSessionResponse>>;
+} {
+  const onEndSession = vi.fn<(sessionId: string) => Promise<StopSessionResponse>>();
   render(
     <SessionsPanel
       capabilities={null}
@@ -151,13 +154,14 @@ function renderPanel(
       loading={false}
       error={null}
       onStartSession={vi.fn<(request: CreateSessionRequest) => Promise<SessionRecord>>()}
-      onEndSession={vi.fn<(sessionId: string) => Promise<StopSessionResponse>>()}
+      onEndSession={onEndSession}
       onRescan={vi.fn<() => Promise<CapabilitiesResponse>>()}
       onConnectProvider={vi.fn<
         (request: ConnectProviderRequest) => Promise<ConnectProviderResponse>
       >()}
     />,
   );
+  return { onEndSession };
 }
 
 // jsdom leaves a closed dialog's accessible name empty, so Sessions is the aria-label.
@@ -217,12 +221,23 @@ describe("SessionsPanel conversation controls", () => {
   });
 
   it("keeps Stop outside the Sessions dialog while the session can be stopped", async () => {
-    renderPanel([PLAIN_PROJECT], [STOP_SESSION]);
+    const { onEndSession } = renderPanel([PLAIN_PROJECT], [STOP_SESSION]);
     await screen.findByRole("textbox", { name: "Message" });
 
     expect(controlPlace("Stop")).toEqual({
       insideDialog: false,
       outsideDialog: true,
     });
+
+    const dialog = sessionsDialog();
+    const stop = screen
+      .getAllByRole("button", { name: "Stop" })
+      .find((button) => !dialog.contains(button));
+    if (stop === undefined) {
+      throw new Error("Stop button outside the Sessions dialog is missing");
+    }
+    fireEvent.click(stop);
+    expect(onEndSession).toHaveBeenCalledTimes(1);
+    expect(onEndSession).toHaveBeenCalledWith("sess_stop");
   });
 });
