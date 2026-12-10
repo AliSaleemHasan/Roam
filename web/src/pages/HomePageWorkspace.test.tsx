@@ -358,11 +358,11 @@ describe("HomePage workspace", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^send$/i })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
-    const stopButton = within(screen.getByRole("dialog", { name: "Sessions" })).getByRole(
-      "button",
-      { name: /stop/i },
-    );
+    const stopButton = screen.getByRole("button", { name: /^stop$/i });
+    const sessionsDialog = screen.queryByRole("dialog", { name: "Sessions" });
+    if (sessionsDialog) {
+      expect(sessionsDialog).not.toContainElement(stopButton);
+    }
     fireEvent.click(stopButton);
 
     await waitFor(() => {
