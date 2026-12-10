@@ -466,53 +466,17 @@ export function SessionsPanel({
           </div>
         ) : null}
         {activeSession !== null &&
-        (showDiff ||
-          showStop ||
-          (displayedStatus(activeSession) === "paused_resumable" &&
-            checkpointSummary !== null)) ? (
+        displayedStatus(activeSession) === "paused_resumable" &&
+        checkpointSummary !== null ? (
           <div className="flex flex-col gap-3 border-b border-border py-5">
-            {showDiff || showStop ? (
-              <div className="flex flex-wrap items-center gap-2">
-                {showDiff ? (
-                  <button
-                    type="button"
-                    aria-expanded={diffOpen}
-                    onClick={() => {
-                      setDiffOpen((open) => !open);
-                    }}
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-surface px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
-                  >
-                    Diff
-                  </button>
-                ) : null}
-                {showStop ? (
-                  <button
-                    type="button"
-                    disabled={stopping}
-                    onClick={() => {
-                      void handleStopSession(activeSession.id);
-                    }}
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-surface px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
-                  >
-                    {stopping ? "Stopping…" : "Stop"}
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-            {diffOpen && showDiff ? (
-              <DiffDrawer projectId={activeSession.project_id} />
-            ) : null}
-            {displayedStatus(activeSession) === "paused_resumable" &&
-            checkpointSummary !== null ? (
-              <PausedSessionHandoff
-                session={activeSession}
-                capabilities={capabilities}
-                checkpointSummary={checkpointSummary}
-                onSessionUpdated={() => {
-                  void listed.reload();
-                }}
-              />
-            ) : null}
+            <PausedSessionHandoff
+              session={activeSession}
+              capabilities={capabilities}
+              checkpointSummary={checkpointSummary}
+              onSessionUpdated={() => {
+                void listed.reload();
+              }}
+            />
           </div>
         ) : null}
       </>
@@ -699,6 +663,40 @@ export function SessionsPanel({
                 </li>
               ))}
             </ul>
+          ) : null}
+
+          {showDiff || showStop ? (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {showDiff ? (
+                  <button
+                    type="button"
+                    aria-expanded={diffOpen}
+                    onClick={() => {
+                      setDiffOpen((open) => !open);
+                    }}
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-surface px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+                  >
+                    Diff
+                  </button>
+                ) : null}
+                {showStop ? (
+                  <button
+                    type="button"
+                    disabled={stopping}
+                    onClick={() => {
+                      void handleStopSession(activeSession.id);
+                    }}
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-surface px-4 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-60"
+                  >
+                    {stopping ? "Stopping…" : "Stop"}
+                  </button>
+                ) : null}
+              </div>
+              {diffOpen && showDiff ? (
+                <DiffDrawer projectId={activeSession.project_id} />
+              ) : null}
+            </div>
           ) : null}
 
           <div

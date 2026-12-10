@@ -348,7 +348,7 @@ afterEach(() => {
   window.history.pushState({}, "", "/");
 });
 
-it("keeps Diff and Stop in the Sessions menu while a git session is running", async () => {
+it("shows Diff and Stop on the open conversation while a git session is running", async () => {
   renderWorkspace({
     projects: [GIT_PROJECT],
     sessions: [RUNNING],
@@ -367,16 +367,16 @@ it("keeps Diff and Stop in the Sessions menu while a git session is running", as
     speakText: speak === null ? null : visibleText(speak),
   }).toEqual({
     outside: {
-      diff: false,
-      stop: false,
+      diff: true,
+      stop: true,
       resume: false,
       switchModel: false,
     },
     heading: false,
     idLine: false,
     menu: {
-      diff: true,
-      stop: true,
+      diff: false,
+      stop: false,
       resume: false,
       switchModel: false,
     },
@@ -396,11 +396,13 @@ it("keeps Resume and Switch Model in the Sessions menu once the session is pause
 
   const placed = {
     outside: {
+      diff: true,
       stop: false,
       resume: false,
       switchModel: false,
     },
     menu: {
+      diff: false,
       stop: false,
       resume: true,
       switchModel: true,
@@ -410,11 +412,13 @@ it("keeps Resume and Switch Model in the Sessions menu once the session is pause
     const menu = screen.getByRole("dialog", { name: "Sessions" });
     expect({
       outside: {
+        diff: onPage("button", "Diff"),
         stop: onPage("button", "Stop"),
         resume: onPage("button", "Resume"),
         switchModel: onPage("button", "Switch Model"),
       },
       menu: {
+        diff: inMenu(menu, "Diff"),
         stop: inMenu(menu, "Stop"),
         resume: inMenu(menu, "Resume"),
         switchModel: inMenu(menu, "Switch Model"),
@@ -435,7 +439,7 @@ it("keeps Resume and Switch Model in the Sessions menu once the session is pause
   });
 });
 
-it("shows Diff in the Sessions menu only for a git project", async () => {
+it("shows Diff on the open conversation only for a git project", async () => {
   renderWorkspace({
     projects: [PLAIN_PROJECT, GIT_PROJECT],
     sessions: [PLAIN_SESSION, GIT_SESSION],
@@ -472,6 +476,6 @@ it("shows Diff in the Sessions menu only for a git project", async () => {
     plainTabSelected: "true",
     plain: { inMenu: false, onPage: false },
     gitTabSelected: "true",
-    git: { inMenu: true, onPage: false },
+    git: { inMenu: false, onPage: true },
   });
 });
