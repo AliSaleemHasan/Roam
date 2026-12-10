@@ -10,8 +10,50 @@
   border: 0;
   background: var(--color-surface);
   color: var(--color-fg);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.sessions-menu[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.sessions-menu-column {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+
+.sessions-menu-header,
+.sessions-menu-footer {
+  flex: none;
+}
+
+.sessions-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.sessions-menu-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  padding: 0 1rem 1rem;
+}
+
+.sessions-menu-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
 }
 
 .sessions-menu::backdrop {

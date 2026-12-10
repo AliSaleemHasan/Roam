@@ -5,7 +5,6 @@ import {
   useState,
   type ReactElement,
 } from "react";
-import { ConnectProviderCard } from "../components/ConnectProviderCard";
 import { DiffDrawer } from "../components/DiffDrawer";
 import { PermissionCard } from "../components/PermissionCard";
 import type { ProjectOption } from "../components/ProjectSwitcher";
@@ -37,6 +36,7 @@ import {
 import { NewSessionForm } from "./NewSessionForm";
 import { PausedSessionHandoff } from "./PausedSessionHandoff";
 import { SessionsMenu, type SessionsMenuSection } from "./SessionsMenu";
+import { SessionsMenuList, type SessionsMenuRow } from "./SessionsMenuList";
 import { useActiveSession } from "./useActiveSession";
 import { useSessionList } from "./useSessionList";
 
@@ -143,8 +143,6 @@ export function SessionsPanel({
   onEndSession,
   onDeleteSession,
   onSessionsChanged,
-  onRescan,
-  onConnectProvider,
   onConversationChange,
   onSelectSection,
   onOpenSessions,
@@ -158,7 +156,6 @@ export function SessionsPanel({
   const [stopping, setStopping] = useState(false);
   const [stopError, setStopError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [setupOpen, setSetupOpen] = useState(false);
   const [menuExpanded, setMenuExpanded] = useState(false);
   const [catalogProjectId, setCatalogProjectId] = useState<string | null>(null);
   const [resumedVisit, setResumedVisit] = useState(false);
@@ -186,12 +183,6 @@ export function SessionsPanel({
     }
     return client.sendFrame(payload);
   }, []);
-
-  const hasConfiguredTarget =
-    capabilities !== null &&
-    (capabilities.agents.length > 0 || capabilities.providers.length > 0);
-  const showSetupCard =
-    capabilities !== null && (!hasConfiguredTarget || setupOpen);
 
   const activeSession =
     activeSessionId === null
@@ -400,116 +391,46 @@ export function SessionsPanel({
     error === null &&
     (stayOnList || resumedVisit || listed.sessions.length === 0);
 
-  function sessionCatalog(close: (() => void) | null): ReactElement {
+  const menuRows: readonly SessionsMenuRow[] = sessionThreads.map((session) => ({
+    id: session.id,
+    title: session.title,
+    status: session.status,
+    projectName:
+      projects.find((project) => project.id === session.projectId)?.name ?? "",
+  }));
+
+  function menuBody(close: () => void): ReactElement {
     menuCloseRef.current = close;
     return (
       <>
-        {loading && projects.length === 0 ? (
-          <div
-            role="status"
-            aria-live="polite"
-            className="border-b border-border py-5 text-sm text-fg-muted"
-          >
-            Loading workspace…
-          </div>
-        ) : projects.length === 0 ? (
-          <div className="border-b border-border py-6">
-            <p className="text-base font-medium text-fg">No projects yet</p>
-            <p className="mt-1 text-sm text-fg-muted">
-              Add a project in the Projects tab before starting a coding agent
-              session.
-            </p>
-          </div>
-        ) : (
-          <NewSessionForm
-            projects={projects}
-            capabilities={capabilities}
-            onStartSession={async (request) => {
-              const created = await handleStartSession(request);
-              close?.();
-              return created;
-            }}
-          />
-        )}
-
-        {projects.length > 0 && listed.sessions.length > 0 ? (
-          <div className="border-b border-border py-5">
-            <h2 className="mb-3 text-base font-semibold text-fg">
-              Active and recent sessions
-            </h2>
-            {listed.reloadError !== null ? (
-              <p
-                role="alert"
-                className="mb-3 rounded border border-border bg-surface px-3 py-2 text-sm text-fg"
-              >
-                {listed.reloadError}
-              </p>
-            ) : null}
-            <SessionList
-              projects={projectOptions}
-              sessions={sessionThreads}
-              activeSessionId={activeSessionId}
-              projectSelection={{
-                id: openCatalogProjectId,
-                onSelect: setCatalogProjectId,
-              }}
-              onSelectSession={(sessionId) => {
-                showSession(sessionId);
-                close?.();
-              }}
-              onDeleteSession={
-                close !== null && onDeleteSession !== undefined
-                  ? openDeleteConfirm
-                  : undefined
-              }
-            />
-          </div>
-        ) : null}
+        <SessionsMenuList
+          rows={menuRows}
+          activeSessionId={activeSessionId}
+          loading={loading}
+          reloadError={listed.reloadError}
+          onSelectSession={(sessionId) => {
+            showSession(sessionId);
+            close();
+          }}
+          onDeleteSession={
+            onDeleteSession !== undefined ? openDeleteConfirm : undefined
+          }
+        />
         {activeSession !== null &&
         displayedStatus(activeSession) === "paused_resumable" &&
         checkpointSummary !== null ? (
-          <div className="flex flex-col gap-3 border-b border-border py-5">
+          <div className="py-5">
             <PausedSessionHandoff
               session={activeSession}
               capabilities={capabilities}
               checkpointSummary={checkpointSummary}
+              modelSwitch={false}
               onSessionUpdated={() => {
                 void listed.reload();
               }}
             />
           </div>
         ) : null}
-      </>
-    );
-  }
-
-  function menuBody(close: () => void): ReactElement {
-    return (
-      <>
-        {hasConfiguredTarget ? (
-          <div className="flex justify-end">
-            <button
-              type="button"
-              aria-expanded={setupOpen}
-              onClick={() => {
-                setSetupOpen((current) => !current);
-              }}
-              className="inline-flex min-h-11 items-center justify-center rounded border border-border bg-surface px-3.5 py-2 text-sm font-medium text-fg motion-safe:active:scale-[0.97] hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
-            >
-              Connect / Scan
-            </button>
-          </div>
-        ) : null}
-        {showSetupCard ? (
-          <ConnectProviderCard
-            onRescan={onRescan}
-            onConnectProvider={onConnectProvider}
-            onSuccess={() => {
-              setSetupOpen(false);
-            }}
-          />
-        ) : null}
-        {sessionOpen || menuExpanded ? sessionCatalog(close) : null}
       </>
     );
   }

@@ -17,13 +17,7 @@ const MENU_TRIGGER_CLASS =
 const DESTINATION_CLASS =
   "inline-flex min-h-11 w-full items-center justify-start rounded border border-border bg-canvas px-4 py-2 text-left text-sm font-medium text-fg motion-safe:active:scale-[0.97] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg";
 
-const SECTIONS = [
-  { id: "sessions", label: "Sessions" },
-  { id: "projects", label: "Projects" },
-  { id: "device", label: "Device" },
-] as const;
-
-export type SessionsMenuSection = (typeof SECTIONS)[number]["id"];
+export type SessionsMenuSection = "sessions" | "projects" | "device";
 
 export interface SessionsMenuApi {
   readonly close: () => void;
@@ -117,9 +111,9 @@ export function SessionsMenu({
           onExpandedChange?.(false);
         }}
       >
-        <div className="flex flex-col gap-4 p-4">
-          <div className="flex items-center justify-between gap-3">
-            <h1 className="text-base font-semibold text-fg">Sessions</h1>
+        <div className="sessions-menu-column">
+          <div className="sessions-menu-header">
+            <h1 className="text-base font-semibold text-fg">Welcome</h1>
             <button
               type="button"
               ref={markAutofocus}
@@ -129,21 +123,26 @@ export function SessionsMenu({
               Close
             </button>
           </div>
-          <div className="flex flex-col gap-2">
-            {SECTIONS.map((section) => (
-              <button
-                key={section.id}
-                type="button"
-                onClick={() => {
-                  chooseSection(section.id);
-                }}
-                className={DESTINATION_CLASS}
-              >
-                {section.label}
-              </button>
-            ))}
+          <div className="sessions-menu-scroll">
+            {children({ close: dismiss })}
           </div>
-          {children({ close: dismiss })}
+          <div className="sessions-menu-footer">
+            <button type="button" className={DESTINATION_CLASS}>
+              Create or update session
+            </button>
+            <button type="button" className={DESTINATION_CLASS}>
+              Create project
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                chooseSection("device");
+              }}
+              className={DESTINATION_CLASS}
+            >
+              Device
+            </button>
+          </div>
         </div>
       </dialog>
     </>
