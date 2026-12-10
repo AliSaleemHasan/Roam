@@ -729,7 +729,7 @@ async function verifySessionsScenario(
     15_000,
   );
 
-  // The start form mounts only while the Sessions menu is open.
+  // The start form lives in the create dialog, opened from the Welcome menu.
   await ensureStartForm(browser);
 
   const readSelectsExpr = `(() => {
@@ -780,13 +780,8 @@ async function verifySessionsScenario(
   ).length;
 
   const clickedConnect = await browser.evalJS(`(() => {
-    const menu = Array.from(document.querySelectorAll("button")).find(
-      (b) => b.getAttribute("aria-label") === "Menu" && !b.closest("dialog"),
-    );
-    if (menu) menu.click();
-    const dialog = document.querySelector('dialog[open][aria-label="Sessions"]');
-    const root = dialog ?? document;
-    const btn = Array.from(root.querySelectorAll("button")).find(
+    const dialog = document.querySelector('dialog[open][aria-label="Create or update session"]');
+    const btn = dialog && Array.from(dialog.querySelectorAll("button")).find(
       (b) => b.textContent?.trim() === "Connect / Scan",
     );
     if (!btn) return false;
@@ -956,6 +951,7 @@ async function verifySessionsScenario(
   );
 
   await browser.captureScreenshot(screenshotPath);
+  await closeTopDialog(browser);
 
   return {
     name,
@@ -1040,13 +1036,48 @@ function sessionsSurfaceReady() {
 }
 
 function startFormLabelSource(labelText) {
-  return `const sessionsDialog = document.querySelector('dialog[open][aria-label="Sessions"]');
-    const root = sessionsDialog || document;
+  return `const createDialog = document.querySelector('dialog[open][aria-label="Create or update session"]');
+    const root = createDialog || document;
     const label = Array.from(root.querySelectorAll("label")).find((node) => {
       if ((node.textContent?.trim() ?? "") !== ${JSON.stringify(labelText)}) return false;
-      if (sessionsDialog) return true;
+      if (createDialog) return node.closest('dialog[aria-label="Create or update session"]') === createDialog;
       return !node.closest("dialog");
     });`;
+}
+
+async function closeTopDialog(browser) {
+  return browser.evalJS(`(() => {
+    const dialogs = Array.from(document.querySelectorAll("dialog[open]"));
+    const dialog = dialogs[dialogs.length - 1];
+    if (!dialog) return false;
+    const button = Array.from(dialog.querySelectorAll("button")).find(
+      (node) => node.textContent?.trim() === "Close",
+    );
+    if (button) button.click();
+    else dialog.close();
+    return true;
+  })()`);
+}
+
+async function dismissBlockingDialogs(browser) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const closed = await browser.evalJS(`(() => {
+      const dialog = Array.from(document.querySelectorAll("dialog[open]")).find(
+        (node) => node.getAttribute("aria-label") !== "Sessions",
+      );
+      if (!dialog) return false;
+      const button = Array.from(dialog.querySelectorAll("button")).find(
+        (node) => node.textContent?.trim() === "Close",
+      );
+      if (button) button.click();
+      else dialog.close();
+      return true;
+    })()`);
+    if (!closed) {
+      return;
+    }
+    await sleep(50);
+  }
 }
 
 async function selectLabeledOption(browser, labelText, optionText) {
@@ -1082,7 +1113,92 @@ async function clickNamedButton(browser, label) {
   assert(clicked, `expected an enabled "${label}" button`);
 }
 
+async function openSessionsMenu(browser) {
+  const opened = await browser.evalJS(`(() => {
+    const dialog = document.querySelector('dialog[open][aria-label="Sessions"]');
+    if (dialog) return "open";
+    const menu = Array.from(document.querySelectorAll("button")).find(
+      (node) => node.getAttribute("aria-label") === "Menu" && !node.closest("dialog"),
+    );
+    if (!menu) return "missing-menu";
+    menu.click();
+    return document.querySelector('dialog[open][aria-label="Sessions"]') ? "open" : "opening";
+  })()`);
+  assert(opened !== "missing-menu", "Sessions menu trigger is missing");
+  if (opened !== "open") {
+    await browser.waitFor(
+      `Boolean(document.querySelector('dialog[open][aria-label="Sessions"]'))`,
+      "Sessions dialog",
+      5_000,
+    );
+  }
+}
+
+async function openCreateSessionDialog(browser) {
+  const state = await browser.evalJS(`(() => {
+    if (document.querySelector('dialog[open][aria-label="Create or update session"]')) return "open";
+    const menuDialog = document.querySelector('dialog[open][aria-label="Sessions"]');
+    if (!menuDialog) return "closed";
+    const key = Array.from(menuDialog.querySelectorAll("button")).find(
+      (node) => node.textContent?.trim() === "Create or update session",
+    );
+    if (!key) return "missing-key";
+    key.click();
+    return "opening";
+  })()`);
+  assert(state !== "missing-key", "Create or update session key is missing from the Welcome menu");
+  if (state === "closed") {
+    await openSessionsMenu(browser);
+    const clicked = await browser.evalJS(`(() => {
+      const dialog = document.querySelector('dialog[open][aria-label="Sessions"]');
+      const key = dialog && Array.from(dialog.querySelectorAll("button")).find(
+        (node) => node.textContent?.trim() === "Create or update session",
+      );
+      if (!key) return false;
+      key.click();
+      return true;
+    })()`);
+    assert(clicked, "Create or update session key is missing from the Welcome menu");
+  }
+  if (state !== "open") {
+    await browser.waitFor(
+      `Boolean(document.querySelector('dialog[open][aria-label="Create or update session"]'))`,
+      "Create or update session dialog",
+      5_000,
+    );
+  }
+}
+
 async function clickMenuAction(browser, label) {
+  if (label === "Diff" || label === "Stop") {
+    const clicked = await browser.evalJS(`(() => {
+      const button = Array.from(document.querySelectorAll("button")).find(
+        (node) =>
+          node.textContent?.trim() === ${JSON.stringify(label)} &&
+          !node.disabled &&
+          !node.closest("dialog"),
+      );
+      if (!button) return "missing-action";
+      button.click();
+      return "clicked";
+    })()`);
+    assert(clicked === "clicked", `expected "${label}" on the open conversation, got ${clicked}`);
+    return;
+  }
+  if (label === "Switch Model") {
+    await openCreateSessionDialog(browser);
+    const clicked = await browser.evalJS(`(() => {
+      const dialog = document.querySelector('dialog[open][aria-label="Create or update session"]');
+      const button = dialog && Array.from(dialog.querySelectorAll("button")).find(
+        (node) => node.textContent?.trim() === "Switch Model" && !node.disabled,
+      );
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    assert(clicked, "expected Switch Model inside Create or update session");
+    return;
+  }
   const clicked = await browser.evalJS(`(() => {
     const menu = Array.from(document.querySelectorAll("button")).find(
       (node) => node.getAttribute("aria-label") === "Menu" && !node.closest("dialog"),
@@ -1102,6 +1218,7 @@ async function clickMenuAction(browser, label) {
 }
 
 async function clickNav(browser, label) {
+  await dismissBlockingDialogs(browser);
   const clicked = await browser.evalJS(`(() => {
     const navButton = Array.from(document.querySelectorAll("nav button")).find(
       (node) => node.textContent?.trim() === ${JSON.stringify(label)},
@@ -1110,27 +1227,47 @@ async function clickNav(browser, label) {
       navButton.click();
       return "nav";
     }
-    const menu = Array.from(document.querySelectorAll("button")).find(
-      (node) => node.getAttribute("aria-label") === "Menu" && !node.closest("nav"),
-    );
-    if (!menu) return "missing";
     const pageHeading = document.querySelector("#section-heading")?.textContent?.trim() ?? "";
     const onSessionsHome =
       ${JSON.stringify(label)} === "Sessions" &&
       (pageHeading === "Sessions" || (pageHeading === "" && location.pathname === "/"));
     if (onSessionsHome) return "already-sessions";
-    menu.click();
+    const menu = Array.from(document.querySelectorAll("button")).find(
+      (node) => node.getAttribute("aria-label") === "Menu" && !node.closest("dialog") && !node.closest("nav"),
+    );
+    if (!menu) return "missing";
+    if (menu.getAttribute("aria-expanded") !== "true") menu.click();
     const dialog = document.querySelector('dialog[open][aria-label="Sessions"]');
-    const choice = dialog && Array.from(dialog.querySelectorAll("button")).find(
-      (node) => node.textContent?.trim() === ${JSON.stringify(label)},
+    if (!dialog) return "missing-dialog";
+    if (${JSON.stringify(label)} === "Sessions") {
+      const row = dialog.querySelector('ul[aria-label="Sessions"] button');
+      if (row) {
+        row.click();
+        return "session";
+      }
+      history.pushState({}, "", "/");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      const close = Array.from(dialog.querySelectorAll("button")).find(
+        (node) => node.textContent?.trim() === "Close",
+      );
+      close?.click();
+      return "path";
+    }
+    const menuLabel = ${JSON.stringify(label)} === "Projects" ? "Create project" : ${JSON.stringify(label)};
+    const choice = Array.from(dialog.querySelectorAll("button")).find(
+      (node) => node.textContent?.trim() === menuLabel,
     );
     if (!choice) return "missing-choice";
     choice.click();
     return "menu";
   })()`);
   assert(
-    clicked === "nav" || clicked === "menu" || clicked === "already-sessions",
-    `expected nav button "${label}"`,
+    clicked === "nav" ||
+      clicked === "menu" ||
+      clicked === "already-sessions" ||
+      clicked === "session" ||
+      clicked === "path",
+    `expected nav button "${label}", got ${clicked}`,
   );
 }
 
@@ -1224,39 +1361,15 @@ async function activeSessionLine(browser) {
 }
 
 async function ensureStartForm(browser) {
-  const state = await browser.evalJS(`(() => {
-    const pageProject = Array.from(document.querySelectorAll("label")).find(
-      (node) => node.textContent?.trim() === "Project" && !node.closest("dialog"),
-    );
-    if (pageProject) return "page";
-    if (document.querySelector('dialog[open][aria-label="Sessions"]')) return "dialog";
-    const newSession = Array.from(document.querySelectorAll("button")).find(
-      (node) => node.textContent?.trim() === "New session" && !node.closest("dialog"),
-    );
-    if (newSession) {
-      newSession.click();
-      return "page";
-    }
-    const button = Array.from(document.querySelectorAll("button")).find(
-      (node) => {
-        const namedMenu = node.getAttribute("aria-label") === "Menu" || node.textContent?.trim() === "Sessions";
-        return namedMenu && node.hasAttribute("aria-expanded") && !node.closest("nav");
-      },
-    );
-    if (!button) return "missing";
-    button.click();
-    return "opening";
-  })()`);
-  if (state === "missing") {
-    throw new Error("start form is not on the page and the Sessions menu is missing");
-  }
-  if (state === "opening") {
-    await browser.waitFor(
-      `Boolean(document.querySelector('dialog[open][aria-label="Sessions"]'))`,
-      "Sessions dialog",
-      5_000,
-    );
-  }
+  await openCreateSessionDialog(browser);
+  await browser.waitFor(
+    `(() => {
+      ${startFormLabelSource("Project")}
+      return Boolean(label);
+    })()`,
+    "Create or update session form",
+    5_000,
+  );
 }
 
 async function startNamedSession(browser, { project, agentLabel, modelPrefix, timeoutMs }) {
@@ -1563,8 +1676,8 @@ async function runLiveMvpScenario(browser, evidenceDir, daemon) {
   );
   assert(stopResponse.status === 200, `expected stop status 200, got ${stopResponse.status}`);
   await browser.waitFor(
-    `document.body.innerText.includes("Paused") && Array.from(document.querySelectorAll("button")).some((button) => button.textContent?.trim().startsWith("Resume")) && Array.from(document.querySelectorAll("button")).some((button) => button.textContent?.trim() === "Switch Model")`,
-    "Resume / Handoff modal",
+    `document.body.textContent.includes("Paused") && Array.from(document.querySelectorAll("button")).some((button) => (button.textContent?.trim() ?? "").startsWith("Resume"))`,
+    "Paused session with Resume",
     15_000,
   );
   const handoffShot = path.join(evidenceDir, "web-handoff-desktop.png");
@@ -1685,6 +1798,163 @@ async function runLiveMvpScenario(browser, evidenceDir, daemon) {
       screenshot: tabsShot,
     },
   ];
+}
+
+const WELCOME_PROOF_VIEWPORTS = [
+  { width: 390, height: 844, mobile: true, tag: "390x844" },
+  { width: 1280, height: 800, mobile: false, tag: "1280x800" },
+];
+
+async function conversationControl(browser) {
+  return browser.evalJS(`(() => {
+    const labeled = (name) =>
+      Array.from(document.querySelectorAll("button")).some(
+        (node) => node.textContent?.trim() === name && !node.closest("dialog"),
+      );
+    if (labeled("Diff")) return "Diff";
+    if (labeled("Stop")) return "Stop";
+    return null;
+  })()`);
+}
+
+async function captureWelcomeMenuProof(browser, evidenceDir, baseUrl) {
+  const shots = [];
+  for (const viewport of WELCOME_PROOF_VIEWPORTS) {
+    await browser.setViewport(viewport.width, viewport.height, viewport.mobile);
+    await dismissBlockingDialogs(browser);
+    await clickNav(browser, "Sessions");
+    await browser.waitFor(
+      sessionsSurfaceReady(),
+      `sessions before ${viewport.tag} proof`,
+      10_000,
+    );
+
+    let shown = null;
+    const controlDeadline = Date.now() + 8_000;
+    while (Date.now() < controlDeadline && shown === null) {
+      shown = await conversationControl(browser);
+      if (shown === null) {
+        await sleep(100);
+      }
+    }
+    if (shown === null) {
+      await openCreateSessionDialog(browser);
+      await selectLabeledOption(browser, "Project", "demo-repo");
+      const before = countResponses(browser, isSessionCreate);
+      await clickNamedButton(browser, "Start session");
+      await waitForNewResponse(
+        browser,
+        isSessionCreate,
+        before,
+        `git session for ${viewport.tag} proof`,
+        30_000,
+      );
+      const gitDeadline = Date.now() + 15_000;
+      while (Date.now() < gitDeadline && shown === null) {
+        shown = await conversationControl(browser);
+        if (shown === null) {
+          await sleep(100);
+        }
+      }
+    }
+    assert(shown === "Diff" || shown === "Stop", `open conversation at ${viewport.tag} has neither Diff nor Stop`);
+    const conversationShot = path.join(evidenceDir, `welcome-conversation-${viewport.tag}.png`);
+    await browser.captureScreenshot(conversationShot);
+    shots.push({
+      name: `welcome-conversation-${viewport.tag}`,
+      surface: "web",
+      url: `${baseUrl}/`,
+      viewport,
+      status: "pass",
+      control: shown,
+      screenshot: conversationShot,
+    });
+
+    await openSessionsMenu(browser);
+    await sleep(300);
+    const menu = await browser.evalJS(`(() => {
+      const dialog = document.querySelector('dialog[open][aria-label="Sessions"]');
+      if (!dialog) return null;
+      const footer = dialog.querySelector(".sessions-menu-footer");
+      const labels = footer
+        ? Array.from(footer.querySelectorAll("button")).map((node) => node.textContent?.trim() ?? "")
+        : [];
+      const settings = Array.from(dialog.querySelectorAll("button, a")).some(
+        (node) => (node.textContent?.trim() ?? "") === "Settings",
+      );
+      const welcome = dialog.querySelector("h1")?.textContent?.trim() === "Welcome";
+      const dialogRect = dialog.getBoundingClientRect();
+      const footerRect = footer ? footer.getBoundingClientRect() : null;
+      const pinned = Boolean(
+        footerRect &&
+          Math.abs(footerRect.bottom - dialogRect.bottom) <= 16 &&
+          footerRect.top > dialogRect.top + 80,
+      );
+      return { labels, settings, welcome, pinned };
+    })()`);
+    assert(menu?.welcome === true, `Welcome heading missing at ${viewport.tag}`);
+    assert(
+      Array.isArray(menu.labels) &&
+        menu.labels.join("|") === "Create or update session|Create project|Device",
+      `footer keys at ${viewport.tag}: ${JSON.stringify(menu?.labels)}`,
+    );
+    assert(menu.settings === false, `Settings key is present at ${viewport.tag}`);
+    assert(menu.pinned === true, `footer keys are not pinned at ${viewport.tag}`);
+    const menuShot = path.join(evidenceDir, `welcome-menu-${viewport.tag}.png`);
+    await browser.captureScreenshot(menuShot);
+    shots.push({
+      name: `welcome-menu-${viewport.tag}`,
+      surface: "web",
+      url: `${baseUrl}/`,
+      viewport,
+      status: "pass",
+      h1: "Welcome",
+      screenshot: menuShot,
+    });
+
+    await openCreateSessionDialog(browser);
+    await browser.waitFor(
+      `(() => {
+        const dialog = document.querySelector('dialog[open][aria-label="Create or update session"]');
+        return dialog?.querySelector("h2")?.textContent?.trim() === "Create or update session" ? true : null;
+      })()`,
+      `create dialog at ${viewport.tag}`,
+      5_000,
+    );
+    const createShot = path.join(evidenceDir, `welcome-create-${viewport.tag}.png`);
+    await browser.captureScreenshot(createShot);
+    shots.push({
+      name: `welcome-create-${viewport.tag}`,
+      surface: "web",
+      url: `${baseUrl}/`,
+      viewport,
+      status: "pass",
+      h1: "Create or update session",
+      screenshot: createShot,
+    });
+    await closeTopDialog(browser);
+
+    await clickNav(browser, "Projects");
+    await browser.waitFor(
+      `document.querySelector("h1")?.textContent?.trim() === "Projects" && Array.from(document.querySelectorAll("h2")).some((node) => node.textContent?.trim() === "New project") && !document.querySelector('dialog[open][aria-label="Sessions"]')`,
+      `Projects page at ${viewport.tag}`,
+      10_000,
+    );
+    const projectsShot = path.join(evidenceDir, `welcome-projects-${viewport.tag}.png`);
+    await browser.captureScreenshot(projectsShot);
+    shots.push({
+      name: `welcome-projects-${viewport.tag}`,
+      surface: "web",
+      url: `${baseUrl}/projects`,
+      viewport,
+      status: "pass",
+      h1: "Projects",
+      screenshot: projectsShot,
+    });
+  }
+  await clickNav(browser, "Sessions");
+  await dismissBlockingDialogs(browser);
+  return shots;
 }
 
 async function runWebScenarios(browser, evidenceDir, scratchDir) {
@@ -1954,7 +2224,7 @@ async function runWebScenarios(browser, evidenceDir, scratchDir) {
       screenshot: projectsShot,
     });
 
-    // 4. Sessions, Projects, and Device are menu destinations. The start form stays in that menu.
+    // 4. Sessions returns through a session row or /. Projects and Device are menu keys.
     browser.resetTrackers();
     await clickNav(browser, "Sessions");
     results.push(
@@ -2001,7 +2271,7 @@ async function runWebScenarios(browser, evidenceDir, scratchDir) {
       screenshot: deviceMobileShot,
     });
 
-    // 6. Desktop sessions check. The start form is in the menu on every section.
+    // 6. Desktop sessions check. The start form is in the create dialog.
     browser.resetTrackers();
     await browser.setViewport(1440, 900, false);
     await clickNav(browser, "Sessions");
@@ -2078,6 +2348,7 @@ async function runWebScenarios(browser, evidenceDir, scratchDir) {
       screenshot: nonGitSessionShot,
     });
 
+    results.push(...(await captureWelcomeMenuProof(browser, evidenceDir, daemon.baseUrl)));
     results.push(...(await runLiveMvpScenario(browser, evidenceDir, daemon)));
   } finally {
     await daemon.close();
