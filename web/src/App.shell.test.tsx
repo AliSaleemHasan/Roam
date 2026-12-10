@@ -3,6 +3,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -282,4 +283,46 @@ it("renders paired site chrome from the menu", async () => {
   expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
   expect(screen.getAllByRole("button", { name: "Menu" })).toHaveLength(1);
   expect(screen.getByRole("button", { name: "Press to speak" })).toBeVisible();
+});
+
+it("opens the Projects page from Create project", async () => {
+  render(<App />);
+  await screen.findByRole("textbox", { name: "Message" });
+  const menu = await openMenu();
+  fireEvent.click(within(menu).getByRole("button", { name: "Create project" }));
+
+  await waitFor(() => {
+    const projects = screen.queryByRole("heading", { name: "Projects" });
+    expect({
+      sessions: screen.queryByRole("dialog", { name: "Sessions" }) !== null,
+      projects: projects !== null,
+      newProject: screen.queryByRole("heading", { name: "New project" }) !== null,
+      focused: document.activeElement === projects,
+    }).toEqual({
+      sessions: false,
+      projects: true,
+      newProject: true,
+      focused: true,
+    });
+  });
+});
+
+it("opens the Device page from Device", async () => {
+  render(<App />);
+  await screen.findByRole("textbox", { name: "Message" });
+  const menu = await openMenu();
+  fireEvent.click(within(menu).getByRole("button", { name: "Device" }));
+
+  await waitFor(() => {
+    const device = screen.queryByRole("heading", { name: "Device" });
+    expect({
+      sessions: screen.queryByRole("dialog", { name: "Sessions" }) !== null,
+      device: device !== null,
+      focused: document.activeElement === device,
+    }).toEqual({
+      sessions: false,
+      device: true,
+      focused: true,
+    });
+  });
 });
