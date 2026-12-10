@@ -142,7 +142,13 @@ export function SessionsMenu({
             >
               Create or update session
             </button>
-            <button type="button" className={DESTINATION_CLASS}>
+            <button
+              type="button"
+              onClick={() => {
+                chooseSection("projects");
+              }}
+              className={DESTINATION_CLASS}
+            >
               Create project
             </button>
             <button
