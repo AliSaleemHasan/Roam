@@ -151,3 +151,14 @@
 - Wire immediate `pendingSend` state from `VoiceInputBar`/`SessionsPanel` into `SessionStream` alongside `stream: "thought"` and active turn detection so users see an unmistakable, calm `Working…` / `Thinking…` indicator from the moment they submit until the turn settles or errors.
 - Add clean, approachable terminal-inspired semantic accent tokens (`--color-accent-code`, `--color-status-working`, `--color-status-thinking`) solely in `web/src/theme/tokens.css` with WCAG-AA light/dark parity and zero hardcoded hex literals in components.
 - Always rebuild the embedded PWA via `make build-pwa` (not bare `make build`). Do not merge to `main`. Land on `merge/progress-till-now`.
+
+## Welcome menu
+
+- The ACP Markdown plan stays at `docs/plan/plan.md`. This drill is `docs/plan/menu-welcome/`. Issue ids start at issue-128.
+- The menu is a full-page dialog. It opens on the heading Welcome, then the loaded session rows, then a pinned bottom group: Create or update session, Create project, and Device.
+- There is no Settings page, so the menu has no Settings key. Device stays, because it is the paired-phone page and the menu is the only way to open it.
+- Create and update leave the menu. Create or update session closes the menu and opens one dialog with the existing new-session form. A paused session also shows Switch Model there. Connect / Scan lives in that dialog.
+- Create project closes the menu and opens the existing Projects page, where the new-project form already is.
+- Diff and Stop sit on the open conversation. The session list has no project switcher. Each row can show its project name.
+- Live model text already arrives per token. OpenAI SSE emits each delta, ACP emits each `session/update` chunk, the engine publishes those chunks on the websocket, and `SessionStream` paints them while the turn is running. This drill adds no streaming code.
+- No API or schema change. Do not merge to `main`. Land on `merge/progress-till-now`.
