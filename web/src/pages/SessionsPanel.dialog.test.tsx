@@ -236,10 +236,27 @@ describe("SessionsPanel open session menu", () => {
       within(dialog).getByRole("button", { name: /claude-code · claude-sonnet/ }),
     ).toHaveAttribute("aria-current", "true");
     expect(within(dialog).getByRole("button", { name: /codex-cli · gpt-5/ })).toBeVisible();
-    expect(within(dialog).getByRole("combobox", { name: "Project" })).toBeVisible();
-    expect(within(dialog).getByRole("combobox", { name: "Agent" })).toBeVisible();
-    expect(within(dialog).getByRole("combobox", { name: "Model" })).toBeVisible();
-    expect(within(dialog).getByRole("button", { name: "Start session" })).toBeVisible();
+    expect(within(dialog).getByRole("heading", { level: 1, name: "Welcome" })).toBeVisible();
+    expect(
+      within(dialog).getByRole("button", { name: /claude-code · claude-sonnet/ }),
+    ).toHaveTextContent("roam");
+    expect(
+      within(dialog).getByRole("button", { name: /claude-code · claude-sonnet/ }),
+    ).toHaveTextContent("Thinking");
+    expect(
+      within(dialog).getByRole("button", { name: /codex-cli · gpt-5/ }),
+    ).toHaveTextContent("roam");
+    expect(
+      within(dialog).getByRole("button", { name: /codex-cli · gpt-5/ }),
+    ).toHaveTextContent("Thinking");
+    expect(within(dialog).queryAllByRole("combobox")).toHaveLength(0);
+    expect(within(dialog).queryAllByRole("textbox")).toHaveLength(0);
+    expect(
+      within(dialog).queryByRole("button", { name: "Start session" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("tablist", { name: "Projects" }),
+    ).not.toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole("button", { name: /codex-cli · gpt-5/ }));
     expect(screen.queryByRole("dialog", { name: "Sessions" })).not.toBeInTheDocument();

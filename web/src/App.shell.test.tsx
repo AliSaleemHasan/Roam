@@ -253,32 +253,28 @@ it("renders paired site chrome from the menu", async () => {
   });
 
   const menu = await openMenu();
-  fireEvent.click(within(menu).getByRole("button", { name: "Projects" }));
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Projects" }),
-  ).toBeVisible();
-  expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
-  expect(screen.getAllByRole("button", { name: "Menu" })).toHaveLength(1);
+  expect({
+    heading: within(menu).getByRole("heading", { level: 1 }).textContent,
+    create:
+      within(menu).queryByRole("button", { name: "Create or update session" }) !==
+      null,
+    project: within(menu).queryByRole("button", { name: "Create project" }) !== null,
+    device: within(menu).queryByRole("button", { name: "Device" }) !== null,
+    settings: within(menu).queryByRole("button", { name: "Settings" }) !== null,
+    sessions: within(menu).queryByRole("button", { name: "Sessions" }) !== null,
+    projects: within(menu).queryByRole("button", { name: "Projects" }) !== null,
+  }).toEqual({
+    heading: "Welcome",
+    create: true,
+    project: true,
+    device: true,
+    settings: false,
+    sessions: false,
+    projects: false,
+  });
 
-  const fromProjects = await openMenu();
-  fireEvent.click(within(fromProjects).getByRole("button", { name: "Device" }));
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Device" }),
-  ).toBeVisible();
-  expect(screen.getByText("dev_shell_1")).toBeVisible();
-
-  const fromDevice = await openMenu();
-  fireEvent.click(within(fromDevice).getByRole("button", { name: "Sessions" }));
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Sessions" }),
-  ).toBeVisible();
-  expect(screen.queryByText(SENTENCE)).not.toBeInTheDocument();
-  expect(screen.queryByRole("textbox", { name: "Message" })).not.toBeInTheDocument();
-  expect(screen.getByRole("list", { name: "Sessions" }).closest("dialog")).toBeNull();
-
-  const home = await openMenu();
   fireEvent.click(
-    await within(home).findByRole("button", {
+    await within(menu).findByRole("button", {
       name: /claude-code · claude-sonnet/,
     }),
   );

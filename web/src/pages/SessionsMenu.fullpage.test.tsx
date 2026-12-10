@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { SessionsMenu } from "./SessionsMenu";
 
@@ -67,7 +67,7 @@ it("sizes the Sessions dialog stylesheet to the viewport", () => {
   });
 });
 
-it("stays open when the menu surface is clicked and closes from Close", () => {
+it("shows Welcome and the three keys, stays open on the surface, and closes from Close", () => {
   render(<SessionsMenu>{() => null}</SessionsMenu>);
 
   fireEvent.click(screen.getByRole("button", { name: "Menu" }));
@@ -76,6 +76,18 @@ it("stays open when the menu surface is clicked and closes from Close", () => {
     throw new Error("Sessions is not a dialog element");
   }
   const dialog: HTMLDialogElement = found;
+
+  expect({
+    label: dialog.getAttribute("aria-label"),
+    heading: within(dialog).getByRole("heading", { level: 1 }).textContent,
+    buttons: within(dialog)
+      .getAllByRole("button")
+      .map((button) => (button.textContent ?? "").replace(/\s+/g, " ").trim()),
+  }).toEqual({
+    label: "Sessions",
+    heading: "Welcome",
+    buttons: ["Close", "Create or update session", "Create project", "Device"],
+  });
 
   fireEvent.click(dialog);
   expect({
