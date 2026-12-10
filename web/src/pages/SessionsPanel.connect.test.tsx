@@ -176,27 +176,6 @@ function installModalDialog(): () => void {
   };
 }
 
-function openSessionsDialog(node: HTMLElement): HTMLDialogElement | null {
-  const dialog = node.closest("dialog");
-  if (
-    dialog instanceof HTMLDialogElement &&
-    dialog.open &&
-    dialog.getAttribute("aria-label") === "Sessions"
-  ) {
-    return dialog;
-  }
-  return null;
-}
-
-// queryByRole skips a closed dialog (display:none). A hit is on the page.
-function connectScanOutsideSessionsDialog(): HTMLElement | null {
-  return (
-    screen
-      .queryAllByRole("button", { name: "Connect / Scan" })
-      .find((button) => openSessionsDialog(button) === null) ?? null
-  );
-}
-
 let restoreModalDialog: (() => void) | null = null;
 
 beforeEach(() => {
@@ -216,7 +195,7 @@ afterEach(() => {
   window.history.pushState({}, "", "/");
 });
 
-it("keeps Connect / Scan out of the Welcome menu", async () => {
+it("shows Connect / Scan inside the create dialog and not in the Welcome menu", async () => {
   render(<App />);
 
   await screen.findByRole("textbox", { name: "Message" });
@@ -227,8 +206,23 @@ it("keeps Connect / Scan out of the Welcome menu", async () => {
   expect(
     within(dialog).queryByRole("button", { name: "Connect / Scan" }),
   ).not.toBeInTheDocument();
-  expect(connectScanOutsideSessionsDialog()).toBeNull();
   expect(
     within(dialog).queryByRole("button", { name: "Scan again" }),
   ).not.toBeInTheDocument();
+
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Create or update session" }),
+  );
+  const create = await screen.findByRole("dialog", {
+    name: "Create or update session",
+  });
+  expect(screen.queryByRole("dialog", { name: "Sessions" })).not.toBeInTheDocument();
+  const connect = within(create).getByRole("button", { name: "Connect / Scan" });
+  expect(
+    within(create).queryByRole("button", { name: "Scan again" }),
+  ).not.toBeInTheDocument();
+
+  fireEvent.click(connect);
+  expect(within(create).getByRole("button", { name: "Scan again" })).toBeVisible();
+  expect(screen.queryByRole("dialog", { name: "Sessions" })).not.toBeInTheDocument();
 });

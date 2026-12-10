@@ -282,5 +282,46 @@ describe("SessionsPanel open session menu", () => {
 
     const stream = screen.getByRole("list", { name: "Session stream" });
     expect(transcriptHasFixedHeight(stream)).toBe(false);
+
+    sessionsButton.focus();
+    fireEvent.click(sessionsButton);
+    const menuForCreate = screen.getByRole("dialog", { name: "Sessions" });
+    fireEvent.click(
+      within(menuForCreate).getByRole("button", { name: "Create or update session" }),
+    );
+    const createDialog = await screen.findByRole("dialog", {
+      name: "Create or update session",
+    });
+    expect(screen.queryByRole("dialog", { name: "Sessions" })).not.toBeInTheDocument();
+    expect(sessionsButton).toHaveAttribute("aria-expanded", "false");
+    expect(within(createDialog).getByRole("combobox", { name: "Project" })).toBeVisible();
+    expect(within(createDialog).getByRole("combobox", { name: "Agent" })).toBeVisible();
+    expect(within(createDialog).getByRole("combobox", { name: "Model" })).toBeVisible();
+    expect(within(createDialog).getByRole("textbox", { name: "Prompt" })).toBeVisible();
+    expect(
+      within(createDialog).getByRole("button", { name: "Start session" }),
+    ).toBeVisible();
+
+    fireEvent.keyDown(createDialog, { key: "Escape" });
+    expect(
+      screen.queryByRole("dialog", { name: "Create or update session" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Sessions" })).not.toBeInTheDocument();
+    expect(sessionsButton).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(sessionsButton);
+    const menuAgain = screen.getByRole("dialog", { name: "Sessions" });
+    fireEvent.click(
+      within(menuAgain).getByRole("button", { name: "Create or update session" }),
+    );
+    const reopenedCreate = await screen.findByRole("dialog", {
+      name: "Create or update session",
+    });
+    fireEvent.click(within(reopenedCreate).getByRole("button", { name: "Close" }));
+    expect(
+      screen.queryByRole("dialog", { name: "Create or update session" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Sessions" })).not.toBeInTheDocument();
+    expect(sessionsButton).toHaveAttribute("aria-expanded", "false");
   });
 });
