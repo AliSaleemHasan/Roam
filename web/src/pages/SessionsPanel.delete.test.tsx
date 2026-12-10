@@ -303,7 +303,18 @@ describe("SessionsPanel delete session", () => {
     await screen.findByRole("textbox", { name: "Message" });
     fireEvent.click(await screen.findByRole("button", { name: "Menu" }));
     const dialog = await screen.findByRole("dialog", { name: "Sessions" });
-    expect(await within(dialog).findByRole("combobox", { name: "Project" })).toBeVisible();
+    await within(dialog).findByRole("button", { name: OPEN_SESSION });
+    expect({
+      heading: within(dialog).getByRole("heading", { level: 1 }).textContent,
+      projectField: within(dialog).queryByRole("combobox", { name: "Project" }) !== null,
+      projectTabs: within(dialog).queryByRole("tablist", { name: "Projects" }) !== null,
+      projectTab: within(dialog).queryByRole("tab", { name: PROJECT.name }) !== null,
+    }).toEqual({
+      heading: "Welcome",
+      projectField: false,
+      projectTabs: false,
+      projectTab: false,
+    });
     return dialog;
   }
 
@@ -360,7 +371,9 @@ describe("SessionsPanel delete session", () => {
       expect(within(after).queryByRole("button", { name: OPEN_SESSION })).not.toBeInTheDocument();
     });
     expect(within(after).getByRole("button", { name: OTHER_SESSION })).toBeVisible();
-    expect(within(after).getByRole("tab", { name: PROJECT.name })).toBeVisible();
+    expect(within(after).queryByRole("tab", { name: PROJECT.name })).not.toBeInTheDocument();
+    expect(within(after).queryByRole("tablist", { name: "Projects" })).not.toBeInTheDocument();
+    expect(within(after).getByRole("heading", { level: 1, name: "Welcome" })).toBeVisible();
     fireEvent.click(within(after).getByRole("button", { name: "Close" }));
 
     view.rerender(<HomePage section="projects" device={DEVICE} />);
@@ -440,6 +453,8 @@ describe("SessionsPanel delete session", () => {
     expect(
       within(sessionRow(reopened, OPEN_SESSION)).getByRole("button", { name: OPEN_SESSION }),
     ).toBeVisible();
-    expect(screen.getByRole("tab", { name: PROJECT.name })).toBeVisible();
+    expect(within(reopened).queryByRole("tab", { name: PROJECT.name })).not.toBeInTheDocument();
+    expect(within(reopened).queryByRole("combobox", { name: "Project" })).not.toBeInTheDocument();
+    expect(within(reopened).getByRole("heading", { level: 1, name: "Welcome" })).toBeVisible();
   });
 });

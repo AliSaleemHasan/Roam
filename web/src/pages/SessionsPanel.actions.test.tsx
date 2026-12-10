@@ -3,7 +3,6 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -317,20 +316,6 @@ function speakOnPage(): HTMLElement | null {
   );
 }
 
-function switchModelDialog(menu: HTMLElement): HTMLElement {
-  fireEvent.click(within(menu).getByRole("button", { name: "Switch Model" }));
-  const handoff = screen.getAllByRole("dialog").find((dialog) => {
-    return (
-      dialog.getAttribute("aria-label") !== "Sessions" &&
-      within(dialog).queryByRole("textbox", { name: "Note" }) !== null
-    );
-  });
-  if (handoff === undefined) {
-    throw new Error("Switch Model did not open its dialog");
-  }
-  return handoff;
-}
-
 let restoreModalDialog: (() => void) | null = null;
 
 beforeEach(() => {
@@ -385,16 +370,30 @@ it("shows Diff and Stop on the open conversation while a git session is running"
   });
 });
 
-it("keeps Resume and Switch Model in the Sessions menu once the session is paused", async () => {
+it("keeps Resume in the Sessions menu once the session is paused and leaves Switch Model off the menu and the page", async () => {
   renderWorkspace({
     projects: [GIT_PROJECT],
     sessions: [PAUSED],
     summaryFor: () => PAUSED_SUMMARY,
   });
   await openListedSession();
-  openMenu();
+  const menu = openMenu();
+  await within(menu).findByRole("button", { name: "Resume" });
 
-  const placed = {
+  expect({
+    outside: {
+      diff: onPage("button", "Diff"),
+      stop: onPage("button", "Stop"),
+      resume: onPage("button", "Resume"),
+      switchModel: onPage("button", "Switch Model"),
+    },
+    menu: {
+      diff: inMenu(menu, "Diff"),
+      stop: inMenu(menu, "Stop"),
+      resume: inMenu(menu, "Resume"),
+      switchModel: inMenu(menu, "Switch Model"),
+    },
+  }).toEqual({
     outside: {
       diff: true,
       stop: false,
@@ -405,37 +404,8 @@ it("keeps Resume and Switch Model in the Sessions menu once the session is pause
       diff: false,
       stop: false,
       resume: true,
-      switchModel: true,
+      switchModel: false,
     },
-  };
-  await waitFor(() => {
-    const menu = screen.getByRole("dialog", { name: "Sessions" });
-    expect({
-      outside: {
-        diff: onPage("button", "Diff"),
-        stop: onPage("button", "Stop"),
-        resume: onPage("button", "Resume"),
-        switchModel: onPage("button", "Switch Model"),
-      },
-      menu: {
-        diff: inMenu(menu, "Diff"),
-        stop: inMenu(menu, "Stop"),
-        resume: inMenu(menu, "Resume"),
-        switchModel: inMenu(menu, "Switch Model"),
-      },
-    }).toEqual(placed);
-  });
-
-  const menu = screen.getByRole("dialog", { name: "Sessions" });
-  const handoff = switchModelDialog(menu);
-  expect({
-    agent: within(handoff).queryByRole("combobox", { name: "Agent" }) !== null,
-    model: within(handoff).queryByRole("combobox", { name: "Model" }) !== null,
-    note: within(handoff).queryByRole("textbox", { name: "Note" }) !== null,
-  }).toEqual({
-    agent: true,
-    model: true,
-    note: true,
   });
 });
 
@@ -449,9 +419,32 @@ it("shows Diff on the open conversation only for a git project", async () => {
   await screen.findByRole("textbox", { name: "Message" });
   fireEvent.click(await screen.findByRole("button", { name: "Menu" }));
   const listed = await screen.findByRole("dialog", { name: "Sessions" });
-  const plainTabSelected = (await within(listed).findByRole("tab", { name: "notes" }))
-    .getAttribute("aria-selected");
-  fireEvent.click(await within(listed).findByRole("button", { name: SESSION_BUTTON }));
+  const rows = within(listed).queryAllByRole("button", { name: SESSION_BUTTON });
+  expect({
+    projectTabs: within(listed).queryByRole("tablist", { name: "Projects" }) !== null,
+    notesTab: within(listed).queryByRole("tab", { name: "notes" }) !== null,
+    roamTab: within(listed).queryByRole("tab", { name: "roam" }) !== null,
+    plainRow: rows.some((button) => (button.textContent ?? "").includes(PLAIN_PROJECT.name)),
+    gitRow: rows.some((button) => (button.textContent ?? "").includes(GIT_PROJECT.name)),
+  }).toEqual({
+    projectTabs: false,
+    notesTab: false,
+    roamTab: false,
+    plainRow: true,
+    gitRow: true,
+  });
+
+  function rowFor(scope: HTMLElement, projectName: string): HTMLElement {
+    const row = within(scope)
+      .getAllByRole("button", { name: SESSION_BUTTON })
+      .find((button) => (button.textContent ?? "").includes(projectName));
+    if (row === undefined) {
+      throw new Error(`missing session row for ${projectName}`);
+    }
+    return row;
+  }
+
+  fireEvent.click(rowFor(listed, PLAIN_PROJECT.name));
   await screen.findByRole("textbox", { name: "Message" });
 
   const plainMenu = openMenu();
@@ -460,22 +453,17 @@ it("shows Diff on the open conversation only for a git project", async () => {
     onPage: onPage("button", "Diff"),
   };
 
-  fireEvent.click(within(plainMenu).getByRole("tab", { name: "roam" }));
-  fireEvent.click(within(plainMenu).getByRole("button", { name: SESSION_BUTTON }));
+  fireEvent.click(rowFor(plainMenu, GIT_PROJECT.name));
+  await screen.findByRole("textbox", { name: "Message" });
 
   const gitMenu = openMenu();
   const git = {
     inMenu: inMenu(gitMenu, "Diff"),
     onPage: onPage("button", "Diff"),
   };
-  const gitTabSelected = within(gitMenu)
-    .getByRole("tab", { name: "roam" })
-    .getAttribute("aria-selected");
 
-  expect({ plainTabSelected, plain, gitTabSelected, git }).toEqual({
-    plainTabSelected: "true",
+  expect({ plain, git }).toEqual({
     plain: { inMenu: false, onPage: false },
-    gitTabSelected: "true",
     git: { inMenu: false, onPage: true },
   });
 });
