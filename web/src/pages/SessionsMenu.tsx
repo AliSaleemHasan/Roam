@@ -28,6 +28,7 @@ export interface SessionsMenuProps {
   readonly closedTargets?: ReactNode;
   readonly onSelectSection?: (section: SessionsMenuSection) => void;
   readonly onExpandedChange?: (expanded: boolean) => void;
+  readonly onCreateSession?: () => void;
 }
 
 export function SessionsMenu({
@@ -35,6 +36,7 @@ export function SessionsMenu({
   closedTargets,
   onSelectSection,
   onExpandedChange,
+  onCreateSession,
 }: SessionsMenuProps): ReactElement {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const menuId = useId();
@@ -127,7 +129,17 @@ export function SessionsMenu({
             {children({ close: dismiss })}
           </div>
           <div className="sessions-menu-footer">
-            <button type="button" className={DESTINATION_CLASS}>
+            <button
+              type="button"
+              onClick={() => {
+                if (onCreateSession === undefined) {
+                  return;
+                }
+                dismiss();
+                onCreateSession();
+              }}
+              className={DESTINATION_CLASS}
+            >
               Create or update session
             </button>
             <button type="button" className={DESTINATION_CLASS}>

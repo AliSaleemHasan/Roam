@@ -33,6 +33,11 @@ import {
   DeleteSessionDialog,
   type DeleteSessionDialogApi,
 } from "./DeleteSessionDialog";
+import {
+  CreateSessionDialog,
+  type CreateSessionDialogApi,
+  type PausedSessionSwitch,
+} from "./CreateSessionDialog";
 import { NewSessionForm } from "./NewSessionForm";
 import { PausedSessionHandoff } from "./PausedSessionHandoff";
 import { SessionsMenu, type SessionsMenuSection } from "./SessionsMenu";
@@ -143,6 +148,8 @@ export function SessionsPanel({
   onEndSession,
   onDeleteSession,
   onSessionsChanged,
+  onRescan,
+  onConnectProvider,
   onConversationChange,
   onSelectSection,
   onOpenSessions,
@@ -173,6 +180,7 @@ export function SessionsPanel({
   const clientRef = useRef<RoamWSClient | null>(null);
   const conversationRef = useRef<HTMLDivElement>(null);
   const deleteDialogRef = useRef<DeleteSessionDialogApi | null>(null);
+  const createDialogRef = useRef<CreateSessionDialogApi | null>(null);
   const menuCloseRef = useRef<(() => void) | null>(null);
   const deleteTargetRef = useRef<string | null>(null);
   const deletingRef = useRef(false);
@@ -309,10 +317,15 @@ export function SessionsPanel({
     onSelectSection?.(section);
   }
 
+  function openCreateDialog(): void {
+    createDialogRef.current?.open();
+  }
+
   async function handleStartSession(
     request: CreateSessionRequest,
   ): Promise<SessionRecord> {
     const created = await onStartSession(request);
+    createDialogRef.current?.close();
     showSession(created.id);
     return created;
   }
@@ -382,6 +395,12 @@ export function SessionsPanel({
   const showDiff = activeProject?.vcs_type === "git";
   const showStop =
     activeSession !== null && sessionCanStop(displayedStatus(activeSession));
+  const pausedSwitch: PausedSessionSwitch | null =
+    activeSession !== null &&
+    displayedStatus(activeSession) === "paused_resumable" &&
+    checkpointSummary !== null
+      ? { session: activeSession, checkpointSummary }
+      : null;
   const openCatalogProjectId =
     catalogProjectId ?? activeSession?.project_id ?? null;
   const showPageCatalog =
@@ -416,14 +435,12 @@ export function SessionsPanel({
             onDeleteSession !== undefined ? openDeleteConfirm : undefined
           }
         />
-        {activeSession !== null &&
-        displayedStatus(activeSession) === "paused_resumable" &&
-        checkpointSummary !== null ? (
+        {pausedSwitch !== null ? (
           <div className="py-5">
             <PausedSessionHandoff
-              session={activeSession}
+              session={pausedSwitch.session}
               capabilities={capabilities}
-              checkpointSummary={checkpointSummary}
+              checkpointSummary={pausedSwitch.checkpointSummary}
               modelSwitch={false}
               onSessionUpdated={() => {
                 void listed.reload();
@@ -478,6 +495,7 @@ export function SessionsPanel({
           <SessionsMenu
             onSelectSection={leaveForSection}
             onExpandedChange={setMenuExpanded}
+            onCreateSession={openCreateDialog}
           >
             {(menu) => menuBody(menu.close)}
           </SessionsMenu>
@@ -529,6 +547,7 @@ export function SessionsPanel({
               closedTargets={closedTargets}
               onSelectSection={leaveForSection}
               onExpandedChange={setMenuExpanded}
+              onCreateSession={openCreateDialog}
             >
               {(menu) => menuBody(menu.close)}
             </SessionsMenu>
@@ -649,6 +668,18 @@ export function SessionsPanel({
           />
         </div>
       ) : null}
+      <CreateSessionDialog
+        apiRef={createDialogRef}
+        projects={projects}
+        capabilities={capabilities}
+        onStartSession={handleStartSession}
+        onRescan={onRescan}
+        onConnectProvider={onConnectProvider}
+        pausedSession={pausedSwitch}
+        onSessionUpdated={() => {
+          void listed.reload();
+        }}
+      />
     </div>
   );
 }

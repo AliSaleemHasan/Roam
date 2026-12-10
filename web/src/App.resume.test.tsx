@@ -323,16 +323,14 @@ it("shows the session list and New session when there are no sessions", async ()
   expect(within(dialog).getByText("No open sessions")).toBeVisible();
   expect(within(dialog).queryAllByRole("textbox")).toHaveLength(0);
   expect(within(dialog).queryAllByRole("combobox")).toHaveLength(0);
-  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
-
-  const newSession = screen
-    .getAllByRole("button", { name: "New session" })
-    .find((element) => element.closest("dialog") === null);
-  if (newSession === undefined) {
-    throw new Error("New session is not outside the Sessions dialog");
-  }
-  fireEvent.click(newSession);
-  expect(await screen.findByRole("combobox", { name: "Project" })).toBeVisible();
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Create or update session" }),
+  );
+  const create = await screen.findByRole("dialog", {
+    name: "Create or update session",
+  });
+  expect(screen.queryByRole("dialog", { name: "Sessions" })).not.toBeInTheDocument();
+  expect(within(create).getByRole("combobox", { name: "Project" })).toBeVisible();
 });
 
 it("keeps the open conversation when the menu closes", async () => {
