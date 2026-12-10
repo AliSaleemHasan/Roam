@@ -293,6 +293,40 @@ function openSessionMenu(): HTMLElement {
   return screen.getByRole("dialog", { name: "Sessions" });
 }
 
+function sessionsDialog(): HTMLElement {
+  const dialog = screen.getAllByRole("dialog", { hidden: true }).find((node) => {
+    return node.getAttribute("aria-label") === "Sessions";
+  });
+  if (dialog === undefined) {
+    throw new Error("Sessions dialog is missing");
+  }
+  return dialog;
+}
+
+function buttonPlace(name: string): {
+  readonly inDialog: boolean;
+  readonly onPage: boolean;
+} {
+  const dialog = sessionsDialog();
+  return {
+    inDialog: within(dialog).queryByRole("button", { name, hidden: true }) !== null,
+    onPage: screen
+      .queryAllByRole("button", { name })
+      .some((button) => !dialog.contains(button)),
+  };
+}
+
+function pageButton(name: string): HTMLElement {
+  const dialog = sessionsDialog();
+  const button = screen
+    .queryAllByRole("button", { name })
+    .find((candidate) => !dialog.contains(candidate));
+  if (button === undefined) {
+    throw new Error(`${name} is not on the open conversation`);
+  }
+  return button;
+}
+
 function switchModelDialog(): HTMLElement {
   const dialog = screen.getAllByRole("dialog").find((node) => {
     return (
@@ -660,7 +694,7 @@ describe("SessionsPanel mounted controls", () => {
     expect(screen.queryByRole("button", { name: /^Resume\b/i })).not.toBeInTheDocument();
   });
 
-  it("opens the diff drawer for the active session's project", async () => {
+  it("opens the project diff from the conversation for a git session", async () => {
     const calls: RecordedCall[] = [];
     installFetch(calls, (call) => {
       if (call.method === "GET" && call.url.pathname === "/api/v1/sessions") {
@@ -683,22 +717,21 @@ describe("SessionsPanel mounted controls", () => {
 
     renderPanel(null, [ALPHA, BETA], [DIFF_SESSION]);
 
-    expect(screen.queryByRole("button", { name: "Diff" })).not.toBeInTheDocument();
     const catalog = openSessionMenu();
     fireEvent.click(within(catalog).getByRole("tab", { name: "beta" }));
     fireEvent.click(sessionRow("claude-code", "claude-sonnet"));
 
     const diffMenu = openSessionMenu();
-    expect(await within(diffMenu).findByRole("button", { name: "Diff" })).toBeVisible();
+    expect(buttonPlace("Diff")).toEqual({ inDialog: false, onPage: true });
     expect(screen.getByRole("textbox", { name: "Message" })).toBeVisible();
     expect(screen.queryByText(`${DIFF_SESSION.id} · Thinking`)).not.toBeInTheDocument();
     fireEvent.click(within(diffMenu).getByRole("tab", { name: "alpha" }));
 
-    expect(within(diffMenu).getByRole("button", { name: "Diff" })).toBeVisible();
+    expect(buttonPlace("Diff")).toEqual({ inDialog: false, onPage: true });
     expect(screen.queryByRole("region", { name: "Project diff" })).not.toBeInTheDocument();
     expect(calls.some((call) => call.url.pathname.endsWith("/diff"))).toBe(false);
 
-    fireEvent.click(within(diffMenu).getByRole("button", { name: "Diff" }));
+    fireEvent.click(pageButton("Diff"));
 
     const drawer = await screen.findByRole("region", { name: "Project diff" });
     const fileButton = await within(drawer).findByRole("button", {
@@ -782,7 +815,7 @@ describe("SessionsPanel mounted controls", () => {
 
     renderPanel(null, [notes, blank, loose, localGit], sessions);
 
-    const seen: Record<string, boolean> = {};
+    const seen: Record<string, { readonly inDialog: boolean; readonly onPage: boolean }> = {};
     for (const item of [
       { key: "missing", project: "notes", sessionId: "sess_notes" },
       { key: "empty", project: "blank", sessionId: "sess_blank" },
@@ -800,19 +833,19 @@ describe("SessionsPanel mounted controls", () => {
         fireEvent.click(sessionRow("claude-code", "claude-sonnet"));
       }
       await screen.findByRole("textbox", { name: "Message" });
-      const actionMenu = openSessionMenu();
-      seen[item.key] = within(actionMenu).queryByRole("button", { name: "Diff" }) !== null;
+      openSessionMenu();
+      seen[item.key] = buttonPlace("Diff");
     }
 
     expect(seen).toEqual({
-      missing: false,
-      empty: false,
-      none: false,
-      git: true,
+      missing: { inDialog: false, onPage: false },
+      empty: { inDialog: false, onPage: false },
+      none: { inDialog: false, onPage: false },
+      git: { inDialog: false, onPage: true },
     });
   });
 
-  it("shows one Stop only while the session is running or waiting, and keeps resume on a paused session", async () => {
+  it("shows one Stop on the open conversation only while the session is running or waiting, and keeps resume in the menu on a paused session", async () => {
     const project: ProjectRecord = {
       id: "proj_stop_gate",
       name: "stop-lab",
@@ -887,14 +920,35 @@ describe("SessionsPanel mounted controls", () => {
     }
 
     function controls(menu: HTMLElement): {
-      readonly stops: number;
-      readonly resume: boolean;
-      readonly switchModel: boolean;
+      readonly page: {
+        readonly stop: number;
+        readonly resume: boolean;
+        readonly switchModel: boolean;
+      };
+      readonly menu: {
+        readonly stop: number;
+        readonly resume: boolean;
+        readonly switchModel: boolean;
+      };
     } {
+      const dialog = sessionsDialog();
+      const onPage = (name: string | RegExp): HTMLElement[] => {
+        return screen
+          .queryAllByRole("button", { name })
+          .filter((button) => !dialog.contains(button));
+      };
       return {
-        stops: within(menu).queryAllByRole("button", { name: "Stop" }).length,
-        resume: within(menu).queryByRole("button", { name: /^Resume\b/i }) !== null,
-        switchModel: within(menu).queryByRole("button", { name: /^Switch Model\b/i }) !== null,
+        page: {
+          stop: onPage("Stop").length,
+          resume: onPage(/^Resume\b/i).length > 0,
+          switchModel: onPage(/^Switch Model\b/i).length > 0,
+        },
+        menu: {
+          stop: within(menu).queryAllByRole("button", { name: "Stop", hidden: true }).length,
+          resume: within(menu).queryByRole("button", { name: /^Resume\b/i, hidden: true }) !== null,
+          switchModel:
+            within(menu).queryByRole("button", { name: /^Switch Model\b/i, hidden: true }) !== null,
+        },
       };
     }
 
@@ -911,6 +965,10 @@ describe("SessionsPanel mounted controls", () => {
     const failedMenu = await openStatus(failed, "Failed");
     const failedControls = controls(failedMenu);
 
+    const absent = {
+      page: { stop: 0, resume: false, switchModel: false },
+      menu: { stop: 0, resume: false, switchModel: false },
+    };
     expect({
       running: runningControls,
       waiting: waitingControls,
@@ -918,11 +976,20 @@ describe("SessionsPanel mounted controls", () => {
       completed: completedControls,
       failed: failedControls,
     }).toEqual({
-      running: { stops: 1, resume: false, switchModel: false },
-      waiting: { stops: 1, resume: false, switchModel: false },
-      paused: { stops: 0, resume: true, switchModel: true },
-      completed: { stops: 0, resume: false, switchModel: false },
-      failed: { stops: 0, resume: false, switchModel: false },
+      running: {
+        page: { stop: 1, resume: false, switchModel: false },
+        menu: { stop: 0, resume: false, switchModel: false },
+      },
+      waiting: {
+        page: { stop: 1, resume: false, switchModel: false },
+        menu: { stop: 0, resume: false, switchModel: false },
+      },
+      paused: {
+        page: { stop: 0, resume: false, switchModel: false },
+        menu: { stop: 0, resume: true, switchModel: true },
+      },
+      completed: absent,
+      failed: absent,
     });
   });
 });
