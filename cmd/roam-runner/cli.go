@@ -197,8 +197,11 @@ func runAgent(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 			sawFile = true
 		}
 	})
-	prompt, err := loadPrompt(stdin, *promptFlag, sawPrompt, *promptFile, sawFile)
+	prompt, err := loadPrompt(ctx, stdin, *promptFlag, sawPrompt, *promptFile, sawFile)
 	if err != nil {
+		if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
+			return writeContextResult(stdout, stderr, *agentID, *modelID, err)
+		}
 		fmt.Fprintf(stderr, "roam-runner: %s\n", err)
 		return 2
 	}
@@ -269,13 +272,16 @@ func runAgent(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 	return code
 }
 
-func loadPrompt(stdin io.Reader, prompt string, promptSet bool, promptFile string, fileSet bool) (string, error) {
+func loadPrompt(ctx context.Context, stdin io.Reader, prompt string, promptSet bool, promptFile string, fileSet bool) (string, error) {
 	if promptSet && fileSet {
 		return "", errors.New("pass only one of --prompt or --prompt-file")
 	}
 	if fileSet {
-		body, err := os.ReadFile(promptFile)
+		body, err := readFileContext(ctx, promptFile)
 		if err != nil {
+			if ctx != nil && ctx.Err() != nil && errors.Is(err, ctx.Err()) {
+				return "", err
+			}
 			return "", fmt.Errorf("read prompt file: %w", err)
 		}
 		return string(body), nil
@@ -286,11 +292,62 @@ func loadPrompt(stdin io.Reader, prompt string, promptSet bool, promptFile strin
 	if stdin == nil {
 		return "", nil
 	}
-	body, err := io.ReadAll(stdin)
+	body, err := readAllContext(ctx, stdin)
 	if err != nil {
+		if ctx != nil && ctx.Err() != nil && errors.Is(err, ctx.Err()) {
+			return "", err
+		}
 		return "", fmt.Errorf("read prompt from stdin: %w", err)
 	}
 	return string(body), nil
+}
+
+// readAllContext returns when ctx ends. signal.NotifyContext consumes SIGINT
+// and SIGTERM, so a blocking read would ignore them until the read returned.
+func readAllContext(ctx context.Context, r io.Reader) ([]byte, error) {
+	if ctx == nil {
+		return io.ReadAll(r)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	type readResult struct {
+		body []byte
+		err  error
+	}
+	ready := make(chan readResult, 1)
+	go func() {
+		body, err := io.ReadAll(r)
+		ready <- readResult{body, err}
+	}()
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case res := <-ready:
+		return res.body, res.err
+	}
+}
+
+func readFileContext(ctx context.Context, path string) ([]byte, error) {
+	if ctx != nil && ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return readAllContext(ctx, f)
+}
+
+func writeContextResult(stdout, stderr io.Writer, agentID, modelID string, err error) int {
+	doc, code := runOutcome(runner.RunRequest{AgentID: agentID, ModelID: modelID}, runner.RunResponse{}, err, 0)
+	if werr := writeJSON(stdout, doc); werr != nil {
+		fmt.Fprintf(stderr, "roam-runner: write result: %v\n", werr)
+		return 1
+	}
+	fmt.Fprintf(stderr, "roam-runner: %s\n", err)
+	return code
 }
 
 func parsePermission(raw string) (runner.PermissionMode, error) {
