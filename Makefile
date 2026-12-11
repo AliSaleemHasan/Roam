@@ -1,10 +1,13 @@
 GO ?= go
 PWA_TAG := embedweb
 
-.PHONY: build build-pwa test test-race vet dev dev-phone
+.PHONY: build build-runner build-pwa test test-race vet dev dev-phone
 
 build:
 	CGO_ENABLED=0 $(GO) build -o bin/roam ./cmd/roam
+
+build-runner:
+	CGO_ENABLED=0 $(GO) build -o bin/roam-runner ./cmd/roam-runner
 
 build-pwa:
 	npm --prefix web ci
