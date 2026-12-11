@@ -1,15 +1,15 @@
 # Issue index
 
 Project: Roam
-Issues: 127  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095, issue-098, issue-100, issue-101, issue-105, issue-114, issue-118, issue-119, issue-124, issue-125
+Issues: 131  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095, issue-098, issue-100, issue-101, issue-105, issue-114, issue-118, issue-119, issue-124, issue-125, issue-128
 
 ## Layers
 
 | layer | issues |
 |---|---|
-| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095, issue-098, issue-100, issue-101, issue-105, issue-114, issue-118, issue-119, issue-124, issue-125 |
-| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-063, issue-064, issue-066, issue-076, issue-081, issue-085, issue-088, issue-091, issue-099, issue-102, issue-103, issue-106, issue-115, issue-120, issue-126, issue-127 |
-| 2 | issue-003, issue-006, issue-008, issue-011, issue-029, issue-036, issue-053, issue-059, issue-067, issue-077, issue-089, issue-092, issue-093, issue-104, issue-107, issue-116, issue-121 |
+| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095, issue-098, issue-100, issue-101, issue-105, issue-114, issue-118, issue-119, issue-124, issue-125, issue-128 |
+| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-063, issue-064, issue-066, issue-076, issue-081, issue-085, issue-088, issue-091, issue-099, issue-102, issue-103, issue-106, issue-115, issue-120, issue-126, issue-127, issue-129 |
+| 2 | issue-003, issue-006, issue-008, issue-011, issue-029, issue-036, issue-053, issue-059, issue-067, issue-077, issue-089, issue-092, issue-093, issue-104, issue-107, issue-116, issue-121, issue-130, issue-131 |
 | 3 | issue-004, issue-007, issue-009, issue-012, issue-030, issue-037, issue-068, issue-094, issue-108, issue-117, issue-122 |
 | 4 | issue-005, issue-010, issue-013, issue-031, issue-070, issue-096, issue-109, issue-123 |
 | 5 | issue-014, issue-015, issue-032, issue-072, issue-097, issue-110 |
@@ -149,6 +149,9 @@ flowchart TB
   issue-122 --> issue-123
   issue-125 --> issue-126
   issue-125 --> issue-127
+  issue-128 --> issue-129
+  issue-129 --> issue-130
+  issue-129 --> issue-131
 ```
 
 ## Issues
@@ -282,3 +285,7 @@ flowchart TB
 | issue-125 | — | issue/issue-125 | Preserve ACP agent/thought streams and render file links cleanly | ui | — | [issue-125.md](./issue-125.md) |
 | issue-126 | — | issue/issue-126 | Show immediate working and thinking indicator on prompt submit | ui | issue-125 | [issue-126.md](./issue-126.md) |
 | issue-127 | — | issue/issue-127 | Add clean approachable terminal-inspired semantic accent tokens | ui | issue-125 | [issue-127.md](./issue-127.md) |
+| issue-128 | — | issue/issue-128 | Create internal/runner facade for headless discovery and execution | api | — | [issue-128.md](./issue-128.md) |
+| issue-129 | — | issue/issue-129 | Implement cmd/roam-runner standalone CLI with JSON and NDJSON contracts | api | issue-128 | [issue-129.md](./issue-129.md) |
+| issue-130 | — | issue/issue-130 | Add roam-runner build target to Makefile and GoReleaser config | infra | issue-129 | [issue-130.md](./issue-130.md) |
+| issue-131 | — | issue/issue-131 | Add black-box roam-runner E2E tests and batch-apply consumer guide | test | issue-129 | [issue-131.md](./issue-131.md) |

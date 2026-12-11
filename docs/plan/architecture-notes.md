@@ -162,3 +162,10 @@
 - Diff and Stop sit on the open conversation. The session list has no project switcher. Each row can show its project name.
 - Live model text already arrives per token. OpenAI SSE emits each delta, ACP emits each `session/update` chunk, the engine publishes those chunks on the websocket, and `SessionStream` paints them while the turn is running. This drill adds no streaming code.
 - No API or schema change. Do not merge to `main`. Land on `merge/progress-till-now`.
+
+## Standalone headless roam-runner CLI
+
+- The prior ACP Markdown plan is archived at `docs/plan/plan-acp-markdown.md`.
+- Keep discovery and agent execution inside `roam` (no second Go repo) and expose a second lightweight standalone binary `cmd/roam-runner` backed by `internal/runner` (zero transitive dependency on `tailscale.com`, `modernc.org/sqlite`, `internal/server`, `internal/transport`, or `internal/webui`).
+- External cross-language callers (such as Python `batch-apply`) invoke `roam-runner discover --json` and `roam-runner run --json|--stream` as a subprocess with strict JSON/NDJSON on stdout, logs on stderr only, default `--permission-mode deny`, and exit codes `0` (ok), `1` (runtime/agent error), `2` (invalid args/unknown agent), `124` (timeout).
+- Publish standalone `roam-runner` archives via `.goreleaser.yaml` and `make build-runner` without changing `cmd/roam`. Do not merge to `main`; land on `merge/progress-till-now`.
