@@ -274,6 +274,14 @@ func runTurn(ctx context.Context, req RunRequest, provider agent.AgentProvider, 
 		case waitIdle:
 			return state.response(statusCompleted), nil
 		case waitClosed:
+			// The ACP read loop closes Events before session/prompt's error is selectable.
+			sendErr := awaitPrompt(runCtx, sendDone)
+			if timeoutFired(ctx, runCtx, req.Timeout, sendErr) {
+				return state.response(statusTimeout), ErrTimeout
+			}
+			if sendErr != nil {
+				return state.fail(sendErr)
+			}
 			return state.response(statusCompleted), nil
 		case waitSend:
 			_, observeErr := state.drain(events)
@@ -314,6 +322,20 @@ func timeoutFired(parent, run context.Context, timeout time.Duration, err error)
 		return false
 	}
 	return errors.Is(run.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded)
+}
+
+// awaitPrompt waits for an ACP SendInput started beside the event stream.
+// A nil channel means the prompt was not sent that way.
+func awaitPrompt(runCtx context.Context, sendDone <-chan error) error {
+	if sendDone == nil {
+		return nil
+	}
+	select {
+	case err := <-sendDone:
+		return err
+	case <-runCtx.Done():
+		return runCtx.Err()
+	}
 }
 
 func waitTurn(runCtx context.Context, events <-chan agent.AgentEvent, sendDone <-chan error, idle time.Duration) (agent.AgentEvent, waitKind, error) {
