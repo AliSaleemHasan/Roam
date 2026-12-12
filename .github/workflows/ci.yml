@@ -57,3 +57,10 @@ jobs:
 
       - name: Test
         run: go test -race ./...
+
+      - name: GoReleaser check
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: check

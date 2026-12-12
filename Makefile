@@ -1,7 +1,7 @@
 GO ?= go
 PWA_TAG := embedweb
 
-.PHONY: build build-runner build-pwa test test-race vet dev dev-phone
+.PHONY: build build-runner build-pwa test test-race vet dev dev-phone goreleaser-check
 
 build:
 	CGO_ENABLED=0 $(GO) build -o bin/roam ./cmd/roam
@@ -32,3 +32,6 @@ dev: build-pwa
 
 dev-phone: build-pwa
 	./bin/roam up --lan --bind-lan
+
+goreleaser-check:
+	goreleaser check
