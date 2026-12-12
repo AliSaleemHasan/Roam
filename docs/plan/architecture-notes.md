@@ -169,3 +169,10 @@
 - Keep discovery and agent execution inside `roam` (no second Go repo) and expose a second lightweight standalone binary `cmd/roam-runner` backed by `internal/runner` (zero transitive dependency on `tailscale.com`, `modernc.org/sqlite`, `internal/server`, `internal/transport`, or `internal/webui`).
 - External cross-language callers (such as Python `batch-apply`) invoke `roam-runner discover --json` and `roam-runner run --json|--stream` as a subprocess with strict JSON/NDJSON on stdout, logs on stderr only, default `--permission-mode deny`, and exit codes `0` (ok), `1` (runtime/agent error), `2` (invalid args/unknown agent), `124` (timeout).
 - Publish standalone `roam-runner` archives via `.goreleaser.yaml` and `make build-runner` without changing `cmd/roam`. Do not merge to `main`; land on `merge/progress-till-now`.
+
+## Green suite and GoReleaser check
+
+- The roam-runner plan is archived at `docs/plan/plan-roam-runner.md`.
+- If a test fails only because it requires behavior that was already removed, delete that test. Do not edit a passing test to chase the new behavior.
+- `roam up --lan` prints `/pair/<token>`. `test/e2e` still waits for `/pair?code=`, so those three Go tests are deleted. `?code=` pairing stays. The handoff, replay, and security journeys are not rewritten here.
+- `goreleaser check` with v2.20.6 validates `.goreleaser.yaml` when the checkout has a git remote, and exits 1 on this checkout because no remote is configured. Make and CI run that check. Do not merge to `main`.

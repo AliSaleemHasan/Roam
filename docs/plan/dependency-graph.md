@@ -1,19 +1,11 @@
-# Dependency graph — Roam standalone `roam-runner` CLI
+# Dependency graph
+
+Tasks from `plan.md` §9. An arrow means "must complete before".
 
 ```mermaid
 flowchart LR
-    task001["task-001: internal/runner facade"]
-    task002["task-002: cmd/roam-runner CLI"]
-    task003["task-003: Makefile & GoReleaser"]
-    task004["task-004: E2E tests & batch-apply guide"]
-
-    task001 --> task002
-    task002 --> task003
-    task002 --> task004
+  task-001[task-001 Delete stale e2e tests]
+  task-002[task-002 goreleaser check]
 ```
 
-## Layers
-
-- **Layer 0:** `task-001`
-- **Layer 1:** `task-002`
-- **Layer 2 (parallel):** `task-003`, `task-004`
+`task-001` and `task-002` have no dependency on each other.
