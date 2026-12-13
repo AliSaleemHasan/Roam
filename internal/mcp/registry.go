@@ -324,6 +324,13 @@ func validateToolArgs(name string, argsJSON json.RawMessage, required []string) 
 	return trimmed, nil
 }
 
+func decodeToolArgs(args json.RawMessage, dst any) error {
+	if err := json.Unmarshal(args, dst); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidArguments, err)
+	}
+	return nil
+}
+
 func parseInputSchema(raw json.RawMessage) ([]string, error) {
 	var obj map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &obj); err != nil || obj == nil {
