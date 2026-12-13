@@ -26,7 +26,7 @@ import (
 const testOwnerLogin = "owner@example.com"
 
 func TestUpLANPrintsPairURLAndReturnsOnCancel(t *testing.T) {
-	isolateHome(t)
+	isolateUpEnv(t)
 	cfgDir := t.TempDir()
 
 	deadline, stopDeadline := context.WithTimeout(context.Background(), 2*time.Second)
@@ -132,7 +132,7 @@ func TestDevicesListAndRevokeInvalidatesCookie(t *testing.T) {
 }
 
 func TestNoPairOmitsQRAndRejectsPair(t *testing.T) {
-	isolateHome(t)
+	isolateUpEnv(t)
 	cfgDir := t.TempDir()
 
 	deadline, stopDeadline := context.WithTimeout(context.Background(), 2*time.Second)
@@ -329,6 +329,13 @@ func TestAgentAddWritesYAMLAfterConnectivityCheck(t *testing.T) {
 func isolateHome(t *testing.T) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
+}
+
+func isolateUpEnv(t *testing.T) {
+	t.Helper()
+	isolateHome(t)
+	t.Setenv("PATH", t.TempDir())
+	stubLocalDiscoveryHTTP(t, "", "")
 }
 
 type fixedWhoIs struct {

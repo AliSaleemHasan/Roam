@@ -14,7 +14,7 @@ import (
 )
 
 func TestUpLANPairsOverHTTPWithCookieJar(t *testing.T) {
-	isolateHome(t)
+	isolateUpEnv(t)
 	cfgDir := t.TempDir()
 
 	deadline, stopDeadline := context.WithTimeout(context.Background(), 5*time.Second)

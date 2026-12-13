@@ -20,7 +20,7 @@ import (
 )
 
 func TestPhoneSessionWorkspaceE2E(t *testing.T) {
-	isolateHome(t)
+	isolateUpEnv(t)
 
 	cfgDir := t.TempDir()
 	tempRoot := t.TempDir()
