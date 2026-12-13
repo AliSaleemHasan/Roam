@@ -48,7 +48,7 @@ func initTestRepo(t *testing.T, files map[string]string) string {
 	return dir
 }
 
-func TestGitDriverStatusDiffAndReadBlob(t *testing.T) {
+func TestGitDriverHeadSHAAndDiff(t *testing.T) {
 	initialReadme := "line1\nline2\nline3\n"
 	repoDir := initTestRepo(t, map[string]string{
 		"README.md": initialReadme,
@@ -67,31 +67,12 @@ func TestGitDriverStatusDiffAndReadBlob(t *testing.T) {
 		t.Fatalf("HeadSHA = %q, want %q", headSHA, wantSHA)
 	}
 
-	// Modify tracked file (+2 lines, -1 line) and add an untracked file.
 	updatedReadme := "line1\nline2-edited\nline3\nline4\n"
 	if err := os.WriteFile(filepath.Join(repoDir, "README.md"), []byte(updatedReadme), 0o644); err != nil {
 		t.Fatalf("write README.md: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(repoDir, "new.txt"), []byte("brand new\n"), 0o644); err != nil {
 		t.Fatalf("write new.txt: %v", err)
-	}
-
-	status, err := driver.Status(ctx, repoDir)
-	if err != nil {
-		t.Fatalf("Status failed: %v", err)
-	}
-	if status.Branch != "main" {
-		t.Errorf("Status.Branch = %q, want %q", status.Branch, "main")
-	}
-	byPath := make(map[string]vcs.FileStatus, len(status.Files))
-	for _, f := range status.Files {
-		byPath[f.Path] = f
-	}
-	if f, ok := byPath["README.md"]; !ok || f.Status != "modified" {
-		t.Errorf("Status missing modified README.md; got %+v", status.Files)
-	}
-	if f, ok := byPath["new.txt"]; !ok || f.Status != "untracked" {
-		t.Errorf("Status missing untracked new.txt; got %+v", status.Files)
 	}
 
 	stats, err := driver.DiffStat(ctx, repoDir)
@@ -118,23 +99,9 @@ func TestGitDriverStatusDiffAndReadBlob(t *testing.T) {
 	if !strings.Contains(diff.Hunk, "-line2") || !strings.Contains(diff.Hunk, "+line2-edited") || !strings.Contains(diff.Hunk, "+line4") {
 		t.Errorf("DiffFile.Hunk missing expected diff lines:\n%s", diff.Hunk)
 	}
-
-	blob, err := driver.ReadBlob(ctx, repoDir, "HEAD", "README.md", 0)
-	if err != nil {
-		t.Fatalf("ReadBlob failed: %v", err)
-	}
-	if blob.Path != "README.md" {
-		t.Errorf("ReadBlob.Path = %q, want %q", blob.Path, "README.md")
-	}
-	if blob.Truncated {
-		t.Errorf("ReadBlob.Truncated = true, want false for small file")
-	}
-	if string(blob.Content) != initialReadme {
-		t.Errorf("ReadBlob.Content = %q, want %q", string(blob.Content), initialReadme)
-	}
 }
 
-func TestGitDriverDiffFileAndReadBlobTruncation(t *testing.T) {
+func TestGitDriverDiffFileTruncation(t *testing.T) {
 	initial := strings.Repeat("alpha-line-0123456789\n", 100)
 	repoDir := initTestRepo(t, map[string]string{
 		"large.txt": initial,
@@ -159,80 +126,6 @@ func TestGitDriverDiffFileAndReadBlobTruncation(t *testing.T) {
 	if len(diff.Hunk) == 0 || len(diff.Hunk) > maxBytes {
 		t.Errorf("DiffFile.Hunk length = %d, want in (0, %d]", len(diff.Hunk), maxBytes)
 	}
-
-	blob, err := driver.ReadBlob(ctx, repoDir, "HEAD", "large.txt", maxBytes)
-	if err != nil {
-		t.Fatalf("ReadBlob failed: %v", err)
-	}
-	if !blob.Truncated {
-		t.Errorf("ReadBlob.Truncated = false, want true when blob exceeds %d bytes", maxBytes)
-	}
-	if len(blob.Content) == 0 || len(blob.Content) > maxBytes {
-		t.Errorf("ReadBlob.Content length = %d, want in (0, %d]", len(blob.Content), maxBytes)
-	}
-	if !strings.HasPrefix(initial, string(blob.Content)) {
-		t.Errorf("ReadBlob.Content is not a prefix of committed file")
-	}
-}
-
-func TestGitDriverCommitRevertAndPush(t *testing.T) {
-	repoDir := initTestRepo(t, map[string]string{
-		"app.txt": "v1\n",
-	})
-	bareDir := t.TempDir()
-	runGit(t, bareDir, "init", "--bare")
-	runGit(t, repoDir, "remote", "add", "origin", bareDir)
-
-	driver := vcs.NewGitDriver()
-	ctx := context.Background()
-
-	initialSHA, err := driver.HeadSHA(ctx, repoDir)
-	if err != nil {
-		t.Fatalf("initial HeadSHA failed: %v", err)
-	}
-
-	// Commit a change.
-	if err := os.WriteFile(filepath.Join(repoDir, "app.txt"), []byte("v2\n"), 0o644); err != nil {
-		t.Fatalf("write app.txt v2: %v", err)
-	}
-	newSHA, err := driver.Commit(ctx, repoDir, "bump app to v2", []string{"app.txt"})
-	if err != nil {
-		t.Fatalf("Commit failed: %v", err)
-	}
-	if newSHA == "" || newSHA == initialSHA {
-		t.Fatalf("Commit SHA = %q, want new SHA distinct from %q", newSHA, initialSHA)
-	}
-	gotHead, err := driver.HeadSHA(ctx, repoDir)
-	if err != nil {
-		t.Fatalf("post-commit HeadSHA failed: %v", err)
-	}
-	if gotHead != newSHA {
-		t.Errorf("HeadSHA = %q, want committed SHA %q", gotHead, newSHA)
-	}
-
-	// Modify then revert.
-	if err := os.WriteFile(filepath.Join(repoDir, "app.txt"), []byte("dirty\n"), 0o644); err != nil {
-		t.Fatalf("write app.txt dirty: %v", err)
-	}
-	if err := driver.Revert(ctx, repoDir, []string{"app.txt"}); err != nil {
-		t.Fatalf("Revert failed: %v", err)
-	}
-	content, err := os.ReadFile(filepath.Join(repoDir, "app.txt"))
-	if err != nil {
-		t.Fatalf("read app.txt after revert: %v", err)
-	}
-	if string(content) != "v2\n" {
-		t.Errorf("app.txt after Revert = %q, want %q", string(content), "v2\n")
-	}
-
-	// Push to bare remote and confirm remote ref matches HEAD.
-	if err := driver.Push(ctx, repoDir, "origin", "main"); err != nil {
-		t.Fatalf("Push failed: %v", err)
-	}
-	remoteSHA := runGit(t, bareDir, "rev-parse", "refs/heads/main")
-	if remoteSHA != newSHA {
-		t.Errorf("remote main SHA = %q, want %q", remoteSHA, newSHA)
-	}
 }
 
 func TestGitDriverDashPrefixedPathsCannotInjectFlags(t *testing.T) {
@@ -244,9 +137,16 @@ func TestGitDriverDashPrefixedPathsCannotInjectFlags(t *testing.T) {
 	driver := vcs.NewGitDriver()
 	ctx := context.Background()
 
-	// Modify the dash-prefixed file and diff it.
 	if err := os.WriteFile(filepath.Join(repoDir, trickyPath), []byte("modified\n"), 0o644); err != nil {
 		t.Fatalf("write %s: %v", trickyPath, err)
+	}
+
+	stats, err := driver.DiffStat(ctx, repoDir)
+	if err != nil {
+		t.Fatalf("DiffStat on dash-prefixed path failed: %v", err)
+	}
+	if len(stats) != 1 || stats[0].Path != trickyPath {
+		t.Errorf("DiffStat = %+v, want single entry for %q", stats, trickyPath)
 	}
 
 	diff, err := driver.DiffFile(ctx, repoDir, trickyPath, 0)
@@ -259,34 +159,6 @@ func TestGitDriverDashPrefixedPathsCannotInjectFlags(t *testing.T) {
 	if _, statErr := os.Stat(filepath.Join(repoDir, "pwned.txt")); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("flag injection occurred: pwned.txt was created (stat err: %v)", statErr)
 	}
-
-	// Revert the dash-prefixed file.
-	if err := driver.Revert(ctx, repoDir, []string{trickyPath}); err != nil {
-		t.Fatalf("Revert on dash-prefixed path failed: %v", err)
-	}
-	reverted, err := os.ReadFile(filepath.Join(repoDir, trickyPath))
-	if err != nil {
-		t.Fatalf("read %s after revert: %v", trickyPath, err)
-	}
-	if string(reverted) != "original\n" {
-		t.Errorf("%s after Revert = %q, want %q", trickyPath, string(reverted), "original\n")
-	}
-
-	// Commit the dash-prefixed file.
-	beforeSHA, err := driver.HeadSHA(ctx, repoDir)
-	if err != nil {
-		t.Fatalf("HeadSHA failed: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(repoDir, trickyPath), []byte("committed\n"), 0o644); err != nil {
-		t.Fatalf("write %s for commit: %v", trickyPath, err)
-	}
-	afterSHA, err := driver.Commit(ctx, repoDir, "update tricky file", []string{trickyPath})
-	if err != nil {
-		t.Fatalf("Commit on dash-prefixed path failed: %v", err)
-	}
-	if afterSHA == "" || afterSHA == beforeSHA {
-		t.Errorf("Commit on %q did not advance HEAD: before=%q after=%q", trickyPath, beforeSHA, afterSHA)
-	}
 }
 
 func TestGitDriverRespectsContextCancellationAndTimeout(t *testing.T) {
@@ -297,8 +169,8 @@ func TestGitDriverRespectsContextCancellationAndTimeout(t *testing.T) {
 
 	canceledCtx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := driver.Status(canceledCtx, repoDir); !errors.Is(err, context.Canceled) {
-		t.Errorf("Status with canceled ctx err = %v, want context.Canceled", err)
+	if _, err := driver.DiffStat(canceledCtx, repoDir); !errors.Is(err, context.Canceled) {
+		t.Errorf("DiffStat with canceled ctx err = %v, want context.Canceled", err)
 	}
 
 	expiredCtx, cancelExpired := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
