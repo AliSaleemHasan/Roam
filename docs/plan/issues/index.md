@@ -1,14 +1,14 @@
 # Issue index
 
 Project: Roam
-Issues: 133  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095, issue-098, issue-100, issue-101, issue-105, issue-114, issue-118, issue-119, issue-124, issue-125, issue-128, issue-132, issue-133
+Issues: 136  Layers: 19  Roots: issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095, issue-098, issue-100, issue-101, issue-105, issue-114, issue-118, issue-119, issue-124, issue-125, issue-128, issue-132, issue-133, issue-134, issue-136
 
 ## Layers
 
 | layer | issues |
 |---|---|
-| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095, issue-098, issue-100, issue-101, issue-105, issue-114, issue-118, issue-119, issue-124, issue-125, issue-128, issue-132, issue-133 |
-| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-063, issue-064, issue-066, issue-076, issue-081, issue-085, issue-088, issue-091, issue-099, issue-102, issue-103, issue-106, issue-115, issue-120, issue-126, issue-127, issue-129 |
+| 0 | issue-001, issue-041, issue-042, issue-044, issue-045, issue-047, issue-048, issue-050, issue-051, issue-054, issue-057, issue-060, issue-061, issue-062, issue-065, issue-069, issue-071, issue-075, issue-078, issue-079, issue-080, issue-082, issue-083, issue-084, issue-086, issue-087, issue-090, issue-095, issue-098, issue-100, issue-101, issue-105, issue-114, issue-118, issue-119, issue-124, issue-125, issue-128, issue-132, issue-133, issue-134, issue-136 |
+| 1 | issue-002, issue-043, issue-046, issue-049, issue-052, issue-055, issue-056, issue-058, issue-063, issue-064, issue-066, issue-076, issue-081, issue-085, issue-088, issue-091, issue-099, issue-102, issue-103, issue-106, issue-115, issue-120, issue-126, issue-127, issue-129, issue-135 |
 | 2 | issue-003, issue-006, issue-008, issue-011, issue-029, issue-036, issue-053, issue-059, issue-067, issue-077, issue-089, issue-092, issue-093, issue-104, issue-107, issue-116, issue-121, issue-130, issue-131 |
 | 3 | issue-004, issue-007, issue-009, issue-012, issue-030, issue-037, issue-068, issue-094, issue-108, issue-117, issue-122 |
 | 4 | issue-005, issue-010, issue-013, issue-031, issue-070, issue-096, issue-109, issue-123 |
@@ -152,6 +152,7 @@ flowchart TB
   issue-128 --> issue-129
   issue-129 --> issue-130
   issue-129 --> issue-131
+  issue-134 --> issue-135
 ```
 
 ## Issues
@@ -291,3 +292,6 @@ flowchart TB
 | issue-131 | — | issue/issue-131 | Add black-box roam-runner E2E tests and batch-apply consumer guide | test | issue-129 | [issue-131.md](./issue-131.md) |
 | issue-132 | — | issue/issue-132 | Delete e2e tests that require the removed pair query URL | test | — | [issue-132.md](./issue-132.md) |
 | issue-133 | — | issue/issue-133 | Run goreleaser check from Make and CI | infra | — | [issue-133.md](./issue-133.md) |
+| issue-134 | — | issue/issue-134 | Remove unused VCS MCP tools and guard against vcs tool regression | api | — | [issue-134.md](./issue-134.md) |
+| issue-135 | — | issue/issue-135 | Trim internal/vcs to read-only local Git, snapshots, and worktrees | data | issue-134 | [issue-135.md](./issue-135.md) |
+| issue-136 | — | issue/issue-136 | Isolate non-discovery roam up tests from host agents and providers | test | — | [issue-136.md](./issue-136.md) |

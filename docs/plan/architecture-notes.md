@@ -176,3 +176,11 @@
 - If a test fails only because it requires behavior that was already removed, delete that test. Do not edit a passing test to chase the new behavior.
 - `roam up --lan` prints `/pair/<token>`. `test/e2e` still waits for `/pair?code=`, so those three Go tests are deleted. `?code=` pairing stays. The handoff, replay, and security journeys are not rewritten here.
 - `goreleaser check` with v2.20.6 validates `.goreleaser.yaml` when the checkout has a git remote, and exits 1 on this checkout because no remote is configured. Make and CI run that check. Do not merge to `main`.
+
+## Remove unused VCS MCP tools and Git write methods
+
+- The prior green-suite plan is archived at `docs/plan/plan-green-suite.md`.
+- Codebase scan: production Roam (`cmd/roam`, `internal/server`, `internal/session`) only uses local read-only Git (`DiffStat`, `DiffFile`, `HeadSHA`, `CaptureSnapshot`) plus `WorktreeManager` and `WriterLease`. `internal/mcp/vcs_tools.go` (`RegisterVCSTools`) and `internal/vcs` methods `Commit`, `Push`, `Revert`, `ReadBlob`, and `Status` are unused in production and only referenced by tests.
+- Remove Roam's unused `vcs.*` MCP tools (`internal/mcp/vcs_tools.go`, `internal/mcp/vcs_forge_tools.go`, `internal/mcp/vcs_forge_tools_test.go`, and update `internal/mcp/no_forge_test.go`) and remove unused Git write/read methods (`Commit`, `Push`, `Revert`, `ReadBlob`, `Status` and their dead helpers/types) from `internal/vcs`, keeping `internal/vcs` strictly a local read-only diff/snapshot and worktree layer while agents handle git writes via their own shell/MCP tools.
+- Include an independent sibling issue to isolate non-discovery `cmd/roam` `roam up` tests (`up_test.go`, `up_lan_test.go`, `up_lan_cookie_test.go`, `startup_ux_test.go`, `pair_e2e_test.go`, `session_start_e2e_test.go`) from host `PATH` agents and localhost Ollama/LM Studio probes so `go test -race ./...` passes reliably both in clean CI and on developer machines with `agy`/`grok` installed, without altering `serveUp`'s synchronous 6s discovery contract or `real_up_discovery_test.go`.
+- Do not merge to `main`/`master`. Land on `merge/progress-till-now`.
