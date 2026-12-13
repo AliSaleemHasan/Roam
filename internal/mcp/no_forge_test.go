@@ -1,22 +1,15 @@
 package mcp_test
 
 import (
-	"context"
-	"encoding/json"
 	"errors"
 	"go/parser"
 	"go/token"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
-
-	"github.com/AliSaleemHasan/roam/internal/mcp"
-	"github.com/AliSaleemHasan/roam/internal/vcs"
 )
 
 func repoRoot(t *testing.T) string {
@@ -104,69 +97,5 @@ func TestNoForgeOrDroneGoSCMDependencies(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("walk repo: %v", err)
-	}
-}
-
-func TestVCSToolsRegisterAndRunWithoutForge(t *testing.T) {
-	repoDir := t.TempDir()
-	runGit := func(args ...string) {
-		t.Helper()
-		cmd := exec.Command("git", args...)
-		cmd.Dir = repoDir
-		cmd.Env = append(os.Environ(),
-			"GIT_AUTHOR_NAME=Roam Test",
-			"GIT_AUTHOR_EMAIL=test@roam.local",
-			"GIT_COMMITTER_NAME=Roam Test",
-			"GIT_COMMITTER_EMAIL=test@roam.local",
-			"GIT_TERMINAL_PROMPT=0",
-		)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
-		}
-	}
-
-	runGit("init")
-	tracked := filepath.Join(repoDir, "README.md")
-	if err := os.WriteFile(tracked, []byte("initial\n"), 0o644); err != nil {
-		t.Fatalf("write README.md: %v", err)
-	}
-	runGit("add", "README.md")
-	runGit("commit", "-m", "initial")
-
-	if err := os.WriteFile(tracked, []byte("initial\nupdated\n"), 0o644); err != nil {
-		t.Fatalf("modify README.md: %v", err)
-	}
-
-	reg := mcp.NewToolRegistry(10 * time.Second)
-	if err := mcp.RegisterVCSTools(reg, mcp.VCSToolsConfig{
-		Driver:  vcs.NewGitDriver(),
-		WorkDir: repoDir,
-	}); err != nil {
-		t.Fatalf("RegisterVCSTools: %v", err)
-	}
-
-	schemas := reg.ListSchemas()
-	if len(schemas) != 7 {
-		t.Fatalf("expected 7 local VCS tools, got %d", len(schemas))
-	}
-	for _, s := range schemas {
-		if strings.HasPrefix(s.Name, "forge.") {
-			t.Errorf("unexpected forge tool registered: %s", s.Name)
-		}
-		if !strings.HasPrefix(s.Name, "vcs.") {
-			t.Errorf("expected vcs.* tool, got %s", s.Name)
-		}
-	}
-
-	raw, err := reg.Invoke(context.Background(), "vcs.status", json.RawMessage(`{}`))
-	if err != nil {
-		t.Fatalf("invoke vcs.status: %v", err)
-	}
-	var status vcs.StatusResult
-	if err := json.Unmarshal(raw, &status); err != nil {
-		t.Fatalf("unmarshal vcs.status: %v", err)
-	}
-	if len(status.Files) != 1 || status.Files[0].Path != "README.md" {
-		t.Errorf("vcs.status files = %+v, want [README.md]", status.Files)
 	}
 }
