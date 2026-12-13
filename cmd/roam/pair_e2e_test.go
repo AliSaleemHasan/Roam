@@ -19,7 +19,7 @@ import (
 var scriptSrcPattern = regexp.MustCompile(`<script[^>]+src="([^"]+\.js)"`)
 
 func TestPairE2EEmbeddedPWAAndCookieJar(t *testing.T) {
-	isolateHome(t)
+	isolateUpEnv(t)
 	cfgDir := t.TempDir()
 
 	const owner = "tester@example.com"

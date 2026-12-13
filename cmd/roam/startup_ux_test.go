@@ -58,7 +58,7 @@ func TestMakefileDevAndDevPhoneTargets(t *testing.T) {
 }
 
 func TestUpLANBindLANServesPhoneAndRejectsForeignOrigin(t *testing.T) {
-	isolateHome(t)
+	isolateUpEnv(t)
 	cfgDir := t.TempDir()
 
 	ip, err := transport.DetectPrivateIPv4()
