@@ -13,25 +13,22 @@ import (
 
 const (
 	defaultLocalTimeout   = 15 * time.Second
-	defaultRemoteTimeout  = 60 * time.Second
 	defaultMaxOutputBytes = 2 << 20
 	maxMetadataBytes      = 8 << 20
 	maxStderrBytes        = 8 << 10
 )
 
 type GitDriver struct {
-	gitBin        string
-	localTimeout  time.Duration
-	remoteTimeout time.Duration
-	maxBytes      int
+	gitBin       string
+	localTimeout time.Duration
+	maxBytes     int
 }
 
 func NewGitDriver() *GitDriver {
 	return &GitDriver{
-		gitBin:        "git",
-		localTimeout:  defaultLocalTimeout,
-		remoteTimeout: defaultRemoteTimeout,
-		maxBytes:      defaultMaxOutputBytes,
+		gitBin:       "git",
+		localTimeout: defaultLocalTimeout,
+		maxBytes:     defaultMaxOutputBytes,
 	}
 }
 
@@ -44,17 +41,6 @@ func (d *GitDriver) HeadSHA(ctx context.Context, repoDir string) (string, error)
 		return "", err
 	}
 	return strings.TrimSpace(string(out)), nil
-}
-
-func (d *GitDriver) Status(ctx context.Context, repoDir string) (StatusResult, error) {
-	if err := validateRepoDir(repoDir); err != nil {
-		return StatusResult{}, err
-	}
-	out, _, err := d.runBounded(ctx, repoDir, d.localTimeout, maxMetadataBytes, "status", "--porcelain=v1", "-b", "-z")
-	if err != nil {
-		return StatusResult{}, err
-	}
-	return parsePorcelainStatus(out), nil
 }
 
 func (d *GitDriver) DiffStat(ctx context.Context, repoDir string) ([]FileDiffStat, error) {
@@ -85,82 +71,6 @@ func (d *GitDriver) DiffFile(ctx context.Context, repoDir, path string, maxBytes
 		Hunk:      string(out),
 		Truncated: truncated,
 	}, nil
-}
-
-func (d *GitDriver) ReadBlob(ctx context.Context, repoDir, rev, path string, maxBytes int) (BlobResult, error) {
-	if err := validateRepoDir(repoDir); err != nil {
-		return BlobResult{}, err
-	}
-	if err := validateRef("rev", rev); err != nil {
-		return BlobResult{}, err
-	}
-	if err := validatePath(path); err != nil {
-		return BlobResult{}, err
-	}
-	limit := d.effectiveLimit(maxBytes)
-	out, truncated, err := d.runBounded(ctx, repoDir, d.localTimeout, limit, "cat-file", "blob", rev+":"+path)
-	if err != nil {
-		return BlobResult{}, err
-	}
-	return BlobResult{
-		Path:      path,
-		Content:   out,
-		Truncated: truncated,
-	}, nil
-}
-
-func (d *GitDriver) Commit(ctx context.Context, repoDir, message string, paths []string) (string, error) {
-	if err := validateRepoDir(repoDir); err != nil {
-		return "", err
-	}
-	if strings.TrimSpace(message) == "" {
-		return "", fmt.Errorf("%w: commit message must not be empty", ErrInvalidArgument)
-	}
-	if len(paths) > 0 {
-		if err := validatePaths(paths); err != nil {
-			return "", err
-		}
-		addArgs := append([]string{"add", "--"}, paths...)
-		if _, _, err := d.runBounded(ctx, repoDir, d.localTimeout, maxStderrBytes, addArgs...); err != nil {
-			return "", err
-		}
-	}
-
-	commitArgs := []string{"commit", "-m", message}
-	if len(paths) > 0 {
-		commitArgs = append(commitArgs, "--")
-		commitArgs = append(commitArgs, paths...)
-	}
-	if _, _, err := d.runBounded(ctx, repoDir, d.localTimeout, maxStderrBytes, commitArgs...); err != nil {
-		return "", err
-	}
-	return d.HeadSHA(ctx, repoDir)
-}
-
-func (d *GitDriver) Revert(ctx context.Context, repoDir string, paths []string) error {
-	if err := validateRepoDir(repoDir); err != nil {
-		return err
-	}
-	if err := validatePaths(paths); err != nil {
-		return err
-	}
-	args := append([]string{"checkout", "HEAD", "--"}, paths...)
-	_, _, err := d.runBounded(ctx, repoDir, d.localTimeout, maxStderrBytes, args...)
-	return err
-}
-
-func (d *GitDriver) Push(ctx context.Context, repoDir, remote, branch string) error {
-	if err := validateRepoDir(repoDir); err != nil {
-		return err
-	}
-	if err := validateRef("remote", remote); err != nil {
-		return err
-	}
-	if err := validateRef("branch", branch); err != nil {
-		return err
-	}
-	_, _, err := d.runBounded(ctx, repoDir, d.remoteTimeout, maxStderrBytes, "push", "--", remote, branch)
-	return err
 }
 
 func (d *GitDriver) effectiveLimit(maxBytes int) int {
@@ -246,18 +156,6 @@ func validateRepoDir(repoDir string) error {
 func validatePath(path string) error {
 	if path == "" || strings.ContainsRune(path, '\x00') {
 		return fmt.Errorf("%w: path must not be empty", ErrInvalidArgument)
-	}
-	return nil
-}
-
-func validatePaths(paths []string) error {
-	if len(paths) == 0 {
-		return fmt.Errorf("%w: paths must not be empty", ErrInvalidArgument)
-	}
-	for _, p := range paths {
-		if err := validatePath(p); err != nil {
-			return err
-		}
 	}
 	return nil
 }

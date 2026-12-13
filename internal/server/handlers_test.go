@@ -1084,10 +1084,6 @@ func (g *fakeGit) calls() int {
 	return g.diffStatCalls
 }
 
-func (g *fakeGit) Status(context.Context, string) (vcs.StatusResult, error) {
-	return vcs.StatusResult{}, nil
-}
-
 func (g *fakeGit) DiffStat(context.Context, string) ([]vcs.FileDiffStat, error) {
 	g.mu.Lock()
 	g.diffStatCalls++
@@ -1105,18 +1101,6 @@ func (g *fakeGit) DiffFile(context.Context, string, string, int) (vcs.FileDiff, 
 	defer g.mu.Unlock()
 	return g.file, nil
 }
-
-func (g *fakeGit) ReadBlob(context.Context, string, string, string, int) (vcs.BlobResult, error) {
-	return vcs.BlobResult{}, nil
-}
-
-func (g *fakeGit) Commit(context.Context, string, string, []string) (string, error) {
-	return "", nil
-}
-
-func (g *fakeGit) Push(context.Context, string, string, string) error { return nil }
-
-func (g *fakeGit) Revert(context.Context, string, []string) error { return nil }
 
 func (g *fakeGit) HeadSHA(context.Context, string) (string, error) { return "", nil }
 
